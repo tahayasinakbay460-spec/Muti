@@ -21,7 +21,7 @@ from app.core.security import (
 from app.core.timefmt import as_utc
 from app.models import Follow, RefreshToken, Room, User
 from app.schemas.auth import ChangePasswordRequest, LoginRequest, RegisterRequest, TokenResponse
-from app.services import media_service, user_service, wallet_service
+from app.services import media_service, music_service, user_service, wallet_service
 
 # Olmayan bir kullanıcı adıyla giriş denendiğinde de bir parola kontrolü yapabilmek
 # için hazır tutulan sahte hash (neden gerektiği `login` içinde anlatılıyor).
@@ -271,6 +271,7 @@ async def delete_account(db: AsyncSession, user: User, password: str | None) -> 
     user.is_active = False
     # Fotoğrafları da sil (KVKK: silinen hesabın kişisel verisi kalmasın). Dosyalar commit'ten sonra.
     removed_files = await media_service.forget_public_uploads(db, user.id)
+    removed_files += await music_service.forget_user_tracks(db, user.id)
     await _revoke_all(db, user.id)   # commit eder
     await media_service.delete_files(removed_files)
     audit("account_deleted", deleted_user_id=user.id)

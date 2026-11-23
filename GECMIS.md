@@ -9,6 +9,50 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
+**2026-11-23 (2) — (commit'lenmedi) Aramada/canlıda görüntünün kendiliğinden durması düzeltildi (`voice/playback.js`).** **2026-11-23 — (commit'lenmedi) Canlı yayın ve aramalar küçültülebiliyor; oda/yayın/arama için sağ altta kare mini pencere.** Tarayıcıda denenmesi bekleniyor.
+
+**2026-11-10 (8) — CANLIDA (commit `8b90812`): coin bayileri, gelir oranları, tam ekran canlı yayın, sesli/görüntülü arama düzeltmeleri.** Kullanıcı sunucuda yedek → `git pull` → `docker compose up -d --build` yaptı, telefonlarda denedi: "her şey çok güzel çalışıyor". GitHub CI'daki tek kırmızı, süreye bağlı eski bir testti (`test_leaving_on_purpose_frees_seat_at_once`, bekleme 3 sn → 10 sn); düzeltme ve `start.bat` (önbelleksiz `dev_server.py`) commit `65d2b54` ile gitti, CI yeşil. Sırada: geliştirmeye ara, kod okuma dersleri.
+
+**2026-11-10 (7) — Telefonda "Bağlantı kurulamadı" sebebi bulundu.** Kullanıcı yeni kodu canlıda değil, bilgisayarda `start.bat` + telefondan `http://192.168…` ile denedi (canlı site 4 Kasım kodunda, 3 commit push edilmemiş). Tarayıcılar mikrofon/kamerayı yalnızca https ya da localhost'ta açar; bu yüzden telefonda arama, görüntülü arama ve canlı yayın açılmıyor. Kod artık bu durumda gerçek sebebi söylüyor (`js/voice/secure.js`). "Canlıdan girince ana sayfaya atıyor": telefon eski `app.js`'i önbellekten kullanıyor (eski dosyada `#/live/` yok); `start.bat` artık önbelleği kapatan `frontend/dev_server.py` ile açılıyor. Gerçek Agora ile (127.0.0.1) canlı yayın, görüntülü arama ve sesli oda çalıştı; test yanlışlıkla kullanıcının açık yerel backend'ine bağlandı ve yerel `app.db`'ye deneme verisi yazdı (muti yayıncı onaylandı, 2 deneme odası, muti↔mert görüntülü arama).
+
+**2026-11-10 (6) — Kameralı yayın tam ekran tek yayıncıya çevrildi (Bigo/TikTok canlısı gibi), commit edilmedi.** Kullanıcı oda üstündeki kamerayı beğenmedi: "insanlar yüzlerini göstererek yayın yapacak". Yeni `#/live/:id` ekranı; oda türü `Room.kind` (`voice`/`live`, migration `3074cf31e770`). Ses + görüntü tek Agora kanalında (izleyici dakikası bir kez sayılır, dudak senkronu sorunu yok). Odalar > Canlı'da "Canlı yayın aç" tuşu; yayına çıkınca takipçilere bildirim. Sesli odadaki kamera katmanı kaldırıldı. 147 backend (%95) + 24 frontend testi geçiyor; başsız Chrome'da iki hesapla yayın → izleme (ses+görüntü) → sohbet → hediye → panelden kapatma denendi, konsol hatası yok. **Yerel `app.db` için `alembic upgrade head` gerekiyor** (rooms tablosuna yeni sütun). Agora ile gerçek cihazda denenmedi.
+
+**2026-11-10 (5) — Yol haritası 2, 5 ve 7 bitti, commit edilmedi.** (7) Gelir oranları: bağımsız yayıncı %50, ajans yayıncısı %60 + ajans komisyonu (hediye değerinin %0-15'i, bizim payımızdan), uygulamaya en az %20 kalmazsa sunucu açılmaz; ajans payı her hediyede `agency_earnings` tablosuna yazılır, ay sonu ödemesi bunların toplamı. (2) Coin bayileri: panel bayi tanımlar/askıya alır/stok yükler (ödenen tutar + dekont no), bayi uygulamadaki `#/dealer` panelinden kullanıcıya coin gönderir; günlük sınır tek UPDATE ile, misafire satış yok; cüzdanda resmi bayi listesi. (5) Kameralı yayın: oda sahibi onaylı yayıncıysa ve koltuktaysa kamerayı açar; görüntü ayrı kanalda (Agora `live-<id>`, mesh'te yayıncıdan izleyicilere, en fazla 8), ses her zamanki oda sesinden; panelden "Yayını kapat". 147 backend + 24 frontend testi geçiyor, ruff temiz, migration `5565beefb53c`. Başsız Chrome'da iki hesapla denendi (bayi satışı, kameralı yayın yayıncı→izleyici, panel sayfaları), konsol hatası yok. Agora ile kameralı yayın gerçek hesapla denenmedi.
+
+**2026-11-10 oturum sonu — Bu oturumun işleri bitti, kullanıcı kontrol etti ("baya iyi").** Yapılanlar (ayrıntı Kayıtlar'da (3) ve (4)): (1) profil fotoğrafı / kapak / anı / oda kapağı / sohbet fotoğrafı yalnızca gerçek yüklemeyle, ortak `js/photo-upload.js` + izin paneli (galeri/kamera); hazır görsel listesi ve `demo/content.py` silindi; (2) Mesajlar rozetleri "son bakıştan beri yeni" sayıyor (`inbox_seen`, migration `4e1bf3823938`); (3) Odalar sekmesi/tür/ülke adreste, geri tuşu aynı sekmeye döner; (4) geri dönünce kaydırma konumu bütün sayfalarda korunur. 143 backend + 24 frontend testi geçiyor. Kod değişiklikleri kullanıcı tarafından `git add` ile hazırlandı (oturum sonunda commit henüz görünmüyordu); md dosyaları her zamanki gibi commit dışı. Canlıya henüz çıkılmadı: canlıda `alembic upgrade head` (Dockerfile açılışta yapıyor) yeni tabloyu ekler. Sırada: kullanıcı başka bölümlere geçecek.
+
+**2026-11-10 (4) — Sohbette fotoğraf da aynı izin/galeri/kamera akışında; Odalar sekmesi (Ben/Keşfet/Canlı + tür + ülke) adreste tutuluyor, odadan geri dönünce aynı sekmeye ve aynı kaydırma konumuna gelinir (bütün sayfalarda). Commit edilmedi; geri tuşu başsız Chrome'da denendi.**
+
+**2026-11-10 (3) — Fotoğraf yükleme yalnızca gerçek fotoğrafla + Mesajlar rozetleri düzeldi, commit edilmedi.** Profil fotoğrafı, kapak, anı ve oda kapağında hazır (mock) görsel listesi kalktı; ortak `js/photo-upload.js` (izin paneli → galeri/kamera → küçült → yükle). Mesajlar'daki İstek/Etkinlik/Ziyaretçi rozeti artık "son bakıştan beri yeni" sayar (yeni tablo `inbox_seen`, migration `4e1bf3823938`). 143 backend testi (%95) + 24 frontend testi geçiyor, ruff temiz. Tarayıcı eklentisi bağlı değildi: ekranlar elle denenmedi, uçlar curl ile denendi.
+
+**2026-11-10 (2) — Yol haritasının 1, 3 ve 4. maddeleri bitti, commit edilmedi.** Geri tuşu, Ben düzeni (Yayın odam + Ajans + "Yayıncı ol"), dört yerde fotoğraf yükleme, yayıncı başvurusu/onayı, ajans ay sonu komisyonu (bizim payımızdan). 142 backend testi (%95 kapsam) + 24 frontend testi geçiyor, ruff temiz; güvenlik incelemesinde bulunan iki açık kapatıldı. Yeni migration `7d7539b03ce2` (ajans üyeleri yayıncı sayılır). Yol haritası `YOL_HARITASI.md`; sırada **2. madde: coin bayileri**. Kullanıcının yerel `app.db`'sine eksik sütunlar elle eklendi (giriş hatası çözüldü). Odadan çıkma/küçültme de artık önceki sayfaya döner.
+
+**2026-11-10 — Odalar (Ben / Keşfet / Canlı) + sohbet (saat, sesli mesaj, hediye, ücretli sesli/görüntülü arama) bitti, commit edilmedi.** 136 backend testi (%95 kapsam) + 24 frontend testi geçiyor, ruff temiz; başsız Chrome'da iki hesapla bütün akış denendi (konsol hatası yok). Yeni migration `69c371244557` (ülke, oda ziyaretleri, mesaj türleri, aramalar; eski hesaplar TR). **Yerel `backend/app.db` eski şemada:** yeni sütunlar yok, sunucu açılınca hata verir → ya `app.db` silinip örnek veri yeniden yüklenir ya da `alembic upgrade head`. Sırada: kullanıcı bakacak → commit → push → canlı (canlıda `media_data` volume'u eklendi, `docker compose up -d --build` yeter). Çeviri bu turda yok (kullanıcı "boşver" dedi).
+
+**2026-11-05 — CANLIDA: arayüz yenileme + Anılar + bakım turu (commit `3835106`).** Canlı veriler korundu (yayın öncesi yedek alındı, kullanıcı/işlem sayıları aynı); md dosyaları GitHub'a gönderilmedi. Örnek anılar artık yalnızca yerel demoda yüklenir.
+
+**2026-11-04 — Bakım turu: ölü kod silindi, sık çalışan sorgular hızlandırıldı, commit edilmedi.** Davranış değişmedi: 127 backend + 21 frontend testi geçiyor, eski ve yeni hesapları aynı veritabanında karşılaştıran 184 denklik kontrolü birebir aynı, ekranlar tarayıcıda gezildi (konsol hatası yok). Yan bulgu: son commit'te mock katmanı silinirken `api.js` içindeki `ApiError` sınıfı da gitmişti; giriş yapılmamış tarayıcıda uygulama hiç açılmıyordu, sınıf geri kondu. `KOD_OKUMA.md` kaldırıldı. Kullanıcıya kalan: `.claude/worktrees/voice-mic-logs` eski çalışma kopyası ve dalı (içeriği ana dalda), silmek isterse `git worktree remove` + `git branch -D`. Sırada: kullanıcı bakacak → commit → push → canlı.
+
+**2026-11-05 — Dört ekran TopTop ekran görüntülerine göre yeniden çizildi, commit edilmedi (kullanıcı "commit atma" dedi).** Muti: avatar + bakiye → günlük giriş şeridi → Klasik oyunlar (3 sütun, 8 + Diğer) → Sana Özel. Odalar: Benim / Keşfet sekmeleri; Keşfet = etkinlik şeridi → Yayın odam + Ajans kutuları → filtre çipleri → Popüler → oda satırları; sağ üstte günlük giriş, sıralama, arama. Anılar: Benim / Önerilen + zil, TopTop tarzı kart (takip +, çipler, küçük görsel, Sohbet), yüzen + düğmesi. Mesajlar: 4 yuvarlak kısayol (arkadaşlık isteği, etkinlik, bildirim, ziyaretçi) + rozetli satırlar. Headless Chromium ile 5 ekran çekildi, konsol hatası yok. Sırada kullanıcı bakacak.
+
+**2026-11-04 gece — Arayüz kullanıcının isteğine göre kuruldu + frontend sadeleştirildi, commit edilmedi.** Beş sekme: Muti · Anılar · **Odalar (ortada)** · Mesajlar · Profil. Muti: bakiye → Sana Özel (havuz odaları) → Oyunlar (16, görsel). Odalar: Yayın odam + Ajans → Popüler → Diğer odalar (filtreli kart listesi). Anılar: Keşfet / Takip Ettiklerim. Mesajlar: üstte istekler/bildirimler/ziyaretçiler, satırda üç nokta. Profil: Paylaştıklarım / Hakkımda. **Mock katmanı tamamen silindi** (`USE_MOCK`, `mock-data.js`, `mockApi`, sahte oda kanalı); ölü CSS temizlendi. Headless Chromium ile denendi (konsol hatası yok); sırada kullanıcının bakması → commit → push → canlı.
+
+**2026-11-04 — Kullanıcı 11-03 arayüzünü beğenmedi; yeni düzen yapıldı, commit edilmedi.** Alt çubuk: Muti · Anılar · **Odalar** (ortada) · Mesajlar · Profil ("Oda Aç" düğmesi kalktı; oda Yayın odam ekranından açılır). Ana sayfa: küçük oda şeridi → oyunlar → Instagram tarzı Anılar akışı (yorumlu). Odalar sekmesi: Yayın odam + Ajans → kısayollar → Popüler → filtreli (Oyun, Canlı PK...) uzayan oda listesi. Profilde takipçi/takip listeleri. Tarayıcıda denenemedi (Chrome eklentisi bağlı değildi); sırada kullanıcının bakması, sonra commit → push → canlı (yeni migration açılışta çalışır).
+
+**2026-11-03 — Arayüz yenileme bitti, commit edilmedi.** Yeni ana sayfa, Anılar sekmesi, mesajlarda istekler/bildirimler/ziyaretçiler, Instagram düzeninde profil, Yayın odam ekranı ve başvurulu, seviyeli ajans sistemi hazır (kayıt aşağıda). Testler ve tarayıcı denemesi geçti. Sırada: kullanıcı bakacak, beğenirse commit → push → canlıya alma (migration açılışta kendiliğinden çalışır). Sonraki büyük iş sırası: oyunlar, yayın, ekonomi.
+
+**2026-10-31 akşam — Agora işi kapandı, canlıda (commit `f637af3`).** Kullanıcı iki cihazda denedi, "buglar çözüldü" dedi. **Sıradaki iş sırası (kullanıcı kararı):** (1) arayüzü baştan güzelleştirmek, (2) oyunlar, (3) yayın, (4) ekonomi. Küçük açık: yayın sonrası açık sekme eski kodla kalıyor; sürüm kontrolü önerildi, kullanıcı henüz onaylamadı.
+
+**2026-10-31 — Ses dayanıklılığı bitti, commit ve canlıya alma bekliyor.** Agora'nın bilinen yeniden bağlanma açıkları kapatıldı (kayıt aşağıda). Kod çalışma klasöründe; commit, `git push` ve canlıya alma kullanıcıda. Aynı hesap ikinci cihazdan odaya girince eski cihaz çıkarılır (kullanıcı kararı). Bekleyen öneriler: bilgisayarda mikrofon seçimi, mikrofon açık ama ses yoksa "Sesin gitmiyor" uyarısı. Canlı logları henüz incelenmedi.
+
+**2026-10-31 — Oda küçültme ve ses hata kaydı canlıda (commit `9c2ade7`).** Canlıda mikrofon sorunu backend kaydında görünmüyor: koltuk ve ses isteklerinin hepsi 200. Tarayıcıdaki ses hataları artık `voice_client_event` adıyla sunucu kaydına yazılıyor. Sırada: kullanıcı canlıda deneyecek, kayda göre hata düzeltilecek. CI sonucu bu ortamdan okunamadı (`gh` yok); yerelde ruff, 107 test ve %94,8 kapsam geçti. Kullanıcı bu kritik işlerin kodunu Claude'un yazmasını istiyor; kendisi öğrenmek için ayrı sıfır proje açacak.
+
+**2026-10-30 — Oda küçültme (frontend bitti, commit edilmedi).** Odada iki tuş var: küçült ve çık; küçültülen oda arka planda çalışır, sağ altta yuvarlak balon çıkar. Sırada backend: Agora ses iznini yalnızca odaya bağlı olana vermek ve izin süresini kısaltmak (1 saat fazla). Kullanıcı karar verecek; 3. madde (süre sınırı) tartışmalı. Canlıda `AGORA_CUSTOMER_ID/SECRET` girili mi bakılmadı.
+
+**2026-10-28 — Yönetim paneli rolleri (dal `admin-roles`, commit edilmedi).** Panel artık tek sayfa ama role göre: `admin` / `moderator` / `finance`. Panele girerken şifre ayrıca sorulur; 15 dk hareketsizlikte kilitlenir; ban, bakiye, VIP, katalog, duyuru, rol verme için şifre son 5 dk içinde girilmiş olmalı. Ekip ve İşlem Kaydı sayfaları eklendi. Sırada: kullanıcı tarayıcıda deneyecek → beğenirse commit/push → canlıda migration (`alembic upgrade head` açılışta kendiliğinden). Yerel `backend/app.db` şema değiştiği için `app-20261028.db.bak` adıyla kenara alındı. Panel ayrı adrese taşındı (`admin.mutishow.tech`, kod hazır); kullanıcı DNS'e `admin` A kaydını ekleyecek, commit/push ve sunucu güncellemesini kendisi yapacak.
+
+**2026-10-27 — Öğrenme dersleri: 20 dersin hepsi bitti.** Sıradaki (2026-10-28): yönetim paneli + küçük değişiklikler (iş listesinden); güncelleme akışı (commit → push → CI → sunucuda `git pull` + `docker compose up -d --build`) kullanıcının kendi eliyle pratikte yapılacak. Sonra kendi elle yazacağı küçük yerel proje. Defter: `learning/app-dersleri/README.md` (öğrenilenler + 10 maddelik iş listesi).
+
 **2026-10-23 gece — CANLIDA: https://mutishow.tech** (Hostinger VPS 187.126.11.90, Docker Compose: app + PostgreSQL + Caddy, vitrin modu, ses Agora). Güncelleme: push → sunucuda `cd /root/Muti && git pull && cd deploy && docker compose up -d --build`. Kalan: yönetici hesabı, otomatik yenilemeleri kapatmak, legal.html.
 
 **2026-10-23 akşam — Yayın: VPS + sslip.io.** Railway kesintide (yeni hesap kapalı). Kod hazır: vitrin modu (`SHOWCASE_DATA`), `deploy/` (compose + Caddy + yedek). Sırada: kullanıcı VPS kiralayacak, adımlar birlikte (Docker kur → repo çek → `deploy/.env` → `docker compose up -d --build`).
@@ -113,6 +157,424 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 ---
 
 # Kayıtlar
+
+## 2026-11-23 (5) — Alt çubuk ikonları, maskot avatar, profil kapağı, fotoğraf büyütücü, Anılar paylaş düğmesi
+
+**Amaç:** Kullanıcı daha özgün ve modern bir görünüm istedi; yeni hesaplara insan fotoğrafı yerine maskot avatar; profilde kapak fotoğrafı; fotoğraflara dokununca büyütme; Anılar'daki kalem simgesi yerine daha iyisi.
+
+**Ne yapıldı (yalnızca frontend):**
+- Alt çubuk (`app.js` `TAB_ICONS`, `css` "ALT SEKME ÇUBUĞU"): kendi çizdiğimiz iki katmanlı ikonlar (Muti = içinde ses dalgası olan ev, Anılar = üst üste iki fotoğraf, Odalar = mikrofon, Mesajlar = iki balon, Profil = yuvarlatılmış kare içinde kişi). Seçili değilken çizgi, seçilince gövde degrade dolgu. Seçili sekmenin altında üç çubuklu küçük "ses dalgası" (hareket azaltma ayarında durur). Çubuk yüzen cam dock; ortadaki Odalar düğmesi hafif dönük kare, seçilince yuvarlağa döner.
+- Varsayılan avatar: `assets/default-avatar.svg` (insan değil, ses balonu maskotu); `ui.avatarImg` fotoğrafı olmayana bunu verir, tonu kullanıcı id'sine göre döner (`--hue`). `config.DEFAULT_AVATAR_URL` değişti.
+- Profil: üstte kapak fotoğrafı (yoksa kişiye göre tonlu degrade; kendi profilinde "Kapak fotoğrafı ekle" → profil düzenleme), avatar kapağın kenarına biner. Kapak ve profil fotoğrafına dokununca büyür.
+- `ui.openPhotoViewer`: tam ekran; iki parmakla / çift dokunuşla yakınlaşma (4x'e kadar), yakınken sürükleme, aşağı çekince ya da dışına dokununca kapanma, Esc. Sohbet fotoğrafı, Anılar (tek dokunuş büyütür, çift dokunuş yine beğenir), profil/kapak.
+- Anılar: kalem yerine "artı + parıltı" ikonlu, yazılı "Paylaş" düğmesi.
+
+**Doğrulama:** `node --check` tüm ekranlar, `node --test` 42/42. Tarayıcıda görsel kontrol yapılmadı (kullanıcı bakacak).
+
+**Ek (kullanıcı geri bildirimi):** Çizgi ikonlar sönük bulundu → hepsi içi dolu: Muti = uygulama logosu (yuvarlatılmış kare içinde M), Anılar/Mesajlar dolu, Profil sekmesinde kişinin kendi profil fotoğrafı (yoksa dolu kullanıcı ikonu; profil düzenlenince `profile-updated` olayıyla yenilenir). Maskot avatar beğenilmedi → klasik kullanıcı silüeti (baş + omuzlar, mor degrade, tonu kişiye göre).
+Sonra: ikonlar seçili değilken sönük bulundu → her sekmenin kendi canlı degradesi her zaman açık (Muti mor-pembe, Anılar turuncu-pembe, Mesajlar mavi, Profil yeşil-mavi; hafif renkli parıltı). Seçili sekme: beyaz kalın yazı, ikon biraz büyür/yükselir, altında ses dalgası.
+
+## 2026-11-23 (4) — Çok kişilik canlı yayın (konuk) + yayın PK'si; müzik düzeltmeleri
+
+**Amaç:** Yayına birkaç kişi eklenebilsin ve PK atılabilsin (PLAN.md 4. aşama, kullanıcının sadeleştirdiği hali: aynı yayına konuk). Yayın bitince müzik çalmaya devam ediyordu; normal kullanıcılar "Müzik" simgesini görmemeli, yalnızca "Müziği kapat".
+
+**Backend:**
+- `live_service`: `Camera.guests` (sahne: yayıncı + konuklar, en fazla `MAX_STAGE` = 6) ve `Camera.invites` (60 sn geçerli davet). `invite_guest` (yalnızca yayıncı; izleyen kişi; sahne dolu değil; `voice_provider.supports_live_guests` — yalnızca Agora), `accept_invite`, `remove_guest` (kendisi / yayıncı / oda yöneticisi; başkası indirirse Agora bağlantısı da kesilir), `stage_ids`. Konuk da `camera/join`'de gönderme izni alır. Konuk yayın ekranından çıkınca sahneden iner. Yayın bitince (`_stop`) müzik (`music_service.end_room_music`) ve PK (`activity_service.end_pk`) da biter. Audit: `live_guest_invited/joined/removed`.
+- `activity_service` PK: yayın odasında takımlar kişi bazlı (`red_users`/`blue_users`): sahne çift sayıda (2/4/6) olmalı (`pk_needs_even_stage`), ilk yarı kırmızı. Hediye alıcının takımına yazılır.
+- Uçlar (`routers/activities.py`): `POST /rooms/{id}/live/invites/{user_id}`, `POST /rooms/{id}/live/guests` (kabul), `DELETE /rooms/{id}/live/guests/{user_id}`. PK aynı `POST/DELETE /rooms/{id}/pk`. Event: `live:guest_invite` (kişiye özel kanal); `room:camera_updated` artık `camera.guests` taşır.
+- Şemalar: `LiveCameraOut.guests`, `PkOut.red_users/blue_users`. `VoiceProvider.supports_live_guests` (Agora True).
+
+**Frontend:** `live-video.js` Agora: her kişiye bir kutu, ekran kişi sayısına göre bölünür (`setStage`); yalnızca sahnedekiler çizilir. `live.js`: davet paneli ("Yayına katıl"), sahneye çıkınca/inince gönderen↔izleyen olarak yeniden bağlanma, kutularda ad + PK takım rengi, üstte PK çubuğu (puan, süre, kazanan), hediye sahnedeki herkese. `live-tools.js`: yayıncıya "Konuk ekle" (davet/indir) ve "PK başlat/bitir" (1/3/5/10 dk), konuğa mikrofon/çevir/"Yayından in". Müzik simgesi yalnızca oda sahibi/yöneticide; diğerlerine "Müziği kapat"; "♪" şeridine dokunmak normal kullanıcıda müziği kendi için kapatır.
+
+**Doğrulama:** `pytest` 156/156, kapsam %95, ruff temiz. Yeni `tests/test_live_guests.py` (3 test: mesh'te kapalı, davet/kabul/inme/yetkiler + PK puanları + yayın bitince PK sonu, sahne sınırı) ve `test_music_stops_when_live_ends`. `node --test` 42/42. Tarayıcıda denenmedi; çok kişilik yayın yalnızca Agora'da çalışır (geliştirmede `VOICE_PROVIDER=agora` gerekir).
+
+**Açık kalanlar:** Telefonda iki-üç hesapla deneme. Konuk daveti yalnızca yayın ekranındayken görünür. Farklı yayınlar arası PK (iki ayrı yayıncının yayınlarını birleştirme) yok.
+
+## 2026-11-23 (3) — Canlı yayında "Özelleştir" paneli, oda/yayın müziği, paylaş (PLAN.md 1-3. aşama)
+
+**Amaç:** Canlı yayında yönetim, müzik ve paylaşma yoktu; odalarda müzik yoktu. Kullanıcı kararları PLAN.md'de. PK (4. aşama) sonraya.
+
+**Backend:**
+- Yeni tablo `music_tracks` (`models/music.py` `MusicTrack`: sahibi, başlık, süre, boyut, depo anahtarı) + Alembic migration `20261123_8cd346dc3a12_add_music_tracks`.
+- `services/music_service.py` (yeni): şarkı yükleme (MP3/M4A/OGG sihirli bayt kontrolü, 15 MB, saatte 20, kişi başı 30, süre 1 sn–30 dk, misafir yükleyemez), şarkılarım, silme (çalan listeden de çıkar), herkese açık dosya. Oda müziği bellek içi (DEMO): liste, çal/duraklat/önceki/sonraki/sar, şarkı bitince sunucu zamanlayıcısıyla sıradakine geçer (`version` ile eski zamanlayıcı geçersiz). Yalnızca oda sahibi/yöneticisi ve yalnızca KENDİ şarkısı. Event `room:music_updated`; `GET /rooms/{id}/activities` cevabında `music`. Oda kapanınca (`moderation_service.shut_down_room`) müzik unutulur; hesap silinince şarkı dosyaları silinir (`auth_service`). Audit: `music_uploaded`, `music_deleted`, `room_music_set`.
+- `routers/music.py` (yeni): `POST /music?title=&duration=`, `GET /music/mine`, `DELETE /music/{id}`, `GET /music/files/{ad}` (Range destekli), `PUT|DELETE /rooms/{id}/music`, `POST /rooms/{id}/music/control`.
+- `config.py`: `MUSIC_MAX_BYTES`, `MUSIC_UPLOADS_PER_HOUR`, `MUSIC_TRACKS_PER_USER`. `media_storage.KEY_PATTERN`: `music/` klasörü.
+- Yayında yönetim için yeni uç gerekmedi: yayın odası da `Room`; rol/susturma/atma uçlarının yayında çalıştığı testle doğrulandı.
+- `demo/seed.py`: örnek geçmiş 30 → 45 gün, ajans katılımı 20 → 40 gün (`AGENCY_JOINED_DAYS`). Neden: ayın 20'sinden sonra geçen aya ajans kazancı düşmüyordu, `test_agency_month_settlement_pays_once` ayın gününe göre kırılıyordu (müzikle ilgisiz, eski hata).
+
+**Frontend:** `live-tools.js` (Özelleştir ızgarası, role göre; izleyiciler: yönetici yap/al, 30 dk sustur, at), `music.js` (çalar + panel; her cihaz kendisi çalar, 5 sn'de bir / 1,5 sn sapmada düzeltir, "arka plan sesi" cihazda saklanır), `music-sync.js` + `share-link.js` (saf, testli), `share-sheet.js` (kopyala, telefonun paylaş menüsü, sohbetlere gönder). Canlı yayında alt çubuk: Özelleştir + Hediye/Bitir; mikrofon/çevir panele taşındı; izleyici yayın sesini kendi cihazında kapatabilir (`setOutputMuted`). Odada "Daha fazla" paneline Müzik, Arka plan sesi, gerçek Paylaş. Sohbette oda/yayın linki "Katıl" kartı.
+
+**Doğrulama:** `pytest` 152/152, kapsam %95 (`music_service` %92), ruff temiz. Yeni `tests/test_music.py` 5 test. `node --test` 42/42 (yeni `music-share.test.js` 4 test). Tarayıcı/telefonda denenmedi.
+
+**Ek (aynı gün):** Odalara da alt çubukta "Özelleştir" simgesi (`live-tools.js` `roomToolItems` + ortak `openToolGrid`): müzik, arka plan sesi, mikrofon (koltuktaysa), odadakiler, etkinlikler (PK/video/karaoke), oyunlar, paylaş, oda ayarları (yönetici), odayı kapat (sahip) / şikâyet. Kullanıcının "m4a yükleyince Not Found" hatası: çalışan backend eski koddu (yeniden başlatılmamıştı, `/api/v1/music` yoktu) — kod hatası değil.
+
+**Açık kalanlar:** Telefonda deneme. Şarkı telifi: şikâyetle panelden kaldırma yok (YOL_HARITASI). Yayından atılanın Agora token'ı süresi dolana kadar geçerli (ekranı kapanıyor). PK (4. aşama) ayrı plan.
+
+## 2026-11-23 (2) — Aramada / canlı yayında görüntünün kaybolması
+
+**Amaç:** Telefonda görüntülü aramada ve canlı yayında görüntü sık sık gidiyor, ancak bir yere (mikrofon tuşu vb.) dokununca geri geliyordu.
+
+**Sebep:** Telefon tarayıcıları çalan `<video>`/`<audio>` öğesini kendiliğinden duraklatır: mikrofon/kamera açılınca (iOS ses oturumunu değiştirir), uygulamadan çıkıp dönünce, ekran kilitlenince ya da "kullanıcı dokunmadı" diye. Bizde duraklayanı yeniden başlatan kod yoktu. Dokunuş tarayıcıya izin verdiği için görüntü ancak o zaman dönüyordu. Ayrıca `AgoraRTC.onAutoplayFailed` tek bir yere yazılabiliyordu: oda, arama ve yayın sırayla üstüne yazıyordu (arama/yayın açılınca odanın "dokununca sesi aç" dinleyicisi siliniyordu); aramada hiç yoktu.
+
+**Ne yapıldı:**
+- `frontend/js/voice/playback.js` (yeni): `watchMedia(kutu)` kutudaki (Agora'nın kendi eklediği dahil) bütün video/ses öğelerini izler, durunca hemen yeniden başlatır; tarayıcı izin vermezse ilk dokunuşta (nereye olursa) başlatır; uygulamaya dönülünce (`visibilitychange`) duranları başlatır. 5 sn'de 3'ten fazla durursa döngüye girmez, dokunuşu bekler. `onAutoplayBlocked` Agora'nın autoplay haberini ortak kayda bağlar (kimse kimseyi silmez).
+- `call-media.js`: Agora'da mikrofon/kamera artık kanala girmeden önce açılıyor (karşı görüntü gelmeden; iOS duraklatacak bir şey bulmasın). Uzak/yerel görüntü `watchMedia` altında; aramada sesin autoplay'i de dokununca açılıyor. Mesh'teki tek seferlik dokunuş dinleyicisi ortak `runOnNextTap`'e geçti.
+- `live-video.js` (Agora + mesh) ve oda `agora.js`: `watchMedia` + ortak autoplay kaydı.
+
+**Doğrulama:** `node --test "frontend/tests/*.test.js"` 38/38 (yeni `playback.test.js` 7 test: durunca başlatma, kalkan/biten öğeyi başlatmama, dokunuşu bekleme, döngü sınırı, geri dönünce başlatma, tek dokunuşta çoklu iş, autoplay dinleyicilerinin birbirini silmemesi). Telefonda denenmedi.
+
+**Açık kalanlar:** Telefonda (iOS + Android) görüntülü arama ve canlı yayın denemesi. Sorun sürerse Agora'nın kendi `video-state-changed` olayına bakılacak.
+
+## 2026-11-23 — Canlı yayın ve aramalar arka planda (kare mini pencere)
+
+**Amaç:** Odadaki gibi canlı yayından ve sesli/görüntülü aramadan da küçültüp uygulamada gezebilmek (WhatsApp gibi). Sağ alttaki yuvarlak oda düğmesi kare olsun, hepsinde aynı.
+
+**Ne yapıldı:**
+- `frontend/js/session-rules.js` (yeni): arka planda açık kalabilen oturumun (oda / canlı yayın) kuralları — ne zaman kapanır (`shouldCloseSession`), kısayolda ne görünür (`sessionTile`). DOM'suz, testli.
+- `app.js`: `activeRoom` → `activeSession` (oda ya da yayın; aynı anda tek). Yayın da odadaki gibi "park" edilir; başka oda/yayına girince ya da çıkış yapınca kapanır. `#room-bubble` → `#session-tile` (kare, altta ODA / kırmızı CANLI etiketi, köşede ×).
+- `live.js`: üstte küçült tuşu (⌄), `liveSession` (odadaki `roomSession` gibi); çık / atılma / yayın kapandı artık `liveSession.exit()` ile gerçekten kapatır.
+- `call.js`: aramada sol üstte küçült tuşu (gelen arama çalarken yok). Küçülünce katman sağ altta kare pencere olur: görüntülüde karşı tarafın görüntüsü, seslide fotoğraf + süre, köşede kırmızı kapat; dokununca büyür. Arkada oda/yayın kısayolu varsa onun üstüne dizilir (CSS `:has`).
+
+**Doğrulama:** `node --test "frontend/tests/*.test.js"` 31/31 (yeni `session-rules.test.js` 7 test); `node --check` app/call/live. Tarayıcıda elle denenmedi.
+
+**Açık kalanlar:** Tarayıcı/telefon denemesi. Yayın küçükken mini pencerede görüntü yok (yayıncı fotoğrafı gösteriliyor; görüntüyü taşımak oynatmayı durdurabileceği için yapılmadı). Arama + oda aynı anda açıkken iki ses birbirine karışır (önceden de böyleydi).
+
+## 2026-11-10 (6) — Tam ekran kameralı canlı yayın
+
+**Amaç:** Kullanıcı (5) kaydındaki "sesli odanın üstünde kamera" düzenini istemedi: yayın tek kişinin yüzünü gösterdiği tam ekran olmalı (Bigo/TikTok canlısı). Ayrıca Agora'nın ücretsiz 10.000 dakikası bununla kullanılabilir mi sorusu.
+
+**Ne yapıldı:**
+- Agora ücretsiz dakikası (resmî belgede doğrulandı): hesap başına ayda 10.000 dakika, ses ve görüntü aynı havuzdan düşer, her katılımcının her dakikası sayılır. Eski tasarımda izleyici iki kanala (ses + görüntü) girdiği için dakikası çift sayılırdı; yeni tasarımda tek kanal.
+- Backend: `Room.kind` (`voice` | `live`). `live_service`: `open_my_stream` (yayıncı başına tek yayın odası, koltuksuz), `start` (yalnızca `live` odada, sahibi, onaylı yayıncı, yayın ekranında), takipçilere `live_started` bildirimi (30 dk bekleme, en fazla 1000 kişi), `join_info` (yayıncı ses + görüntü gönderir). Uç: `POST /rooms/live`. Kameralı yayın odaları yalnızca yayındayken Canlı sekmesinde görünür; diğer listeler ve "Odalarım" yalnızca sesli odalar.
+- Frontend: `screens/live.js` (tam ekran görüntü, üstte yayıncı + takip + izleyici sayısı, altta saydam sohbet, hediye; yayıncıda önizleme → başlık → "Yayını başlat", mikrofon, kamera çevirme, "Bitir" + özet). `voice/live-video.js` artık ses + görüntü taşıyor, önizleme ve kamera çevirme var. Canlı sekmesinde "Canlı yayın aç" tuşu (yayıncı değilse başvuru paneli). Bildirimden yayına gidiş. Sesli odadaki kamera katmanı (`room-camera.js`) silindi; `live` odasına `#/room/` ile gelen `#/live/`'a yönlenir.
+
+**Doğrulama:** 147 backend testi (%95), `test_live.py` yeni akışa göre yeniden yazıldı (hediye ve takipçi bildirimi dahil), 24 frontend testi, ruff, `alembic check` temiz. Başsız Chrome (mesh, sahte kamera): Canlı → Yayın aç → önizleme → başlık → yayına çık; ikinci hesapta görüntü + ses izi geldi; izleyici mesajı ve hediyesi yayıncıda göründü; Canlı'da yayın kartı; panelden kapatınca izleyicide "kapatıldı". Konsol hatası yok.
+
+**Açık kalanlar:**
+- Agora ile iki gerçek telefonda denenmedi (kod hazır; canlıda VOICE_PROVIDER=agora).
+- Otomatik görüntü denetimi ve yayıncı kimlik doğrulaması yok (canlıya açmadan önce şart).
+- Yayın sırasında yayıncıyla birlikte ikinci kişi (konuk/PK yayını) yok.
+- Güzelleştirme filtresi yok (TopTop/Bigo'da var; ücretli SDK eklentisi ister).
+
+## 2026-11-10 (5) — Coin bayileri, kameralı canlı yayın, yayıncı geliri oranları
+
+**Amaç:** Yol haritasının 2, 5 ve 7. maddeleri. Kullanıcı kararı: bağımsız yayıncı %50 iyi; ajansa katılan yayıncı hem bağımsızdan fazla alsın hem ajans komisyon alsın.
+
+**Ne yapıldı:**
+- **Gelir (7):** `services/revenue_service.py` tek yer: `split_income` (hediye / şanslı hediye / arama), `record_agency_share`, `rates`. `.env`: `AGENCY_HOST_SHARE_PERCENT=60`, `CALL_AGENCY_HOST_SHARE_PERCENT=60`, `AGENCY_COMMISSION_MAX_PERCENT=15`, `PLATFORM_MIN_SHARE_PERCENT=20` (config doğrulayıcısı), `COIN_PRICE_PER_1000_KURUS=3000`. Ajans komisyonu artık hediye değerinin yüzdesi; her hediyede `agency_earnings` satırı (o anki oran ve üyelik kayda geçer), `settle_month` ve tahmini komisyon bu satırların toplamı. `GET /economy/rates`, `/wallet/income` → `share_percent`, `agency_name`. Örnek verideki ajans hediyelerine kazanç satırı eklendi.
+- **Bayiler (2):** `models/dealer.py` (`CoinDealer` stok + günlük sayaç, `DealerStockOrder` toptan satış kaydı), `services/dealer_service.py`, `routers/dealers.py` (`/dealers`, `/dealers/me`, `/dealers/me/sales`), panel `/admin/dealers...` (yetki `dealers.manage`, finans + yönetici). `change_balance` artık `dealer_coin` para birimiyle bayi stoğunu da değiştiriyor (tek kapı kuralı korunuyor). Defter türleri: `dealer_stock`, `dealer_sale`, `dealer_topup`. Frontend: cüzdanda "Bayiden coin al" + "Bayi paneli" girişi, `screens/dealer.js`, panelde "Coin Bayileri" ve "Gelir Oranları" sayfaları.
+- **Kameralı yayın (5):** `services/live_service.py` (bellekte, DEMO), `POST/DELETE /rooms/{id}/camera`, `GET /rooms/{id}/camera/join`, `DELETE /admin/rooms/{id}/camera`; `VoiceProvider.live_join_info` / `stop_live` (Agora token'ında yalnızca yayıncıya görüntü izni, ses izni yok), mesh sinyali `live:signal`, olay `room:camera_updated`, `RoomOut.camera_user_id`, Canlı sekmesinde kameralılar üstte. Frontend: `voice/live-video.js` (Agora / mesh), `screens/room-camera.js` (oda üstünde görüntü alanı, menüde "Kameralı yayın başlat").
+
+**Doğrulama:** 147 backend testi (%90 üstü kapsam) (yeni: `test_dealers.py`, `test_live.py`, ajans/oran testleri güncellendi), 24 frontend testi, ruff, `alembic check` temiz. Başsız Chrome (CDP) ile: cüzdan bayi listesi + gelir payı, bayi panelinden 1.200 coin satışı, muti kamerayı açtı → mert odada görüntüyü aldı (mesh, sahte kamera), Canlı'da 🎥 rozeti, panel sayfaları, panelden kapatınca görüntü alanı kapandı. Konsol hatası yok. İlk denemede izleyici odaya katılmadan görüntü kanalına bağlanmaya çalışıp 403 alıyordu; bağlantı `chat:history` sonrasına alındı.
+
+**Açık kalanlar:**
+- Agora ile kameralı yayın gerçek hesapla denenmedi (görüntü ücreti sesten pahalı; maliyet hesabı lazım).
+- Otomatik görüntü denetimi yok; canlıya açmadan önce şart. Yayıncı kimlik doğrulaması da.
+- Ses ve görüntü ayrı kanalda: küçük dudak senkronu kayması olabilir.
+- Bayi satışının geri alınması (iade) yok; panelden bakiye düzeltmesiyle yapılır. Bayi sözleşmesi metni yok.
+- Oranlar `.env`'de; panelden değiştirilemiyor (bilerek: para ayarı kod incelemesiyle değişsin).
+
+## 2026-11-10 (4) — Sohbette fotoğraf + Odalar'da geri tuşu
+
+**Amaç:** Sohbetteki fotoğraf gönderme de profil/anı ile aynı olsun. Odalar → Ben → bir odaya girip geri basınca Keşfet'e düşülüyordu; nereden gelindiyse oraya dönülmeli.
+
+**Ne yapıldı:**
+- `photo-upload.js` → `choosePhoto(kind)` (izin paneli → galeri/kamera → küçült; Blob döner), `uploadPhoto` onu kullanır; yeni tür `chat`. `chat.js` `sendPhoto` bunu kullanır, gönderirken 📷 tuşu kilitlenir. Kullanılmayan `pickAndShrink` silindi.
+- Neden Keşfet'e düşülüyordu: seçili sekme yalnızca bellekteydi, adres hep `#/rooms` kalıyordu; geri gelince ekran varsayılanla açılıyordu. `rooms.js` `syncUrl`: sekme/tür/ülke `history.replaceState` ile adrese yazılır (`#/rooms?tab=mine`). Geçmişe yeni kayıt eklemez, ekranı yeniden çizdirmez.
+- Ana sayfadaki oyun kısayolu artık `?filter=game&jump=1`: listeye kaydırma yalnızca oradan gelince olur, geri dönünce olmaz.
+
+- Kaydırma konumu (`app.js`): sayfa kaydırıldıkça konum o sayfanın geçmiş kaydına (`history.state.scroll`) yazılır (durunca, 150 ms sonra). Geri/ileri ile dönünce ekran çizildikten sonra o konuma inilir; liste parça parça yükleniyorsa 2 sn boyunca her karede yeniden denenir, kullanıcı kendisi kaydırırsa bırakılır. Bütün sayfalarda geçerli.
+
+**Doğrulama:** `node --check` + 24 frontend testi geçti. Başsız Chrome (CDP betiği) ile: Odalar → Ben → kaydır → Yayın odam → geri = `#/rooms?tab=mine`, Ben seçili, konum aynı (93); Keşfet → en alta kaydır → odaya gir → geri = Keşfet, konum aynı (476). Konsol hatası yok. Fotoğraf akışı (galeri/kamera) telefonda elle denenmedi.
+
+**Açık kalanlar:** yok (bu iş için).
+
+## 2026-11-10 (3) — Fotoğraf yükleme (mock görsel yok) ve Mesajlar rozetleri
+
+**Amaç:** Profil fotoğrafı, kapak ve anı paylaşımında hazır görsel listesi olmasın; şık bir "fotoğraf yükle" alanı, önce erişim izni sorsun. Mesajlar'daki "Etkinlik 1" rozeti bakıp çıkınca da 1 kalıyordu.
+
+**Ne yapıldı:**
+- `frontend/js/photo-upload.js` (yeni): ortak yükleme alanı (degrade çerçeve, altın kamera rozeti, yüklenirken dönen gösterge). İlk dokunuşta "Fotoğraflarına erişim" paneli (neden istendiği yazar; telefonda Galeri / Kamera seçimi, kamera `capture` ile). İzin bir kez verilince bilgisayarda doğrudan dosya penceresi açılır.
+- Profili Düzenle: kapak üstte, avatar kapağın altına taşan yuvarlak (profil sayfasındaki gibi). Anı paylaşma: büyük fotoğraf alanı + kaldır tuşu. Oda Ayarları kapağı da aynı bileşene geçti (hazır liste ucu kalktığı için).
+- `ui.js` `openSheet` → `onClose` seçeneği; `image-picker.js` → kamera seçeneği, tür/boyut (25 MB) kontrolü. Eski `.picker-*`, `.image-picker*` stilleri silindi.
+- Backend: `GET /users/me/media-options`, `GET /moments/image-options` ve `app/demo/content.py` silindi. Avatar/kapak/anı/oda kapağı yalnızca kişinin kendi yüklediği fotoğraf (ya da zaten kayıtlı adres) olabilir.
+- Rozetler: `InboxSeen` tablosu (kişi × bölüm → `seen_at`), `inbox_service`, `GET /users/me/inbox-badges`, `POST /users/me/inbox-badges/{requests|events|visitors}/seen`. Etkinlik/İstekler/Ziyaretçiler ekranı açılınca bölüm "görüldü" olur. Eskiden ziyaretçi ve istek rozetleri de toplamı gösteriyordu, onlar da düzeldi.
+
+**Doğrulama:** 143 backend testi (%95 kapsam; yeni rozet testi, eski hazır görselin reddedildiği testler), 24 frontend testi, ruff, `alembic check` temiz. Yerel sunucu yeniden başlatıldı; curl ile: etkinlik rozeti 1 → ekrana bakınca 0.
+
+**Açık kalanlar:** Tarayıcıda (özellikle telefonda galeri/kamera) elle denenmedi. Misafir hesap fotoğraf yükleyemez (eski kural), dokununca sunucunun hata mesajı çıkar. Mobil uygulamada izin paneli gerçek iOS/Android iznine bağlanacak. Sohbetteki fotoğraf gönderme eski seçiciyi kullanıyor.
+
+## 2026-11-10 (2) — Geri tuşu, Ben düzeni, fotoğraf yükleme, yayıncılık, ajans komisyonu
+
+**Amaç:** `YOL_HARITASI.md` 1, 3 ve 4. maddeler (kullanıcı isteği; 2. madde coin bayileri sonra). Kararlar: yayıncılık başvuru + panel onayı; ajans komisyonu bizim payımızdan (yayıncının kazancı düşmez); fotoğraf profil/kapak, anı, sohbet, oda kapağı; Ajans kutusu = müşteri hizmetleriyle iletişim.
+
+**Ne yapıldı:**
+- Geri tuşu: ekranlardaki sabit `href="#/home"` sebepti. `app.js` geçmişe derinlik numarası yazar; `data-back` tuşu önceki sayfa varsa `history.back()`, yoksa kendi adresine gider. 14 ekranın geri tuşu bağlandı.
+- Ben: Yayın odam + Ajans kutuları Keşfet'ten Ben'in başına; altında yayıncılık kutusu (`screens/host-sheets.js`). Ajansı olmayana tanıtım + "Müşteri hizmetlerine yaz" → `GET /app-info` `support_user_id` (`.env` `SUPPORT_USERNAME`, boşsa `ADMIN_USERNAME`) ile sohbet açılır, kutuya hazır mesaj (`#/chat/:id?draft=`).
+- Fotoğraf: `models/media.py` `MediaUpload` (kim, ne için yükledi), `services/media_service.py` (tür + sihirli bayt kontrolü, 5 MB, saatte 60, misafir yükleyemez), `POST /media?kind=`, herkese açık `GET /media/images/{ad}` (sohbet fotoğrafı bu yoldan verilmez, `nosniff`), sohbette `POST /conversations/{id}/image` (`Message.kind = image`, yalnızca iki üye). Profil, anı ve oda kapağı "hazır liste ya da kişinin kendi yüklediği, o iş için yüklediği görsel" kuralına geçti. Frontend `js/image-picker.js` fotoğrafı küçültür ve konum bilgisini (EXIF) siler; geliştirmede 5500/8000 farkı için `app.js`'te resim adresi yedeği.
+- Yayıncılık: `models/host.py` `HostApplication`, kullanıcıda `is_host`/`host_since`, `services/host_service.py` (18+ sunucuda, misafir yok, tek bekleyen başvuru, ret sonrası 7 gün), `GET /hosts/me`, `POST /hosts/apply`, panel `GET /admin/host-applications`, `POST /admin/host-applications/{id}/review`, `POST /admin/hosts/{id}/revoke` (ajanstan da çıkarır). Yetki `hosts.review` (admin, moderatör). Profilde "🎙️ Yayıncı" rozeti. Ajansa davet, başvuru ve kabul yalnızca yayıncılara.
+- Ajans komisyonu: `AgencySettlement` (ajans + ay tekil), `agency_service.settle_month` (bitmiş ay, tek transaction, idempotency, `agency_commission` defter kaydı, bildirim, personel kaydı), panel "Ajans Komisyonu" sayfası (yetki `agencies.settle`: admin + finans, şifre tazeliği ister). Ajans sahibi panelinde ödenen aylar görünür.
+- Panel: "Yayıncı Başvuruları" ve "Ajans Komisyonu" sayfaları.
+- `YOL_HARITASI.md`: 9 aşama, ajansta kim ne yapar / artı-eksi, şans oyunları için hukuki risk notu, soğuk başlangıç önerileri.
+
+**Güvenlik incelemesi:** Yeni kapılar tek tek gözden geçirildi. İki açık bulunup kapatıldı:
+(1) Ajans sahibi, ay kapanmadan önce çok kazanmış bir yayıncıyı alıp onun ajans öncesi kazancından komisyon alabiliyordu → artık yalnızca katıldıktan sonraki kazanç sayılıyor.
+(2) Hesap silinince fotoğraflar diskte kalıyordu → profil/anı/oda fotoğrafları siliniyor (sohbet fotoğrafları karşı tarafın sohbetinde kalır).
+Kalan riskler "Açık kalanlar"da.
+
+**Doğrulama:** ruff temiz; 142 backend testi, kapsam %95. Yeni `tests/test_hosts_media.py`: başvuru kuralları, ret/onay, yetki, ajans yayıncı şartı, yayıncılığı geri alma, ay sonu ödemesi bir kez, fotoğraf tür/sahiplik/gizlilik, hesap silinince fotoğraf. Eski ajans testleri yayıncı şartına göre güncellendi. 24 frontend testi + bütün JS dosyalarının sözdizimi. Tarayıcı denemesi yapılmadı (token tasarrufu).
+
+**Açık kalanlar:**
+- Yaş beyana dayanıyor (kimlik doğrulama yok).
+- Fotoğraflarda otomatik içerik denetimi yok.
+- Müşteri hizmetleri şu an yönetici hesabıyla; canlıda ayrı destek hesabı (`SUPPORT_USERNAME`) açılmalı.
+- Ajans seviye bonusları hâlâ yalnızca gösteriliyor.
+- Komisyonun katılma tarihi kuralının ayrı testi yok (geçmiş ay verisi API'den kurulamıyor).
+- Panelde ret sebebi tarayıcı penceresiyle soruluyor.
+
+**Sonradan (aynı gün):** Kullanıcı yerelde denedi, girişte 500 hatası aldı. Sebep: `app.db` eski şemadaydı (`users.is_host` yoktu; geliştirmede `create_all` yeni tabloları açar ama var olan tabloya sütun eklemez). Veri silinmeden `is_host` ve `host_since` sütunları elle eklendi; ajans üyeleri ve örnek yayıncılar işaretlendi (yedek scratchpad'de `app.db.bak`). İkinci bildirim: odadaki "çık" ve "küçült" tuşları hâlâ `#/home`'a gidiyordu. Ortak `goBack` (`ui.js`) eklendi; geri tuşu, odadan çıkma ve küçültme önceki sayfaya döner (geçmiş yoksa `#/rooms`). Tarayıcıda denenmedi; kullanıcıya Ctrl+Shift+R ile önbelleği temizlemesi söylendi.
+
+## 2026-11-10 — Odalar: Ben / Keşfet / Canlı; sohbet: saat, sesli mesaj, hediye, ücretli arama
+
+**Amaç:** Kullanıcının TopTop ekran görüntülerine göre: Odalar'da Ben (odam, son girdiklerim, takip ettiklerim), Keşfet'e ülke seçimi, yeni Canlı sekmesi (ikili ızgara); sohbette gönder tuşu kutunun yanında, mesaj saatleri, sesli mesaj, hediye, üstte sesli + görüntülü arama (arayan dakika başı öder). Kararlar (kullanıcı onayı): Canlı şimdilik mikrofonunda biri olan sesli odalar (kameralı yayın sonraki iş); arayan öder, aranan elmas payı alır; ülke kayıtta tarayıcıdan tahmin + profilden değişir.
+
+**Ne yapıldı (backend):** `User.country` (ISO kodu), `RoomVisit` (odaya girişte `room_socket` yazar), `GET /rooms?country=&category=live`, `GET /rooms/recent`, `GET /rooms/countries`. `Message.kind` (text/voice/gift/call) + medya/hediye/arama alanları; `message_service._store_message` tek yol. Sesli mesaj: `POST /conversations/{id}/voice` (gövde ses dosyasının kendisi — `python-multipart` bağımlılığı eklemeden; tür/boyut 1 MB/süre 60 sn sunucuda), dosya `services/media_storage.py` (yerel disk, sözleşmeli; S3/R2'ye geçilebilir), yalnızca sohbetin iki üyesine `GET .../messages/{id}/media`. Sohbette hediye: `POST /conversations/{id}/gift` → mevcut `gift_service.send_gift` (oda yok) + hediye mesajı, idempotency tekrarında ikinci mesaj yok. Arama: `models/call.py`, `services/call_service.py`, `routers/calls.py` — çalma (30 sn sonra cevapsız), açınca ilk dakika peşin, her dakika başında `call_charge`/`call_income` (tek transaction, kilit sırası, dakika başına idempotency anahtarı), coin bitince ya da taraflardan biri uygulamadan çıkınca kapanır, bitince sohbete arama izi, `audit`. Ses sağlayıcısına `call_join_info` (Agora: `call-<id>` kanalı + video izni; mesh: sinyal `/ws/me` `call:signal`; LiveKit). Fiyatlar `.env`: `CALL_VOICE_PRICE_PER_MINUTE=30`, `CALL_VIDEO_PRICE_PER_MINUTE=60`, `CALL_RECEIVER_SHARE_PERCENT=50`. Docker: `MEDIA_DIR=/data/media` + `media_data` volume. DEMO kısayolu: arama zamanlayıcıları bellekte, açılışta yarım kalan aramalar kapatılır.
+
+**Ne yapıldı (frontend):** `rooms.js` üç sekme; `countries.js` (bayrak, Türkçe ad, tahmin); `screens/chat.js` yeni sohbet ekranı (`.chat-composer` — eski `.composer` sınıfı Anılar'la çakışıp gönder tuşunu alta itiyordu); `chat-format.js` saat/tarih çizgisi; `gift-sheet.js` ortak hediye paneli (oda da bunu kullanıyor); `call.js` tam ekran arama katmanı (gelen arama her ekranda çıkar, `inbox.js` yükler); `voice/call-media.js` (Agora ve mesh, ses + kamera).
+
+**Doğrulama:** ruff temiz; 136 backend testi, kapsam %95 (yeni: `tests/test_rooms_messages_calls.py` — ülke, canlı, son odalar, sesli mesaj yetkisi/sınırları, hediye idempotency, arama kabul/ret/cevapsız/meşgul/sinyal/coin bitince kapanma); 24 frontend testi (`chat-format.test.js` yeni). Başsız Chrome (sahte mikrofon/kamera, mesh) ile iki hesap: Keşfet + Almanya filtresi, Canlı ızgara, Ben, yazı + saat, sesli mesaj kaydet/çal, hediye, karşı taraf görüyor, sesli arama (30 coin düştü), görüntülü arama (karşı görüntü geldi), arama izi — hepsi geçti, konsol hatası yok.
+
+**Açık kalanlar:** Windows'taki tarayıcılar bayrak emojisi çizmez ("TR" yazar); yanına ülke adı yazıldı, istenirse bayrak görseli eklenir. Agora'da birebir arama gerçek hesapla denenmedi (mesh denendi). Uygulama kapalıyken gelen arama bildirimi yok (push, mobil işi). Çeviri yok. Kameralı canlı yayın yok.
+
+## 2026-11-05 — Canlıya alındı (commit `3835106`)
+
+**Amaç:** Arayüz yenileme, Anılar ve bakım turunu canlıya almak; canlı veriler değişmesin, md dosyaları GitHub'a gitmesin (kullanıcı isteği).
+
+**Ne yapıldı:** Gönderilmemiş `2ee9821` commit'i md'siz yeniden kuruldu; tek commit `3835106` push edildi (CLAUDE.md, GECMIS.md, KOD_OKUMA.md silinmesi, learning/app-dersleri yerelde kaldı). Yayından önce bulunan risk: `seed_social` vitrin modunda canlı veritabanına örnek anı, ziyaretçi ve "muti" hesabına oda + elmas ekleyecekti; artık yalnızca `DEMO_MODE`'da çalışıyor (`app/main.py`). Sunucuda önce `deploy/backups/pre-deploy-20261104-2131.sql.gz` yedeği alındı, sonra `git pull` + `docker compose up -d --build`; migration'lar (moments, moment_likes, profile_visits, moment_comments) yalnızca yeni tablo ekledi.
+
+**Doğrulama:** ruff temiz, 127 backend + 21 frontend testi geçti. Canlıda yayından önce ve sonra kullanıcı 35, işlem 2003 (aynı), anılar 0. `https://mutishow.tech` 200, `/api/v1/moments` 401 (uç var, giriş istiyor). CI sonucu buradan okunamadı (`gh` yok).
+
+**Açık kalanlar:** Canlıda Anılar boş (örnek eklenmedi). CI sonucu GitHub'dan bakılmalı. Sunucuda zamanlar UTC.
+
+## 2026-11-04 — Bakım turu: ölü kod temizliği ve sorgu hızlandırma (davranış aynı)
+
+**Amaç:** Projeyi kullanılmayan koddan arındırmak ve sık çalışan yolları hızlandırmak; hiçbir işlevin çıktısı değişmeyecek.
+
+**Nasıl bulundu:** `ponytail-audit` skill'i yalnızca `SKILL.md` olarak `.claude/skills/` altına kopyalandı (içinde kod yok). Üç paralel tarama: backend ölü kod (AST + grep, 1021 tanım), frontend ölü kod (export/CSS/asset/event eşlemesi), backend performans (N+1, tekrar sorgu, O(n²)). Hazır paketler `senior-frontend` (boş iskelet) ve `ui-ux-pro-max` (Muti'ye uymayan öneri) incelendi, kurulmadı.
+
+**Hızlandırmalar (hepsi çıktı ve sıra bakımından birebir aynı):**
+- `room_service.present_seats`: koltuk yayını artık tam oda özetini (oda sırası, dinleyici sayısı, yönetici listesi, takip) hesaplamıyor; her koltuk değişiminde 1 sorgu + bütün odaları sıralama tasarrufu. `publish_seats` ve `seats_payload` bunu kullanır.
+- `state.room_ranks`: tek oda sorulunca bütün odaları sıralamak yerine O(n) sayım (eşitlikte sözlük sırası korunur, `sorted` kararlılığıyla aynı).
+- `RoomHub`: oda → kullanıcı → bağlantı dizini (`_by_user`); tek kişiye gönderim ve bağlantı kapatma odadaki herkesi taramıyor. `room_socket._relay_voice_signal` koltuk listesini kopyalamak yerine `seat_index_of` soruyor (sinyal başına, 300/10 sn'ye kadar).
+- `leaderboard_service.user_entries`: kişinin kendi sırası için bütün göndericileri çekmek yerine ilk 30 + iki küçük sorgu (`_viewer_rank`: kendi puanı, önündeki kişi sayısı; eşitlik kuralı `score desc, user_id` ile aynı). Etkinlik detayı da bundan yararlanır.
+- `admin_service.search_users`: kullanıcı başına 3 sorgu yerine toplu (şikâyet sayıları tek GROUP BY, `present_users` tek seferde).
+- `agency_service._present_many`: ajans başına 4 sorgu yerine toplu; sahibi silinmiş/banlıysa aynı `NotFoundError`.
+- Tek sorguya indirilen toplamlar (CASE ile): `message_service.total_unread` (rozet ucu), `wallet_service.income_summary` (bugün/hafta/toplam), `family_service._gift_totals` (hafta + toplam), `room_service.list_my_rooms` (toplam + bu ay).
+
+**Silinenler:** `STAFF_ROLES`, `PkTeam`, `ChestClaim` şeması; frontend'in hiç çağırmadığı `GET /banners` (ve `demo/content.py` `BANNERS`) ile `GET /leaderboards/gifters` (ve `gift_service.list_top_gifters`, `TopGifter`; yerini `/leaderboards?kind=rich` almıştı); `assets/covers/banner1-3.jpg`; frontend'de `DEFAULT_COVER_URL`, `COLUMNS`, yazılıp hiç okunmayan `channel.room`, kullanılmayan CSS kuralları (`.tab-panel`, `.reward*`, `.rank-N .rank-no`, admin `--purple/--pink/--blue`), gereksiz `export` anahtarları; üç ekrandaki aynı `daysLeft` tek yardımcıya (`ui.js`) taşındı. `KOD_OKUMA.md` kaldırıldı. `CLAUDE.md` router satırı güncellendi.
+
+**Yan bulgu (hata düzeltme):** Son commit (`2ee9821`) mock katmanını silerken `api.js` içindeki `class ApiError` tanımını da silmiş, kullanımları kalmıştı. Başarısız her istekte `ReferenceError` fırlıyordu; giriş yapılmamış tarayıcıda uygulama "Sayfa yüklenemedi" diyordu. Sınıf aynen geri kondu.
+
+**Doğrulama:** ruff temiz; backend 127 test, frontend 21 test geçti; `node --check` temiz. Eski hesapları (çok sorgulu) yeni servis çıktılarıyla aynı yerel veritabanında karşılaştıran denklik betiği: sıralama (her kullanıcı × 2 ölçüt × 3 dönem), okunmamış toplam, gelir özeti, aile toplamları, yayın odam sayıları, yönetici araması, ajans listesi, oda sırası (eşitlikler dahil) → 184 kontrol birebir aynı. Tarayıcıda (yeni kodla çalışan sunucu) gezilen ekranlar: Muti, Odalar, oda içi + koltuğa oturma (`room:seats_updated` yolu), Sıralama, Yayın odam, Aileler, Mesajlar, Cüzdan, Mağaza, VIP, Profil, Ajans, Anılar; konsol hatası yok. Yerel veritabanı 28 Ekim'de üretildiği için bu ay/hafta sıralamaları veri gereği boş (hata değil).
+
+**Açık kalanlar:** Commit kullanıcıda. `.claude/worktrees/voice-mic-logs` + `worktree-voice-mic-logs` dalı: tek farkı ana dalda zaten uygulanan ses planı notu; silme geri alınamaz sayıldığı için kullanıcıya bırakıldı. Yapılmayan (çıktıyı değiştirebilecek) öneriler: hediye gönderiminde tekrar eden engel kontrolü/kullanıcı sunumu (~25 sorgu), toplu duyuruda tek commit, hesap silmede takip kenarlarının toplu silinmesi, admin finansın SQL'de toplanması; eksik indeksler (`reports(target_type,target_id)`, `transactions(user_id,type,created_at)`, `transactions(room_id,type)`) migration ister. `.claude/` klasörü hâlâ git dışında.
+
+## 2026-11-05 — Muti, Anılar, Mesajlar ve Odalar ekranları TopTop ekran görüntülerine göre
+
+**Amaç:** Kullanıcı dört TopTop ekran görüntüsü verdi: oyunlar üçlü sıra halinde aşağı doğru ve ekrana sığsın; Anılar, Muti, Mesajlar ve Odalar o ekranların havasını versin; Odalar'da "Önerilen"de Popüler dursun, aramanın yanında günlük giriş ve sıralama olsun. Commit istenmedi.
+
+**Ne yapıldı (frontend):**
+- **Muti (home.js):** üst çubuk avatarım · bakiye (+) · mağaza, sağda görevler ve arama. Günlük giriş şeridi (alınmadıysa "Al", alınınca görevlere bağlantı; `getCheckin`/`claimCheckin`). "Klasik oyunlar" + "Özel oda +" (oda açma paneli). Oyunlar üç sütunlu büyük renkli kart (`game-card`, adı kartın içinde, "Yeni"/"Yakında" etiketi); 8 oyun + "Diğer oyunlar" kartı (alttan açılan panelde 16'sı). Altında Sana Özel vitrin kartları. "Muti" yazısı kalktı (referansta yok; avatar var).
+- **Odalar (rooms.js):** başlıkta Benim / Keşfet sekmeleri (`head-tabs`), sağda takvim (günlük giriş, alınmadıysa kırmızı nokta) · taç (sıralama) · arama. Keşfet: süren etkinlikler şeridi → Yayın odam (turuncu) + Ajans (mor) kutuları → filtre çipleri (Önerilen, Oyun, PK, Sohbet, Müzik, Yeni İnsanlar) → Önerilen'de Popüler mozaiği → oda satırları (kare kapak, ad, duyuru, yayıncı + seviye + tür; sağda PK rozeti ve kişi sayısı). Benim: odalarım (takipçi, elmas) + takip ettiğim odalar (`listFollowedRooms` yeniden kullanıldı).
+- **Anılar (moments.js):** sekmeler başlıkta Benim (takip ettiklerim) / Önerilen, sağda zil (bildirim noktası burada). Kart: avatar solda; ad + doğrulama + VIP, altında yaş / seviye / aile çipleri; takip etmediğim kişide "+" takip düğmesi (dokununca o kişinin bütün kartlarından kalkar); yazı, küçük yuvarlatılmış görsel (%62 genişlik), "N gün önce"; beğeni ve yorum sayıları simgenin yanında; sağda "Sohbet" (özel mesaj açar). Kişi şeridi ve paylaşma çubuğu kalktı; sağ altta yüzen + (`fab`).
+- **Mesajlar (messages.js):** sağ üstte kişi bul; dört yuvarlak renkli kısayol: Arkadaşlık isteği, Etkinlik (süren etkinlik sayısı), Bildirim, Ziyaretçi; satırda ad yanında VIP ve seviye rozeti.
+- `ui.js`'e takvim simgesi eklendi. CSS: eski oyun şeridi, iki sütunlu oda kartları, kişi şeridi, eski anı kartı ve Odalar kutuları silindi; yeni blok dosyanın sonunda ("2026-11-05: referans ekranlara göre düzen"). Ölü sınıf taraması: yalnızca dinamik `duel-p1/2` kaldı.
+
+**Doğrulama:** `node --check` bütün modüller; headless Chromium (CDP, `muti`): /home, /rooms, /rooms?tab=mine, /moments, /messages çekildi, konsol hatası yok; görüntüler referanslardaki düzenle örtüşüyor.
+
+**Açık kalanlar:** kullanıcı bakacak, beğenirse commit → push → canlı. Oyun görselleri hâlâ emoji + renk. Odalar'daki etkinlik şeridi yalnızca süren/yaklaşan etkinlik varsa görünür. `frontend-design` skill'i projenin `.claude/skills/` klasöründe ve aktif.
+
+## 2026-11-04 (gece) — Odalar sekmesi ortaya geri geldi; mock katmanı ve ölü CSS silindi
+
+**Amaç:** Kullanıcı düzeltti: Odalar ayrı bir sekme olacak ve ortada duracak; Muti'de yalnızca havuz odaları + oyunlar; "kullanılmayan bütün CSS'i ve bütün mock veriyi sil, proje sadeleşsin".
+
+**Ne yapıldı:**
+- Alt çubuk yine 5 sekme, ortada büyük **Odalar** düğmesi (`tab-center`). `#/explore`, `#/my-rooms`, `#/agency`, `#/tasks`, `#/leaderboard`, `#/families`, `#/events` Odalar sekmesine bağlı.
+- **Muti (home.js):** yalnızca başlık + bakiye, Sana Özel (en kalabalık 8 oda, geniş vitrin kartı, "Tüm odalar" bağlantısı) ve Oyunlar. Oyuna dokununca `#/rooms?filter=game`.
+- **Odalar (rooms.js, yeniden):** Yayın odam kartı + Ajans kartı → Popüler (kısayollar + ilk 3 oda) → Diğer odalar (filtre çipleri + iki sütunlu kart listesi; "Hepsi"de Popüler'dekiler tekrar etmez). Kart yardımcıları (`seatedAvatars`, `statusPill`, `listenerCount`) buradan dışa açılır, home.js kullanır.
+- **Mock katmanı silindi:** `js/mock-data.js`, `api.js` içindeki `mockApi` ve localStorage mock durumu (~930 satır; dosya 1245 → 311 satır), `realtime.js` içindeki `MockRoomChannel` ve `simulateServerEvent` (219 → 127 satır), `config.js` `USE_MOCK` ve `mockState`, mesajlardaki sahte otomatik cevap, `voice/index.js` mock dalı, `room.js` `room:speaking` (yalnızca mock) dinleyicisi. `api` artık doğrudan `export const api = {...}`.
+- Kullanılmayan parçalar silindi: `following.js` (#/following, hiçbir yerden bağlantısı yoktu), geçici `_shot.html`, `api.listBanners` ve `api.listTopGifters` (hiçbir ekran çağırmıyordu; backend uçları duruyor).
+- **Ölü CSS:** app.css'teki sınıf adları JS/HTML'de tarandı (betik: scratchpad `deadcss.py`); 33 sınıfa ait 61 kural silindi (eski profil kapağı/istatistik/sekmeler, `quick-tiles`, `post-images`, `admin-*` — panel kendi `admin.css`'ini kullanıyor —, `composer-bar`, `following-list` vb.). Dinamik üretilenler (`art-*`, `rank-*`, `tone-*`, `roulette-*`, `duel-p*`, `c4-*`, `podium-*`) korundu. `app.css` 1677 → 1523 satır.
+
+**Doğrulama:** `node --check` bütün modüller, `node --test frontend/tests` 21/21 geçti. Headless Chromium (CDP, `muti` hesabı): /home, /rooms, /room/104211, /messages çekildi; konsol hatası yok; oda ekranı mock kanal olmadan sohbet/koltuk/duyuru ile açılıyor.
+
+**Açık kalanlar:** kullanıcı bakacak → commit → push → canlı. Backend'de artık frontend'in kullanmadığı iki uç var: `GET /banners` ve `GET /leaderboards/gifters` (ve `content.py` banner içeriği); istenirse backend temizliğinde kaldırılır. Oyun kutuları hâlâ emoji + renk.
+
+## 2026-11-04 (akşam) — Kullanıcının maddeli isteğine göre arayüz: dört sekme, tek uzun ana sayfa
+
+**Amaç:** Kullanıcı "proje çorba oldu" deyip ekran ekran ne istediğini yazdı; o sıraya birebir uyuldu, kendi kafamıza göre ekleme yapılmadı.
+
+**Ne yapıldı (yalnızca frontend, backend değişmedi):**
+- Alt çubuk 4 sekme: Muti · Anılar · Mesajlar · Profil. Ortadaki "Odalar" düğmesi ve `rooms.js` kaldırıldı; eski `#/rooms` adresi ana sayfaya yönlenir (`app.js`).
+- **Muti (home.js)** tek uzun sayfa, istenen sırayla: Muti yazısı + bakiye (+) → **Sana Özel** (en kalabalık 6 oda, geniş vitrin kartı; yeni kullanıcı ilk bunu görür) → **Oyunlar** (16 oyun, iki sıra yana kayar; Rulet/Dört Bağla/Taş Kağıt Makas odada oynanır, kalanı yalnızca görsel "Yakında") → **Odalar** (Yayın odam kartı: oda sayısı, toplam takipçi, hediyeden kazanılan elmas, "Yönet"/"Oda aç"; altında Ajans kartı) → **Popüler** (Etkinlikler/Sıralama/Aileler/Görevler kısayolları + ilk 3 oda mozaiği) → **Diğer odalar** (filtre çipleri + iki sütunlu kapaklı kart listesi, aşağı indikçe uzar; "Hepsi"de Sana Özel'dekiler tekrar listelenmez).
+- **Yayın odam (my-rooms.js)** olduğu gibi kaldı (oda aç, toplam kazanç, "Para kazanabilir miyim?", oda başına takipçi/hediye/elmas, destekçiler, ajans); geri tuşu ana sayfaya.
+- **Ajans:** diğer platformlar (Bigo, Yalla, Plamfy ajans sayfaları) tarandı; ortak kalıp zaten bizdeki model (davet/başvuru → aylık elmas hedefi → seviye bonusu, ajansa komisyon). Ajanssız kullanıcıya üç adımlık "Nasıl çalışır?" bölümü eklendi. Yaygın olup bizde olmayan tek şey: geçerli yayın günü/saati şartı (ileride).
+- **Anılar:** sekmeler "Keşfet" / "Takip Ettiklerim"; kişi şeridi (hikâye halkası) iki sekmede de üstte; paylaşma çubuğu kalktı, sağ üstteki + paylaşır. `mountMomentFeed` artık `{ stop, compose }` döner.
+- **Mesajlar:** üstte istekler/bildirimler/ziyaretçiler zaten vardı; her sohbet satırına üç nokta eklendi (Profili gör, Engelle, Şikâyet et); sohbet ekranındaki menüyle aynı fonksiyon (`openPeerMenu`).
+- **Profil:** sekmeler kendi profilde "Paylaştıklarım / Hakkımda", başkasında "Paylaşımlar / Hakkında"; tıklanmayan "Arkadaş" sayacı kaldırıldı (kalan üç sayaç tıklanır). VIP merkezi / Cüzdan / Mağaza / Görevler kısayolları duruyor.
+- CSS temizliği: eski ana sayfa (banner, hızlı kategoriler, yayıncı şeridi, eski oyun kartı), ortadaki sekme düğmesi, satır tipi oda listesi ve tekrarlayan kurallar silindi; yeni `showcase-*`, `game-strip` (2 sıra), `broadcast-card`, `room-grid/room-card`, `how-steps`, `conversation-more` eklendi. `app.css` 1677 → ~1560 satır.
+
+**Doğrulama:** `node --check` tüm ekranlar, `node --test frontend/tests` geçti. Chrome eklentisi yine bağlı değildi; bunun yerine headless Chromium CDP ile (`muti` hesabı, 430 px) /home, /moments, /messages, /profile, /my-rooms, /agency ekranları çekildi: konsol hatası yok, bütün bölümler istenen sırada görünüyor. Backend testleri çalıştırılmadı (backend dokunulmadı).
+
+**Açık kalanlar:** kullanıcı tarayıcıda bakacak; beğenirse commit → push → canlı (bekleyen `moments` migration'ları açılışta çalışır). Oyun kutuları hâlâ emoji + renk; gerçek oyun görselleri gelince `art-*` sınıfları değişecek. Vitrin odaları şimdilik "en kalabalık 6"; canlıda ayrıca "öne çıkan" işareti istenirse backend'e `is_featured` alanı gerekir.
+
+## 2026-11-04 — Yeni düzen: Muti ana sayfası, Instagram tarzı Anılar, Odalar sekmesi
+
+**Amaç:** Kullanıcı 11-03 arayüzünü beğenmedi ("oda kartları ekranı kaplıyor, anılar Instagram'a benzemiyor, Odalar sekmesi yok"). İstenen düzen birebir uygulandı.
+
+**Ne yapıldı:**
+- *Alt çubuk:* Muti · Anılar · Odalar (ortadaki büyük düğme) · Mesajlar · Profil. "Oda Aç" düğmesi kaldırıldı.
+- *Ana sayfa (`home.js`):* Muti başlığı → küçük oda şeridi (104 px kartlar, en kalabalık 10) → yana kayan oyun şeridi → Anılar akışı (aşağı indikçe yüklenir).
+- *Anılar (`moments.js`):* Instagram kartı: kişi + zaman, 4:5 görsel (çift dokununca kalp patlar ve beğenir), beğen · yorum · paylaş, "N beğenme", açıklama ("devamı"), "N yorumun hepsini gör". Görselsiz anı tweet gibi büyük yazı. Yorum paneli (yaz, sil). "Neler oluyor?" paylaşma çubuğu, yeni paylaşma paneli. Akış `mountMomentFeed` ile ana sayfada ve Anılar sekmesinde ortak.
+- *Odalar sekmesi (yeni `rooms.js`, `#/rooms`):* Yayın odam + Ajans kartları → Etkinlik/Sıralama/Aile/Görev kısayolları → Popüler (ilk 3) → yapışkan filtreler (Hepsi, Oyun, Canlı PK, Sohbet, Müzik, Yeni İnsanlar) ve sayfa sayfa yüklenen oda listesi. Yayın odam ekranına "Oda oluştur" düğmesi.
+- *Profil:* Takipçi / Takip sayısına dokununca iki sekmeli liste, satırdan takip et.
+- *Backend:* `MomentComment` modeli + `moments.comment_count` (migration `c0ae30259f22`), `GET/POST /moments/{id}/comments`, `DELETE /moments/{id}/comments/{comment_id}` (yazan ya da anı sahibi; silme audit'e yazılır, yoruma bildirim gider); `GET /users/{id}/followers` ve `/following` (engel varsa boş); `RoomOut.has_pk` ve `GET /rooms?category=pk` (PK'si süren odalar).
+- Kullanılmayan eski stiller (hero-card, room-grid, moment-*) silindi.
+
+**Doğrulama:** ruff temiz, 127 backend testi geçti (yeni: yorumlar, takip listeleri, PK filtresi), 21 frontend testi ve `node --check` geçti, `alembic upgrade head && alembic check` temiz. Çalışan sunucuya API denemesi yapıldı. **Tarayıcıda denenemedi** (Chrome eklentisi bağlı değildi). Yerel `app.db`'ye `comment_count` sütunu elle eklendi (yerel veritabanı alembic'le değil `create_all` ile kuruluyor).
+
+**Açık kalanlar:** kullanıcı tarayıcıda bakacak; mock modunda yorum yazılamaz; görsel yükleme hâlâ yok (hazır görsellerden seçiliyor); "Arkadaş" sayısına dokununca liste açılmıyor.
+
+## 2026-11-03 — Arayüz yenileme: ana sayfa, Anılar, mesajlar, profil, yayın odam, ajans
+
+**Amaç:** Kullanıcının tarifine göre arayüzü elden geçirmek. Ana sayfa yukarıdan aşağı şu sırada: Muti + bakiye, Sana özel odalar, Oyunlar, Odam + ajans, Popüler, Tüm odalar. Yeni Anılar sekmesi Instagram havasında (Keşfet / Takip). Mesajlarda üstte istekler, bildirimler ve ziyaretçiler, sohbette üç nokta menüsü (profil, engelle, şikâyet). Profil Instagram düzeninde. Yayın odam ekranında oda istatistikleri ve kazanç. Ajans sistemi diğer uygulamalara bakılarak genişletildi. Tasarımda Anthropic'in `frontend-design` skill'i kullanıldı; kullanıcı bunu `.claude/skills/frontend-design/` içine kopyaladı.
+
+**Ne yapıldı:**
+- *Backend:* yeni tablolar `moments`, `moment_likes`, `profile_visits` (`models/moment.py`, migration `2bd556efcc08`). `moment_service` (imleçli akış, paylaşma, beğeni, silme; misafir paylaşamaz, görsel yalnızca hazır listeden `MOMENT_IMAGE_CHOICES`). `profile_service` (ziyaret kaydı `GET /users/{id}` içinde, ziyaretçiler, takipçiler, gerçek verilerden başarılar). Profil ekleri artık sabit içerik değil; `PROFILE_EXTRAS` silindi. `room_service.list_my_rooms` / `list_room_followers` (para defterinden oda başına hediye). `agency_service` içinde başvuru (`applied` durumu), başvuru kabulü, açık ajans listesi ve yayıncı seviyeleri `AGENCY_TIERS` (maaş tablosu, bonus yalnızca gösterilir). Yeni uçlar: `/moments`, `/moments/image-options`, `/moments/{id}/like`, `/users/me/followers`, `/users/me/visitors`, `/users/{id}/moments`, `/rooms/mine`, `/rooms/{id}/followers`, `GET /agencies`, `/agencies/{id}/apply`, `/agencies/me/application`, `/agencies/me/applications/{id}/accept`. Örnek veri: `seed.seed_social` (anı tablosu boşsa anılar, ziyaretçiler ve ana kullanıcının odası "Muti'nin Odası"; eski demo veritabanlarına da eklenir).
+- *Frontend:* alt çubuk Ana Sayfa · Anılar · (+) · Mesajlar · Profil (Cüzdan profildeki kısayola taşındı). Yeni ekranlar `screens/moments.js`, `screens/my-rooms.js`, `#/requests`, `#/visitors` (`messages.js` içinde). Yeniden yazılanlar: `home.js`, `profile.js`, `messages.js`, `agency.js`. Başlıklar için ikinci yazı tipi Bricolage Grotesque eklendi. Oyun görselleri şimdilik renk + emoji; 12 oyun, 3'ü odada oynanıyor, gerisi "Yakında".
+- `test_api.py::test_public_lists_load` bu değişiklikten önce de kırıktı: 30 günlük rastgele örnek geçmiş tarihe bağlı olduğu için birinci gönderici değişti. Test, örnek verinin büyük göndericilerinden birini kabul edecek şekilde düzeltildi.
+
+**Doğrulama:** ruff temiz. 125 backend testi geçti (8'i yeni, `tests/test_moments.py`), kapsam %95. `alembic upgrade head && alembic check` geçici veritabanında temiz. Frontend'de 21 test geçti ve bütün JS dosyalarında `node --check` temiz. Tarayıcıda (Chrome, yerel) ana sayfa, Anılar (Keşfet, Takip, beğeni), mesajlar ve sohbet menüsü, profil (Paylaşımlar, Hakkında), Yayın odam ve Ajans açıldı; konsolda hata yok. Bulunan küçük düzen hataları (sekme paneli kenar boşluğu, başlıktaki + düğmesi) düzeltildi. Tarayıcı eski JS'i önbellekten getirdi, sorun Ctrl+Shift+R ile çözüldü; canlıdaki önbellek sorunu hâlâ açık. Commit ve canlıya alma yapılmadı.
+
+**Açık kalanlar:** Görsel yükleme yok: anılarda yalnızca hazır görseller seçilebiliyor. Anılarda yorum ve şikâyet yok; `REPORT_TARGET_TYPES` içinde `moment` yok. Ziyaretçi kutucuğundaki sayı "okunmamış" değil, toplam ziyaretçi sayısı. Ajans bonusu ve komisyonu ödenmiyor. Oyun görselleri yer tutucu. Canlıya alırken migration açılışta kendiliğinden çalışır (`alembic upgrade head`). Yerel `app.db`'ye `seed_social` örnek veri ekledi.
+
+## 2026-10-31 — Canlıya alma ve yayın sonrası ses sorunu
+
+**Amaç:** Kullanıcı SSH ile sunucuya bağlanmayı ve yayın almayı öğrensin; yayın sonrası bilgisayarda ses bağlanmama sorununun nedeni bulunsun.
+
+**Ne yapıldı:** Kullanıcı `f637af3` commit'ini kendisi canlıya aldı. Canlı kayıtları salt okunur incelendi, kod değiştirilmedi. Neden: bilgisayardaki sekme yayından önce yüklenmişti ve eski `room.js` ile çalışıyordu. Eski kod ses iznini odaya girmeden istiyor (`voice 403`, `Room joined` satırından önce), bir kez deneyip vazgeçiyordu. Telefon yeni kodla çalıştı.
+
+**Doğrulama:** Kayıtta bilgisayarda 16:40:58 ve 16:41:05'te 403 var, telefonda önce `Room joined` geliyor ve `mic_flowing` görünüyor. Kullanıcı sonra iki cihazda denedi, "buglar çözüldü" dedi. CI sonucu bu oturumda kontrol edilmedi.
+
+**Açık kalanlar:** Yayın sonrası açık sekmeler eski kodla kalıyor; sürüm kontrolü önerildi, onay bekliyor. Yedekler uygulamayla aynı sunucuda. Sıradaki iş sırası: arayüz, oyunlar, yayın, ekonomi.
+
+## 2026-10-31 — Ses dayanıklılığı: kopma, yeniden bağlanma, tek cihaz
+
+**Amaç:** Kullanıcı sesi düzeltmek için koltuk değiştirmek ya da odadan çıkıp girmek zorunda kalmasın.
+
+**Ne yapıldı (backend):**
+- `room_socket.py`: ağ kopmasında koltuk 20 sn tutulur (`SEAT_GRACE_SECONDS`, DEMO: bellek içi görev). Kişi kendisi çıkarsa (kapanış kodu 1000) ya da sunucu kapatırsa beklenmez. Dönen kişi yeni giriş sayılmaz.
+- `?resume=true` ile dönen kişiye güncel koltuklar gönderilir.
+- Aynı hesap ikinci bağlantıyla girince eskisi 4409 (`CLOSE_REPLACED`) ile kapanır, koltuk korunur.
+- `room_service.get_voice_join`: odada ya da koltukta olmayana ses izni yok (`not_in_room`). Bu yüzden frontend sesi `chat:history` gelince başlatır.
+- Yeni tanı olayları: `voice_reconnected`, `reconnect_failed`, `voice_banned`, `token_renew_failed`, `mic_track_ended`.
+
+**Ne yapıldı (frontend):**
+- `voice/agora.js`: tek yeniden bağlanma yolu `reconnect()`; yayın, abonelik, token ve ilk bağlantıda 1-2-4 sn aralıklı deneme (`voice/retry.js`). Olmazsa odada "Yeniden bağlan" tuşu. Yayın hatasında mikrofon nesnesi temizlenir. `track-ended` dinlenir. Mikrofon izni hatası tek uyarı verir. Agora kişiyi çıkardıysa (`UID_BANNED` vb.) otomatik deneme yok.
+- `realtime.js`: odadan çıkış 1000 koduyla, 4409'da yeniden bağlanma yok.
+
+**Doğrulama:** Backend 117/117, kapsam %95, ruff temiz; JS testi 21/21 (`frontend/tests/`, sahte Agora, CI'a eklendi); `node --check` temiz. Yerelde iki gerçek Chrome ve gerçek Agora ile 17/17 uçtan uca kontrol geçti: dinleyici sesi aldı, WebSocket kopmasında koltuk durdu, dönüşte koltuklar güncellendi, tuş sesi geri getirdi, ikinci cihaz eskisini çıkardı, çıkışta koltuk hemen boşaldı. `test_public_lists_load` önceden de kırıktı (rastgele örnek geçmişe bağlı 2. sıra beklentisi); yalnızca 1. sıra kontrol edilecek şekilde düzeltildi.
+
+**Açık kalanlar:** Agora bağlantısının tamamen düşmesi ve token süresinin dolması yalnızca sahte Agora ile denendi. Telefonda ve gerçek ağ kesintisinde denenmedi. WebSocket 5 denemeden sonra hâlâ "Sayfayı yenile" der. Canlı logları okunmadı. Token süresi hâlâ 1 saat.
+
+## 2026-10-31 — Canlı ses sorunu: log incelemesi ve tarayıcı hata kaydı
+
+**Amaç:** Bazı kullanıcılarda mikrofon/ses çalışmama sorununun nedenini tahminle değil kayıtla bulmak.
+
+**Canlı log incelemesi (2026-10-28 → 10-30, salt okunur):** 40 oda oturumu, 6 kullanıcı, medyan 25 sn. Koltuk ve `/voice` isteklerinin hepsi 200. 10-29 15:54-15:58 arasında iki kullanıcı odaya defalarca girip çıkmış (sorunu çözmeye çalışma izi olabilir). Yalnızca 3 yeniden girişte öncesinde oda isteği yok; bunlar kendiliğinden yeniden bağlanma olabilir (kesin değil). Kopma açıklaması (`room_socket.py:265`, koltuk boşalır ve yeniden bağlanınca koltuk listesi gitmez) koddaki gerçek bir açık, ama bu kayıtla sorunun ana nedeni olduğu kanıtlanmadı.
+
+**Ne yapıldı:** `POST /api/v1/diagnostics/voice` (giriş şart, olay adları sabit liste, kişi başına dakikada 60). `agora.js` şunları bildirir: bağlanma hatası, bağlantı durumu, token bitmesi, mikrofon hatası, sunucunun konuşma iznini vermemesi, abonelik hatası, koltukta görünmeyen konuşmacı, otomatik oynatma engeli; oda WebSocket'i yeniden bağlanınca da bildirilir.
+
+**Doğrulama:** Backend testleri 107/107, ruff temiz, `node --check` temiz. Gerçek Agora hatasıyla uçtan uca denenmedi.
+
+**Açık kalanlar:**
+- Kayıt okuma: sunucuda `docker compose logs app | grep voice_client_event`.
+- Güvenlik: uvicorn erişim kaydı WebSocket adresini yazıyor, adreste access token var (`/ws/...?token=`). Token kayıtlara düşüyor; kapatılmalı.
+- Canlıda 3 `refresh_token_reuse` kaydı var; aynı anda iki sekme yenileme yapıyor olabilir, incelenmedi.
+
+## 2026-10-30 — Oda küçültme: arka planda çalışan oda ve yuvarlak balon
+
+**Amaç:** Kullanıcı odadan çıkmadan uygulamada dolaşabilsin; çıkış ayrı bir tuş olsun.
+
+**Ne yapıldı:**
+- `room.js`: başlıkta iki tuş (`minimize`, `leave`). Çıkış, atılma ve oda kapanması artık `roomSession.exit()` üzerinden.
+- `app.js`: açık oda `activeRoom` içinde tutulur; başka sayfaya geçince `cleanup` çalışmaz, ekran `.is-parked` ile gizlenir. Oda ekranı `#screen` içinde kalır; sökülse YouTube oynatıcısı baştan yüklenirdi.
+- Oda artık varsayılan olarak açık kalır: küçült tuşu, tarayıcının geri tuşu ve odadaki profil/cüzdan bağlantıları odayı kapatmaz. Kapatan: çık tuşu, balondaki ✕, menüdeki "Odadan çık", atılma, oda kapanması, başka odaya girme, oturumu kapatma.
+- `index.html` + `app.css`: `.device` içinde `#room-bubble`; sayfa kaysa da yeri değişmez, telefon çerçevesinden taşmaz.
+
+**Doğrulama:** Görünmez Chrome ile yerel backend'e karşı uçtan uca 9 kontrol geçti (WebSocket sayısı/durumu dahil), JS hatası yok; `node --check` temiz. Ses tek kişiyle denenmedi; iki kişiyle gerçek ses ve Agora kullanımı elle denenecek.
+
+**Açık kalanlar:**
+- Agora güvenliği: `room_service.get_voice_join` kişinin odada olup olmadığına bakmıyor; token 1 saat (`agora.py`). Odaya girişte `connectRoom` ile `joinVoice` aynı anda başladığı için kontrol eklenirken sıra düzeltilmeli. Normal çıkışta `remove_participant` kullanılmamalı: 60 dk sese girişi engeller.
+- Balon açıkken odadan gelen koltuk daveti gibi paneller başka sayfanın üstünde açılabilir.
+- Sohbet ekranında balonun mesaj kutusuyla çakışıp çakışmadığı görsel olarak kontrol edilmedi.
+
+## 2026-10-28 — Yönetim paneli: roller, panel oturumu, ekip ve işlem kaydı
+
+**Amaç:** Paneli birden fazla kişinin güvenle kullanabileceği hale getirmek: rol bazlı tek panel, sektör standardı oturum güvenliği.
+
+**Ne yapıldı:**
+- `users.is_admin` → `users.staff_role` (`admin` | `moderator` | `finance` | boş). Rol → yetki tablosu tek yerde: `app/core/permissions.py`. Router'lar rolü değil yetkiyi sorar: `staff: Staff("users.ban", recent_auth=True)` (`core/deps.py`). Yetki her istekte veritabanından okunur; rol alınınca açık panel bir sonraki istekte kapanır.
+- Panel oturumu (`core/security.py` "Panel oturumu"): `POST /admin/session` şifreyle `X-Staff-Token` verir; her panel cevabında süre 15 dk'ya uzar (kayan pencere), token'daki `auth_time` değişmez. Kritik işlemler `auth_time` 5 dk'dan eskiyse `401 staff_reauth_required` döner. 12 saat sonra uzatma durur. Ayarlar: `STAFF_IDLE_MINUTES`, `STAFF_REAUTH_MINUTES`, `STAFF_SESSION_MAX_HOURS`.
+- Yeni tablo `staff_actions` (`models/staff.py`) + `staff_service.record`: ban, ban kaldırma, bakiye, VIP, şikâyet kararı, oda kapatma, mesaj okuma, katalog, duyuru, ajans, rol değişikliği yazılır. Uçlar: `GET/PUT /admin/staff`, `GET /admin/staff/actions`.
+- Personel banlanamaz (`cannot_ban_staff`); kendi rolünü değiştiremez; misafire rol verilmez. Migration `5a07247dcd02`: eski yöneticileri `admin` rolüne taşır (veri korunur).
+- Demo veride `moderator` ve `finance` hesapları (parola `demo1234`, yalnızca `DEMO_MODE`; canlı vitrine girmez).
+- Frontend: `api.js` panel token'ını sessionStorage'da tutar (sekme kapanınca silinir), `/admin/` isteklerine ekler, yenisini cevaptan alır; `staff_` kodlu 401'de access token'ı yenilemeye çalışmaz, panelin şifre penceresini açar ve isteği tekrarlar. `admin/main.js`: menü yetkiye göre, kilit ekranı, "şifreni onayla" penceresi, "Paneli kilitle" butonu, Ekip ve İşlem Kaydı sayfaları; kullanıcı panelinde butonlar yetkiye göre.
+
+**Doğrulama:** ruff temiz; 103 test geçti (yeni `tests/test_staff.py` 5 test), kapsam %94,75. Migration: upgrade → `alembic check` → downgrade → upgrade temiz; eski şemada `is_admin=1` olan hesabın `admin` rolüne taşındığı denendi. Tarayıcı: moderatör menüsü (finans/katalog/ekip yok), genel bakış finanssız, kilit (yanlış şifre reddedildi, doğru açtı), ban/ban kaldırma şifre onay penceresiyle, yönetici Ekip'ten rol verdi, İşlem Kaydı doğru; konsolda hata yok. Ekran görüntüsü alınamadı (Chrome penceresi yanıt vermedi), kontroller sayfa içinden yapıldı.
+
+**Bug araştırması (ban kaldırınca "kullanıcı adı veya şifre hatalı"):** Yerelde test ve tarayıcıyla üretilemedi: banlıyken `account_disabled`, ban kalkınca giriş 200. Canlı sunucu kayıtlarına bakma izni verilmedi. Kullanıcı kayıtlı/örnek hesapta gördüğünü söyledi; tekrar görülürse hangi hesap ve hangi ekranda olduğu not edilmeli (kayıtta `login_failed reason=` sebebi yazar).
+
+**Ek (aynı gün) — panel ayrı adreste:** Kullanıcı bug buldu: uygulamada başka hesaba geçince açık panel de çıkıyordu. Sebep: panel ve uygulama aynı adresten açılıyor, localStorage adrese göre ayrıldığı için access token ortak. Güvenlik açığı değildi (sunucu panel token'ı ile access token'ın aynı kişiye ait olmasını istiyor), ama sektördeki yaygın düzene geçildi: `deploy/Caddyfile` → panel `admin.{$DOMAIN}` (kök adres `/admin.html`'e yönlenir); ana adreste `/admin.html` ve `/api/v1/admin/*` 404 (panelin tek kapısı alt adres, ileride IP kısıtı oraya). `config.js` `APP_URL`/`ADMIN_URL`: canlıda `admin.` alt adresi, geliştirmede uygulama `127.0.0.1:5500`, panel `localhost:5500` (tarayıcı ayrı site sayar). Profil menüsü ve paneldeki uygulama linkleri bunları kullanır. Doğrulama: tarayıcıda panel localhost'ta admin, uygulama 127.0.0.1'de başka hesaba girdi → panel admin olarak çalışmaya devam etti; JS sözdizimi temiz. Caddyfile yerelde çalıştırılamadı (Caddy/Docker yok): ilk sunucu güncellemesinde `docker compose logs caddy` ile bakılmalı. Alt adres ücretsiz (yeni alan adı gerekmez); DNS'te `admin` → `187.126.11.90` A kaydı kullanıcıda. **Bu yetmedi:** kullanıcı paneli yine aynı adresten (`127.0.0.1:5500/admin.html`) açınca bug sürdü, çünkü çözüm hangi adresin yazıldığına bağlıydı. Asıl düzeltme `config.js` `STORAGE_KEYS`: `admin.html` sayfasında token anahtarları `muti_panel_access_token` / `muti_panel_refresh_token`, uygulamada `muti_...`; adres ne olursa olsun iki oturum ayrı. Tarayıcıda aynı adreste denendi: uygulamada zeynep varken panele admin girdi → uygulama zeynep kaldı; uygulamada muti'ye geçildi → panel admin kaldı. Ayrı alt adres güvenlik için (tek kapı, ileride IP kısıtı) duruyor.
+
+**Canlıya alındı (aynı gün, kullanıcı kendisi yaptı):** commit `eb7ba49` main'e merge + push, sunucuda yedek (`muti-2026-10-28_1447`), `git pull`, `docker compose up -d --build`. Migration çalıştı; `.env`'e yazılan yönetici hesabı oluştu ve `admin` rolü aldı. Ders: Caddyfile değişince `--build` Caddy'yi yeniden başlatmaz (hazır imaj, tarif aynı) → `docker compose up -d --force-recreate caddy` gerekir; güncelleme komutuna bu eklenmeli. Canlıda bulunan iki hata yerelde düzeltildi (henüz commit edilmedi): kullanıcı detay paneli mesaj okuma kapalıyken (`ADMIN_CAN_READ_MESSAGES=false`) sohbet isteği reddedilince "Yükleniyor..."da kalıyordu → sohbet isteği hata verirse bölüm atlanıyor, panel yine açılıyor; menü 12 sayfaya çıkınca ekrana sığmıyordu → kenar menü kendi içinde kayıyor (`overflow-y: auto`). Yerelde mesaj okuma kapalı backend ile denendi: panel açıldı.
+
+**Açık kalanlar:** Panel token'ı sunucuda iptal edilemez (stateless; çıkışta tarayıcıdan silinir, en çok 15 dk geçerli). Paneli Caddy ile ofis IP'sine kısıtlamak (ofis IP'si bekleniyor). Süreli uzaklaştırma ve uyarı henüz yok (ban hâlâ süresiz). Commit/push kullanıcı onayından sonra.
+
+## 2026-10-27 — Öğrenme dersleri 14–20 (dizinin sonu)
+
+**Amaç:** Ders dizisini bitirmek (kod yazılmadı).
+
+**Ne yapıldı:** Ders 14 (pytest, fixture, assert, `-m`, coverage, GitHub Actions; `test_launch.py` örneği; robot testleri yazmaz, bizim testleri + hazır kontrolleri çalıştırır), 15 (fiziksel sunucu / VPS / bulut, kiralamanın otomasyonu), 16 (Docker: image/container, Docker Hub, `Dockerfile` ve `docker-compose.yml` satır satır, volume, sunucunun klasör haritası, açılış sırası, `docker`/`dockerd`), 17 (yedekleme; kullanıcı ilgilenmedi, kısa geçildi), 18 (güncelleme akışı; yarın pratikte), 19 (Redis ve pub/sub, push, gerçek ödeme, iade, web'den satış, elmas çekimi, ajans üzerinden ödeme), 20 (React Native + Expo, mağaza hesapları ve kuralları). Anlatım dersi: araçları insanlaştırmadan, açılan dosyadan satır satır ve "program okuyup çalıştırıyor" diliyle anlatmak işe yaradı (hafızaya yazıldı).
+
+**Doğrulama:** Sunucuda salt okunur kontroller: 3 kutu ayakta, Docker açılışta başlıyor (`enabled`), Ubuntu 24.04, gece 04:00 yedeği son 3 gecedir alınıyor (veri klasörü 65 MB, yedek sıkışık 54 KB, `COPY` biçiminde), volume `/var/lib/docker/volumes/deploy_db_data/_data`.
+
+**Açık kalanlar:** İş listesine eklendi: gerçek ödemeden önce bedava satın alma kapısını kapatmak, şanslı hediye olasılıklarını göstermek (loot box kuralı; frontend'de gösterim bulunamadı), `frontend/legal.html` boşluklarını doldurmak. Yedeği sunucu dışına taşımayı kullanıcı Claude'a bıraktı. Sunucunun kökündeki `/docker` klasörüne bakılmadı.
+
+## 2026-10-26 — Öğrenme dersleri 9–13
+
+**Amaç:** Ders dizisine devam (kod yazılmadı).
+
+**Ne yapıldı:** Ders 9 (bcrypt, JWT, refresh token rotation, ban listesi), 10 (WebSocket, HTTP ile birlikte çalışması, açılış sırası, push yokluğu), 11 (TCP/UDP, WebRTC, NAT, mesh, STUN/TURN, SFU/Agora), 12 (yarım iş, race condition, idempotency, defter, ACID; gerçek örnekler), 13 (yetki, CORS, audit, `.env`; admin mesaj okuma ve hukuk, moderatör rolleri, oda yönetimi, sektörde yönetim paneli). Notlar defterde. Anlatım dersi: kod satırı link listeleri işe yaramadı; benzetme + sıfırdan kavram kurma işe yaradı (hafızaya yazıldı).
+
+**Doğrulama:** Anlatımlar koddan kontrol edildi. Düzeltme: giriş/kayıt uçlarında IP başına hız sınırı VAR (`core/ratelimit.py`, bellekte); CLAUDE.md'deki "HTTP hız sınırı yok" yalnızca diğer uçlar için doğru.
+
+**Açık kalanlar:** İş listesine eklendi: aktif oturumlar ekranı, yönetim paneli rolleri (sahip/moderatör/finans/destek; mesaj okuma için KVKK danışması), panel 2FA + ek korumalar. Sırada Ders 14.
+
+## 2026-10-25/26 — Öğrenme dersleri 1–8
+
+**Amaç:** Kullanıcı canlıya çıkıştan sonra uygulamadaki her kavramı sırayla öğrenmek istedi (kod yazılmadı).
+
+**Ne yapıldı:** 20 derslik plan çıkarıldı; Ders 1–8 anlatıldı (genel akış, Caddy/https/portlar/reverse proxy, PostgreSQL erişimi, frontend-backend, hash, api.js, FastAPI/REST, katmanlar, veritabanı ve Alembic). Defter: `learning/app-dersleri/README.md`.
+
+**Doğrulama:** Canlı adresler curl ile denendi (`/store` 404, `/index.html` 200, `/docs` 200 ve herkese açık, `/api/v1/gifts` token'sız 401). `frontend/_shot.html` git ve Docker dışında, canlıda yok. Yerel `app.db`'de `alembic_version` tablosu yok (create_all ile kurulu).
+
+**Açık kalanlar (derslerden çıkan iş listesi):**
+- Yedekler aynı VPS'te (`deploy/backups/`); sunucu dışına kopyalanmalı, `crontab`'ın kurulu olduğu doğrulanmalı.
+- Mock (`mockApi`, `mock-data.js`, `USE_MOCK`) kaldırılacak; kullanıcı kararı.
+- Canlıda `/docs` açık; kapatılsın mı, karar bekliyor.
+- Idempotency eksik: `api.js` `sendGift` vb. her çağrıda yeni anahtar üretiyor; aynı anahtar yalnızca 401 yenilemesinde tekrar gidiyor. Ağ hatasında aynı anahtarla otomatik tekrar + istek sürerken tuş kilidi gerekli.
+- Sırada Ders 9 (giriş sistemi).
 
 ## 2026-10-23 gece — Canlıda: https://mutishow.tech
 

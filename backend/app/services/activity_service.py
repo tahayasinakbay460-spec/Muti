@@ -6,6 +6,9 @@ PK NASIL İŞLER?
   kırmızı, ikinci yarısı mavi takım. PK süresince bir takımdaki koltukta oturan birine gönderilen
   hediyenin coin değeri o takımın puanına eklenir (gift_service çağırır). Süre dolunca kazanan
   ve en çok destek olan (MVP) herkese duyurulur.
+  CANLI YAYINDA koltuk yok: takımlar sahnedeki kişilerdir (yayıncı + konuklar, bkz. live_service).
+  Sahnede çift sayıda (2 / 4 / 6) kişi olmalı; ilk yarı kırmızı, ikinci yarı mavi. Puan, hediyenin
+  gittiği KİŞİNİN takımına yazılır.
 
 BİRLİKTE İZLEME: Video oynatılmaz, yalnızca "hangi video, hangi saniyede" bilgisi paylaşılır.
 Her tarayıcı videoyu YouTube'dan kendisi açar ve sunucunun söylediği saniyeye gider. Böylece
@@ -40,6 +43,8 @@ class Pk:
     ends_at: datetime
     red_seats: list[int]
     blue_seats: list[int]
+    red_users: list[int] = field(default_factory=list)    # canlı yayın PK'si: kişi bazlı takımlar
+    blue_users: list[int] = field(default_factory=list)
     red: int = 0
     blue: int = 0
     # gönderen id → (kullanıcı bilgisi, toplam coin): MVP'yi bulmak için
@@ -70,7 +75,8 @@ def _pk_out(pk: Pk) -> PkOut:
         mvp = PkContributor(user=user, coins=coins)
     return PkOut(
         pk_id=pk.pk_id, status=pk.status, ends_at=pk.ends_at, red=pk.red, blue=pk.blue,
-        red_seats=pk.red_seats, blue_seats=pk.blue_seats, winner=pk.winner, mvp=mvp,
+        red_seats=pk.red_seats, blue_seats=pk.blue_seats, red_users=pk.red_users, blue_users=pk.blue_users,
+        winner=pk.winner, mvp=mvp,
     )
 
 
@@ -80,11 +86,22 @@ async def start_pk(db: AsyncSession, actor_id: int, room_id: int, minutes: int) 
     current = _pks.get(room_id)
     if current and current.status == "running":
         raise ConflictError("Bu odada zaten bir PK sürüyor.", code="pk_running")
-    half = room.seat_count // 2
-    pk = Pk(
-        pk_id=secrets.token_hex(6), ends_at=utcnow() + timedelta(minutes=minutes),
-        red_seats=list(range(half)), blue_seats=list(range(half, room.seat_count)),
-    )
+    ends_at = utcnow() + timedelta(minutes=minutes)
+    if room.kind == "live":
+        # Döngüsel import olmasın diye burada: live_service bu modülü (end_pk) kullanıyor
+        from app.services import live_service
+        stage = live_service.stage_ids(room.id)
+        if len(stage) < 2 or len(stage) % 2:
+            raise AppError("PK için yayında 2, 4 ya da 6 kişi olmalı. Önce konuk davet et.", code="pk_needs_even_stage")
+        half = len(stage) // 2
+        pk = Pk(pk_id=secrets.token_hex(6), ends_at=ends_at, red_seats=[], blue_seats=[],
+                red_users=stage[:half], blue_users=stage[half:])
+    else:
+        half = room.seat_count // 2
+        pk = Pk(
+            pk_id=secrets.token_hex(6), ends_at=ends_at,
+            red_seats=list(range(half)), blue_seats=list(range(half, room.seat_count)),
+        )
     _pks[room_id] = pk
     _schedule(_finish_later(room_id, pk.pk_id, minutes * 60))
     audit("room_pk_started", room_id=room_id, minutes=minutes)
@@ -125,18 +142,34 @@ async def add_gift(room_id: int, receiver_id: int, sender: dict, coins: int) -> 
     pk = _pks.get(room_id)
     if pk is None or pk.status != "running" or coins <= 0:
         return
-    seat = await room_state.seat_index_of(room_id, receiver_id)
-    if seat is None:
-        return
-    if seat in pk.red_seats:
-        pk.red += coins
-    elif seat in pk.blue_seats:
-        pk.blue += coins
+    if pk.red_users or pk.blue_users:
+        # Canlı yayın: hediyenin gittiği kişinin takımı
+        if receiver_id in pk.red_users:
+            pk.red += coins
+        elif receiver_id in pk.blue_users:
+            pk.blue += coins
+        else:
+            return
     else:
-        return
+        seat = await room_state.seat_index_of(room_id, receiver_id)
+        if seat is None:
+            return
+        if seat in pk.red_seats:
+            pk.red += coins
+        elif seat in pk.blue_seats:
+            pk.blue += coins
+        else:
+            return
     _user, total = pk.supporters.get(sender["id"], (sender, 0))
     pk.supporters[sender["id"]] = (sender, total + coins)
     await room_hub.publish(room_id, events.ROOM_PK_UPDATED, {"pk": _pk_out(pk).model_dump(mode="json")})
+
+
+async def end_pk(room_id: int) -> None:
+    """Yayın bitti: süren PK o anki puanlarla sonuçlanır."""
+    pk = _pks.get(room_id)
+    if pk is not None and pk.status == "running":
+        await _finish(room_id, pk.pk_id)
 
 
 # ── Birlikte izleme ───────────────────────────────────────────────────────────

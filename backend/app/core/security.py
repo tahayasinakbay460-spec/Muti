@@ -70,7 +70,7 @@ def decode_access_token(token: str) -> int:
     if payload.get("type") != "access" or not str(payload.get("sub", "")).isdigit():
         raise UnauthorizedError("Geçersiz oturum.", code="invalid_token")
     return int(payload["sub"])
-
+    
 
 # ── Refresh token ─────────────────────────────────────────────────────────────
 

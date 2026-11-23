@@ -20,10 +20,16 @@ MODERASYON: panel yayını anında kapatır (SFU'da görüntü bağlantısı da 
 DEMO KISAYOLU: otomatik görüntü denetimi (çıplaklık vb.) yok; canlıya çıkmadan önce şart
 (Agora'nın içerik denetimi eklentisi ya da her X saniyede bir kare alıp denetim servisine yollamak).
 
+KONUKLAR (çok kişilik yayın): yayıncı izleyicilerden birini yayına davet eder; kişi kabul edince
+"sahneye" çıkar ve o da ses + görüntü gönderir (en fazla MAX_STAGE kişi: yayıncı + 5 konuk). Ekran
+kişi sayısına göre bölünür. Sahnede çift sayıda kişi varken PK başlatılabilir (activity_service):
+ilk yarı kırmızı, ikinci yarı mavi takım. Konuk yalnızca SFU'da (Agora) var: mesh'te her görüntü her
+izleyiciye ayrı gider, telefon 6 kişilik sahneyi taşıyamaz.
+
 DEMO KISAYOLU: "kim yayında" bilgisi ve bildirim bekleme süresi sürecin belleğinde. Birden fazla
 sunucuda Redis'e taşınır.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -34,23 +40,29 @@ from app.core.errors import AppError, ForbiddenError, NotFoundError
 from app.core.logs import audit
 from app.models import Follow, Room
 from app.realtime import events
-from app.realtime.hub import room_hub
+from app.realtime.hub import room_hub, user_hub
 from app.realtime.state import room_state
 from app.schemas.activity import LiveCameraOut
 from app.schemas.room import RoomOut
-from app.services import notification_service, room_service, user_service
+from app.services import activity_service, music_service, notification_service, room_service, user_service
 from app.voice import VoiceJoinInfo, voice_provider
 
 # Aynı yayıncı yayını kapatıp açınca takipçilerine her seferinde bildirim gitmesin.
 NOTIFY_COOLDOWN = timedelta(minutes=30)
 # Bir yayın başlangıcında en fazla bu kadar takipçiye bildirim (DEMO: tek istekte; canlıda kuyrukta).
 NOTIFY_MAX_FOLLOWERS = 1000
+# Sahnede en fazla kaç kişi (yayıncı dahil). 6'dan fazlasında görüntüler telefonda çok küçülür.
+MAX_STAGE = 6
+# Konuk daveti bu kadar süre geçerli; cevap gelmezse kendiliğinden düşer.
+INVITE_SECONDS = 60
 
 
 @dataclass
 class Camera:
     user_id: int
     started_at: datetime
+    guests: list[int] = field(default_factory=list)            # sahnedeki konuklar (katılma sırasıyla)
+    invites: dict[int, datetime] = field(default_factory=dict)  # davet edilen → davetin bitiş anı
 
 
 _cameras: dict[int, Camera] = {}
@@ -64,7 +76,15 @@ def camera_user_ids() -> dict[int, int]:
 
 def camera_out(room_id: int) -> LiveCameraOut | None:
     camera = _cameras.get(room_id)
-    return LiveCameraOut(user_id=camera.user_id, started_at=camera.started_at) if camera else None
+    if camera is None:
+        return None
+    return LiveCameraOut(user_id=camera.user_id, started_at=camera.started_at, guests=list(camera.guests))
+
+
+def stage_ids(room_id: int) -> list[int]:
+    """Sahnedekiler: önce yayıncı, sonra konuklar (PK takımları bu sıraya göre bölünür)."""
+    camera = _cameras.get(room_id)
+    return [camera.user_id, *camera.guests] if camera else []
 
 
 async def _publish(room_id: int, reason: str = "") -> None:
@@ -140,6 +160,8 @@ async def _stop(room_id: int, reason: str) -> None:
         audit("live_ended", room_id=room_id, reason=reason,
               seconds=int((utcnow() - camera.started_at).total_seconds()))
         await _publish(room_id, reason)
+        await music_service.end_room_music(room_id)
+        await activity_service.end_pk(room_id)
 
 
 async def stop(db: AsyncSession, actor_id: int, room_id: int) -> None:
@@ -166,10 +188,81 @@ async def stop_by_staff(room_id: int) -> int:
 
 
 async def on_departure(room_id: int, user_id: int) -> None:
-    """Yayıncı yayın ekranından tamamen çıktı (kısa kopma süresi de doldu): yayın biter."""
+    """
+    Biri yayın ekranından tamamen çıktı (kısa kopma süresi de doldu): yayıncıysa yayın biter,
+    konuksa sahneden iner.
+    """
     camera = _cameras.get(room_id)
-    if camera is not None and camera.user_id == user_id:
+    if camera is None:
+        return
+    if camera.user_id == user_id:
         await _stop(room_id, "left")
+    elif user_id in camera.guests:
+        camera.guests.remove(user_id)
+        await _publish(room_id)
+
+
+# ── Konuklar ──────────────────────────────────────────────────────────────────
+
+def _running_camera(room_id: int) -> Camera:
+    camera = _cameras.get(room_id)
+    if camera is None:
+        raise AppError("Yayın şu an kapalı.", code="live_not_running")
+    return camera
+
+
+async def invite_guest(db: AsyncSession, actor_id: int, room_id: int, target_id: int) -> None:
+    """Yayıncı bir izleyiciyi yayına davet eder; davet kişiye özel kanaldan gider."""
+    room = await room_service.get_room_row(db, room_id)
+    camera = _running_camera(room.id)
+    if actor_id != camera.user_id:
+        raise ForbiddenError("Yayına konuğu yalnızca yayıncı davet edebilir.", code="not_streamer")
+    if not voice_provider.supports_live_guests:
+        raise AppError("Yayına konuk almak bu ses sağlayıcısında yok (Agora gerekir).", code="guests_unsupported")
+    if target_id == camera.user_id or target_id in camera.guests:
+        raise AppError("Bu kişi zaten yayında.", code="already_on_stage")
+    if len(camera.guests) + 1 >= MAX_STAGE:
+        raise AppError(f"Yayında en fazla {MAX_STAGE} kişi olabilir.", code="stage_full")
+    if not await room_state.is_in_room(room.id, target_id):
+        raise AppError("Davet edilen kişi yayını izlemiyor.", code="not_in_room")
+    camera.invites[target_id] = utcnow() + timedelta(seconds=INVITE_SECONDS)
+    streamer = await user_service.present_user(db, await user_service.get_user(db, actor_id), viewer_id=None)
+    audit("live_guest_invited", room_id=room.id, target_id=target_id)
+    await user_hub.publish(target_id, events.LIVE_GUEST_INVITE, {
+        "room_id": room.id, "from": streamer.model_dump(mode="json"), "expires_in": INVITE_SECONDS,
+    })
+
+
+async def accept_invite(db: AsyncSession, user_id: int, room_id: int) -> LiveCameraOut:
+    """Davet edilen kişi kabul eder ve sahneye çıkar (artık görüntü gönderebilir)."""
+    room = await room_service.get_room_row(db, room_id)
+    camera = _running_camera(room.id)
+    expires = camera.invites.pop(user_id, None)
+    if expires is None or expires < utcnow():
+        raise AppError("Davet bulunamadı ya da süresi doldu.", code="invite_expired")
+    if len(camera.guests) + 1 >= MAX_STAGE:
+        raise AppError(f"Yayında en fazla {MAX_STAGE} kişi olabilir.", code="stage_full")
+    if user_id not in camera.guests:
+        camera.guests.append(user_id)
+    audit("live_guest_joined", room_id=room.id, guest_id=user_id)
+    await _publish(room.id)
+    return camera_out(room.id)
+
+
+async def remove_guest(db: AsyncSession, actor_id: int, room_id: int, target_id: int) -> None:
+    """Konuk sahneden iner: kendisi ister ya da yayıncı / oda yöneticisi indirir."""
+    room = await room_service.get_room_row(db, room_id)
+    camera = _running_camera(room.id)
+    if target_id not in camera.guests:
+        raise NotFoundError("Bu kişi yayında konuk değil.")
+    if actor_id != target_id and actor_id != camera.user_id:
+        await room_service.require_moderator(db, room, actor_id)
+    camera.guests.remove(target_id)
+    audit("live_guest_removed", room_id=room.id, guest_id=target_id, by_self=actor_id == target_id)
+    if actor_id != target_id:
+        # Başkası indirdiyse görüntü bağlantısı da kesilsin (token süresi dolmasını beklemeden)
+        await voice_provider.stop_live(room.id, target_id)
+    await _publish(room.id)
 
 
 async def join_info(db: AsyncSession, user_id: int, room_id: int) -> VoiceJoinInfo:
@@ -180,7 +273,8 @@ async def join_info(db: AsyncSession, user_id: int, room_id: int) -> VoiceJoinIn
         raise NotFoundError("Bu yayın şu an kapalı.")
     if not await room_state.is_in_room(room.id, user_id):
         raise ForbiddenError("Yayını izlemek için önce yayın ekranına girmelisin.", code="not_in_room")
-    info = await voice_provider.live_join_info(room.id, user_id, is_streamer=user_id == camera.user_id)
+    on_stage = user_id == camera.user_id or user_id in camera.guests
+    info = await voice_provider.live_join_info(room.id, user_id, is_streamer=on_stage)
     info.streamer_id = camera.user_id
     return info
 

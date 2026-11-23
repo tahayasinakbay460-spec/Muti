@@ -5,7 +5,7 @@
 //   Sağ altta yüzen + düğmesi yeni anı paylaşır.
 // Akış `mountMomentFeed` ile kurulur; Anılar sekmesi onu çizer, profil yalnızca kart ve davranışları kullanır.
 import { api } from '../api.js';
-import { esc, icon, avatarImg, formatCount, timeAgo, toast, openSheet, vipBadge } from '../ui.js';
+import { esc, icon, avatarImg, formatCount, timeAgo, toast, openSheet, vipBadge, openPhotoViewer } from '../ui.js';
 import { paintNotificationBadge } from '../inbox.js';
 import { photoUploadField, setFieldPhoto, uploadPhoto } from '../photo-upload.js';
 
@@ -252,7 +252,16 @@ export function bindMomentActions(root, { getList, onChange }) {
   }
 
   function bindDoubleTap(el) {
+    // Tek dokunuş fotoğrafı büyütür, çift dokunuş beğenir: tek dokunuşta biraz bekle, ikincisi gelirse büyütme
+    let tapTimer = null;
+    el.addEventListener('click', (event) => {
+      const img = event.target.closest('[data-double-like] img');
+      if (!img) return;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => openPhotoViewer(img.src), 260);
+    });
     el.addEventListener('dblclick', (event) => {
+      clearTimeout(tapTimer);
       const media = event.target.closest('[data-double-like]');
       if (!media) return;
       burst(media);
@@ -416,7 +425,7 @@ export async function renderMoments(root, { query }) {
       </div>
     </header>
     <section id="moment-feed"></section>
-    <button class="fab" data-action="compose" aria-label="Anı paylaş">${icon('edit', 24)}</button>`;
+    <button class="fab fab-compose" data-action="compose" aria-label="Anı paylaş">${icon('compose', 26)}<span>Paylaş</span></button>`;
   paintNotificationBadge();
   const feed = await mountMomentFeed(root.querySelector('#moment-feed'), {
     tabsRoot: root.querySelector('#moment-tabs'),

@@ -34,6 +34,8 @@ const ICON_PATHS = {
   check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/>',
+  // Yeni anı: artı + köşede küçük parıltı
+  compose: '<path d="M11 5.500v13M4.500 12h13" stroke-width="2.400"/><path d="M18.800 2.600l.700 1.700 1.700.700-1.700.700-.700 1.700-.700-1.700-1.700-.700 1.700-.700z" fill="currentColor" stroke="none"/>',
   logout: '<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M16 8l4 4-4 4M20 12H9"/>',
   comment: '<path d="M20.500 11.500a8.500 8.500 0 0 1-12.300 7.600L3.500 20.500l1.400-4.400A8.500 8.500 0 1 1 20.500 11.500z"/>',
   radio: '<circle cx="12" cy="12" r="2"/><path d="M16.200 7.800a6 6 0 0 1 0 8.400M7.800 16.200a6 6 0 0 1 0-8.400M19 5a10 10 0 0 1 0 14M5 19A10 10 0 0 1 5 5"/>',
@@ -91,7 +93,12 @@ export function formatCoins(n) {
 }
 
 export function avatarImg(user, className = '') {
-  return `<img class="avatar ${className}" src="${esc(user.avatar_url || DEFAULT_AVATAR_URL)}" alt="${esc(user.display_name)}" loading="lazy" />`;
+  if (!user.avatar_url) {
+    // Fotoğrafı olmayana insan fotoğrafı değil maskot; tonu kişiye göre döner (herkes aynı görünmesin)
+    const hue = ((Number(user.id) || 0) * 47) % 360;
+    return `<img class="avatar avatar-default ${className}" style="--hue:${hue}deg" src="${DEFAULT_AVATAR_URL}" alt="${esc(user.display_name || '')}" loading="lazy" />`;
+  }
+  return `<img class="avatar ${className}" src="${esc(user.avatar_url)}" alt="${esc(user.display_name)}" loading="lazy" />`;
 }
 
 // Mağazadan çerçeve takmış kullanıcının avatarı halkayla çizilir (bkz. app.css "Avatar çerçeveleri")
@@ -160,4 +167,97 @@ export const daysLeft = (iso) => Math.max(1, Math.ceil((new Date(iso) - Date.now
 export function goBack(fallback = '#/home') {
   if ((history.state?.depth || 1) > 1) history.back();
   else location.hash = fallback;
+}
+
+
+// ── Fotoğraf büyütücü ─────────────────────────────────────────────────────────
+// Fotoğrafa dokununca tam ekran açılır. İki parmakla ya da çift dokunuşla yakınlaşır, yakınken
+// sürüklenir; aşağı çekince ya da dışına dokununca kapanır. (Anılar, profil, kapak, sohbet fotoğrafı.)
+const MAX_ZOOM = 4;
+
+export function openPhotoViewer(src) {
+  const viewer = document.createElement('div');
+  viewer.className = 'photo-viewer';
+  viewer.innerHTML = `<img src="${esc(src)}" alt="Fotoğraf" draggable="false" /><button class="photo-viewer-close" aria-label="Kapat">${icon('close', 22)}</button>`;
+  const img = viewer.querySelector('img');
+  let scale = 1;
+  let x = 0;
+  let y = 0;
+  const pointers = new Map();
+  let pinchStart = null;   // { distance, scale }
+  let dragStart = null;    // { px, py, x, y }
+  let lastTap = 0;
+
+  const paint = (animate = false) => {
+    img.style.transition = animate ? 'transform 0.2s ease' : 'none';
+    img.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    viewer.style.backgroundColor = `rgba(0, 0, 0, ${scale === 1 ? Math.max(0.35, 0.94 - Math.abs(y) / 500) : 0.94})`;
+  };
+  const close = () => {
+    viewer.classList.add('is-closing');
+    setTimeout(() => viewer.remove(), 180);
+    document.removeEventListener('keydown', onKey);
+  };
+  const onKey = (event) => { if (event.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  const distance = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  viewer.addEventListener('pointerdown', (event) => {
+    if (event.target.closest('.photo-viewer-close')) return;
+    viewer.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 2) pinchStart = { distance: distance(), scale };
+    else dragStart = { px: event.clientX, py: event.clientY, x, y, moved: false };
+  });
+  viewer.addEventListener('pointermove', (event) => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 2 && pinchStart) {
+      scale = Math.min(MAX_ZOOM, Math.max(1, pinchStart.scale * (distance() / pinchStart.distance)));
+      paint();
+    } else if (dragStart) {
+      const dx = event.clientX - dragStart.px;
+      const dy = event.clientY - dragStart.py;
+      if (Math.abs(dx) + Math.abs(dy) > 6) dragStart.moved = true;
+      // Yakınken her yöne kaydır; normal boyuttayken yalnızca aşağı/yukarı (kapatmak için)
+      x = scale > 1 ? dragStart.x + dx : 0;
+      y = dragStart.y + dy;
+      paint();
+    }
+  });
+  const release = (event) => {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) pinchStart = null;
+    if (pointers.size) return;
+    const wasTap = dragStart && !dragStart.moved;
+    dragStart = null;
+    if (scale === 1 && Math.abs(y) > 120) return close();   // aşağı/yukarı çekip bırakınca kapanır
+    if (scale <= 1.02) { scale = 1; x = 0; y = 0; paint(true); }
+    if (!wasTap) return;
+    const now = Date.now();
+    if (now - lastTap < 280) {
+      // Çift dokunuş: dokunulan yere yakınlaş / geri uzaklaş
+      lastTap = 0;
+      if (scale > 1) { scale = 1; x = 0; y = 0; } else {
+        const rect = img.getBoundingClientRect();
+        scale = 2.5;
+        x = (rect.left + rect.width / 2 - event.clientX) * 1.5;
+        y = (rect.top + rect.height / 2 - event.clientY) * 1.5;
+      }
+      paint(true);
+    } else {
+      lastTap = now;
+      // Tek dokunuş fotoğrafın dışındaysa kapat (çift dokunuşu bekle)
+      const outside = event.target === viewer;
+      if (outside && scale === 1) setTimeout(() => { if (lastTap === now) close(); }, 290);
+    }
+  };
+  viewer.addEventListener('pointerup', release);
+  viewer.addEventListener('pointercancel', release);
+  viewer.querySelector('.photo-viewer-close').addEventListener('click', close);
+  document.querySelector('.device').appendChild(viewer);
+  return { close };
 }

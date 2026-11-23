@@ -114,6 +114,7 @@ def build_rtc_token(
 
 class AgoraVoiceProvider(VoiceProvider):
     name = "agora"
+    supports_live_guests = True
 
     def __init__(
         self, app_id: str, app_certificate: str, customer_id: str = "", customer_secret: str = "",

@@ -58,6 +58,9 @@ class VoiceJoinInfo(BaseModel):
 class VoiceProvider(ABC):
     name: str
 
+    # Canlı yayına konuk (birden çok kişi aynı anda görüntü gönderir) alınabilir mi? Yalnızca SFU'da
+    # (Agora): mesh'te her görüntü her izleyiciye ayrı gider, 6 kişilik sahneyi telefon taşıyamaz.
+    supports_live_guests: bool = False
     # Sunucumuz oda WebSocket'i üzerinden sinyal (`voice:signal`) taşıyacak mı?
     # Yalnızca mesh'te gerekir; SFU'lu sağlayıcılar kendi bağlantılarını kurar.
     relays_signals: bool = False

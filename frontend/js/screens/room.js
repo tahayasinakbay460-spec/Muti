@@ -8,6 +8,9 @@ import { openGiftSheet as openGiftPicker } from './gift-sheet.js';
 import { CATEGORY_LABELS } from '../config.js';
 import { esc, icon, avatarImg, framedAvatar, formatCoins, vipBadge, levelBadge, toast, openSheet, joinParts, goBack } from '../ui.js';
 import { photoUploadField, uploadPhoto } from '../photo-upload.js';
+import { createMusicPlayer, openMusicSheet, onMusicChip } from '../music.js';
+import { openShareSheet } from '../share-sheet.js';
+import { openToolGrid, roomToolItems } from './live-tools.js';
 
 const MAX_CHAT_LINES = 60;
 const DICE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
@@ -98,6 +101,7 @@ export async function renderRoom(root, { params }) {
         <button class="pill pill-glass" data-action="announcement">📢 Duyuru</button>
         <button class="chest-pill" id="chest" data-action="chest" aria-label="Hazine sandığı" hidden></button>
         <button class="pill pill-glass" data-action="activities">🎉 Etkinlik</button>
+        <button type="button" class="music-chip" id="music-chip" hidden></button>
         <button class="room-audience" data-action="members" aria-label="Odadakiler">
           <span class="avatar-stack">${audience.map((s) => avatarImg(s.user, 'avatar-xs')).join('')}</span>
           <span class="pill pill-glass" id="audience-more">+${Math.max(0, room.listener_count - audience.length)}</span>
@@ -125,6 +129,7 @@ export async function renderRoom(root, { params }) {
         <button type="button" class="icon-btn icon-btn-glass" id="mic-btn" data-action="toggle-mic" aria-label="Mikrofon" hidden></button>
         <button type="button" class="icon-btn icon-btn-gift" data-action="gift" aria-label="Hediye gönder">${icon('gift', 20)}</button>
         <button type="button" class="icon-btn icon-btn-game" data-action="game" aria-label="Oyun">${icon('gamepad', 20)}</button>
+        <button type="button" class="icon-btn icon-btn-glass" data-action="tools" aria-label="Özelleştir">${icon('grid', 20)}</button>
       </form>
 
       <div class="gift-stage" id="gift-stage"></div>
@@ -914,10 +919,37 @@ export async function renderRoom(root, { params }) {
     });
   }
 
+  // Özelleştir paneli: odanın bütün özellikleri tek ızgarada, odanın üstünde açılır (role göre)
+  function openRoomTools() {
+    const seat = mySeat();
+    openToolGrid(roomToolItems({
+      role: roleOf(me.id), onSeat: Boolean(seat), micOn: Boolean(seat && !seat.is_muted), musicMuted: music.muted,
+    }), async (tool) => {
+      try {
+        if (tool === 'music') openMusicSheet({ roomId: room.id, player: music, canManage: isModerator() });
+        else if (tool === 'music-sound') {
+          music.setMuted(!music.muted);
+          toast(music.muted ? 'Arka plan sesi kapalı' : 'Arka plan sesi açık');
+        } else if (tool === 'mic') updateRoom(await api.toggleMute(room.id));
+        else if (tool === 'members') openMembersSheet();
+        else if (tool === 'activities') activities.openActivitiesSheet();
+        else if (tool === 'game') openGameSheet();
+        else if (tool === 'share') openShareSheet({ kind: 'room', room });
+        else if (tool === 'settings') openRoomSettingsSheet();
+        else if (tool === 'close-room') openCloseRoomSheet();
+        else if (tool === 'report') openReportSheet('room', room.id, room.title);
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    });
+  }
+
   function openMoreSheet() {
     const sheet = openSheet(`
       <div class="menu-list">
         <button data-menu="share">${icon('share', 20)} Odayı paylaş</button>
+        ${isModerator() ? `<button data-menu="music">${icon('play', 20)} Müzik</button>` : ''}
+        <button data-menu="music-sound">${music.muted ? '🔇 Müziği aç' : '🎶 Müziği kapat'}</button>
         <button data-menu="announcement">${icon('bell', 20)} Oda duyurusu</button>
         <button data-menu="members">${icon('users', 20)} Odadakiler</button>
         ${isModerator() ? `<button data-menu="settings">${icon('edit', 20)} Oda ayarları</button>` : ''}
@@ -937,7 +969,11 @@ export async function renderRoom(root, { params }) {
       else if (menu === 'settings') openRoomSettingsSheet();
       else if (menu === 'close-room') openCloseRoomSheet();
       else if (menu === 'report') openReportSheet('room', room.id, room.title);
-      else toast('Oda bağlantısı kopyalandı');
+      else if (menu === 'music') openMusicSheet({ roomId: room.id, player: music, canManage: isModerator() });
+      else if (menu === 'music-sound') {
+        music.setMuted(!music.muted);
+        toast(music.muted ? 'Arka plan sesi kapalı' : 'Arka plan sesi açık');
+      } else if (menu === 'share') openShareSheet({ kind: 'room', room });
     });
   }
 
@@ -975,6 +1011,7 @@ export async function renderRoom(root, { params }) {
     // Küçült: oda arka planda açık kalır, önceki sayfaya dönülür
     else if (action === 'minimize') goBack('#/rooms');
     else if (action === 'more') openMoreSheet();
+    else if (action === 'tools') openRoomTools();
     else if (action === 'gift') openGiftSheet();
     else if (action === 'game') openGameSheet();
     else if (action === 'members') openMembersSheet();
@@ -1120,6 +1157,11 @@ export async function renderRoom(root, { params }) {
   }
 
   activities = mountRoomActivities({ root, getRoom: () => room, me, channel, isModerator, addSystemLine });
+  // Oda müziği: her cihaz kendisi çalar, sunucu saniyeyi söyler (bkz. music.js)
+  const music = createMusicPlayer({
+    roomId: room.id, channel, chipEl: root.querySelector('#music-chip'),
+    onChipClick: () => onMusicChip(music, isModerator()),
+  });
   renderSeats();
   addSystemLine(`📢 ${esc(room.announcement)}`);
 
@@ -1127,6 +1169,7 @@ export async function renderRoom(root, { params }) {
     isDisposed = true;
     clearInterval(chestTimer);
     activities.dispose();
+    music.dispose();
     voice?.close();
     channel.close();
   };

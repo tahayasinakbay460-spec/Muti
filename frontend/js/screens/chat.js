@@ -3,11 +3,12 @@
 //   Orta: mesajlar. Her balonun altında saat; araya gün değişince ya da uzun boşlukta tarih çizgisi girer
 //         ("Bugün 17:22", "Dün 09:10", "07.11 17:22"). Türler: yazı, sesli mesaj, hediye, arama izi.
 //   Alt: [🎁] [ Bir şey söyle… ] [🎤 / ➤] — kutu boşken mikrofon, yazınca gönder tuşu (WhatsApp gibi).
+import { findAppLink } from '../share-link.js';
 import { api } from '../api.js';
 import { startOutgoingCall } from '../call.js';
 import { onInbox, setOpenConversation, refreshUnread } from '../inbox.js';
 import { clock, duration, needsSeparator, separatorLabel } from '../chat-format.js';
-import { esc, icon, avatarImg, toast } from '../ui.js';
+import { esc, icon, avatarImg, toast, openPhotoViewer } from '../ui.js';
 import { choosePhoto } from '../photo-upload.js';
 import { openGiftSheet } from './gift-sheet.js';
 
@@ -30,7 +31,10 @@ function bubbleBody(m) {
   if (m.kind === 'gift' && m.gift) {
     return `<div class="gift-note"><i>${m.gift.emoji}</i><span><b>${esc(m.gift.name)}</b><small>x${m.quantity} · hediye ${m.from_me ? 'gönderdin' : 'gönderdi'}</small></span></div>`;
   }
-  return `<p>${esc(m.text)}</p>`;
+  // Paylaşılan oda / yayın linki: altında "Katıl" kartı (bkz. share-sheet.js)
+  const link = findAppLink(m.text);
+  const card = link ? `<a class="chat-app-link" href="#/${link.kind}/${link.id}">${link.kind === 'live' ? '🔴 Canlı yayına katıl' : '🎙 Odaya katıl'}</a>` : '';
+  return `<p>${esc(m.text)}</p>${card}`;
 }
 
 function messageHtml(m) {
@@ -152,11 +156,7 @@ export async function renderChat(root, { params, query = {} }) {
 
   // Fotoğrafa dokununca tam ekran
   function openPhoto(src) {
-    const viewer = document.createElement('div');
-    viewer.className = 'photo-viewer';
-    viewer.innerHTML = `<img src="${src}" alt="Fotoğraf" /><button aria-label="Kapat">${icon('close', 22)}</button>`;
-    viewer.addEventListener('click', () => viewer.remove());
-    document.querySelector('.device').appendChild(viewer);
+    openPhotoViewer(src);   // yakınlaştırılabilir tam ekran (ui.js)
   }
 
   // Bu sohbet açıkken gelen mesaj anında görünür ve okundu sayılır (bildirim çıkmaz)

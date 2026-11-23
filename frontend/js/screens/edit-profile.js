@@ -83,6 +83,8 @@ export async function openEditProfileSheet(user, onSaved) {
     submit.disabled = true;
     try {
       const updated = await api.updateProfile(changes);
+      // Alt çubuktaki profil fotoğrafı da yenilensin (app.js)
+      window.dispatchEvent(new CustomEvent('profile-updated', { detail: updated }));
       sheet.close();
       toast('Profilin güncellendi', 'success');
       onSaved(updated);

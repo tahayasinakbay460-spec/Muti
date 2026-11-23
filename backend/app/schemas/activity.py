@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.music import RoomMusicOut
+
 class PkStartRequest(BaseModel):
     minutes: Literal[1, 3, 5, 10]
 
@@ -24,6 +26,9 @@ class PkOut(BaseModel):
     blue: int
     red_seats: list[int]      # koltuk numaraları (0'dan başlar)
     blue_seats: list[int]
+    # Canlı yayın PK'sinde takımlar koltuk değil kişi: sahnedeki yayıncı + konuklar ikiye bölünür
+    red_users: list[int] = []
+    blue_users: list[int] = []
     winner: Literal["red", "blue", "draw"] | None = None
     mvp: PkContributor | None = None   # en çok hediye gönderen destekçi
 
@@ -81,6 +86,7 @@ class LiveCameraOut(BaseModel):
     """Odada açık kamera (kameralı canlı yayın): kimin, ne zamandan beri. Bkz. services/live_service.py."""
     user_id: int
     started_at: datetime
+    guests: list[int] = []    # yayına konuk olarak katılanlar (sahnede, görüntü gönderirler)
 
 
 class RoomActivities(BaseModel):
@@ -90,3 +96,4 @@ class RoomActivities(BaseModel):
     karaoke: KaraokeOut
     duels: list[DuelOut]
     camera: LiveCameraOut | None = None
+    music: RoomMusicOut | None = None     # odada/yayında çalan müzik

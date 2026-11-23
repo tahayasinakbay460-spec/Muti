@@ -30,7 +30,7 @@ export const APP_URL = SITE.app;                 // uygulamanın kökü (sonunda
 export const ADMIN_URL = `${SITE.panel}/admin.html`;
 
 // Yeni kayıt olan kullanıcının henüz görseli yoktur; onun yerine bunlar gösterilir
-export const DEFAULT_AVATAR_URL = 'assets/avatars/m10.jpg';
+export const DEFAULT_AVATAR_URL = 'assets/default-avatar.svg';
 
 // Yönetim paneli girişini uygulamanınkinden AYRI anahtarlarda saklar. Tarayıcı localStorage'ı adrese
 // göre ayırır; panel ile uygulama aynı adresten açılırsa (ör. 127.0.0.1:5500/admin.html) ortak

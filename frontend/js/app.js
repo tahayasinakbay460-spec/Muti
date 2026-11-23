@@ -15,7 +15,8 @@ import { renderRooms } from './screens/rooms.js';
 import { renderProfile } from './screens/profile.js';
 import { renderWallet } from './screens/wallet.js';
 import { renderDealer } from './screens/dealer.js';
-import { renderLive } from './screens/live.js';
+import { renderLive, liveSession } from './screens/live.js';
+import { shouldCloseSession, sessionTile, SESSION_FALLBACK } from './session-rules.js';
 import { renderStore } from './screens/store.js';
 import { renderVip } from './screens/vip.js';
 import { renderTasks } from './screens/tasks.js';
@@ -60,66 +61,120 @@ const routes = [
 // Cüzdan/VIP/mağaza profildeki kısayollardan ve ana sayfadaki bakiyeden açılır.
 const TABS = [
   { id: 'home', label: APP_NAME, icon: 'home', href: '#/home' },
-  { id: 'moments', label: 'Anılar', icon: 'image', href: '#/moments' },
-  { id: 'rooms', label: 'Odalar', icon: 'radio', href: '#/rooms', isCenter: true },
-  { id: 'messages', label: 'Mesajlar', icon: 'chat', href: '#/messages' },
-  { id: 'profile', label: 'Profil', icon: 'user', href: '#/profile' },
+  { id: 'moments', label: 'Anılar', icon: 'moments', href: '#/moments' },
+  { id: 'rooms', label: 'Odalar', icon: 'rooms', href: '#/rooms', isCenter: true },
+  { id: 'messages', label: 'Mesajlar', icon: 'messages', href: '#/messages' },
+  { id: 'profile', label: 'Profil', icon: 'profile', href: '#/profile' },
 ];
+
+// Alt çubuğun kendi ikonları: içi DOLU şekiller. `duo` gövde (dolu), `det` gövdenin içindeki ayrıntı
+// (çubuğun renginde "oyuk" gibi görünür), `soft` arkadaki ikinci katman. Seçilince gövde degradeye,
+// ayrıntı beyaza döner (CSS: .tab.is-active). Muti sekmesi uygulamanın logosu (M), Profil sekmesi
+// kişinin kendi profil fotoğrafı (yüklenince; o gelene kadar dolu kullanıcı ikonu).
+const TAB_ICONS = {
+  home: '<rect class="duo" x="2.500" y="2.500" width="19" height="19" rx="6.500"/><path class="det" d="M7.300 16.300V8.200l4.700 5.300 4.700-5.300v8.100" stroke-width="2.300"/>',
+  moments: '<rect class="soft" x="3.300" y="3.200" width="12.600" height="14.600" rx="3.200" transform="rotate(-10 9.600 10.500)"/><rect class="duo" x="7.400" y="6" width="13.400" height="15.200" rx="3.200"/><circle class="det-fill" cx="11.700" cy="10.500" r="1.600"/><path class="det-fill" d="M8.800 19.600 12.400 15.700l2.300 2.300 1.900-1.900 3.200 3.500z"/>',
+  rooms: '<rect class="duo" x="8.800" y="2.600" width="6.400" height="11.800" rx="3.200"/><path class="det-line" d="M5.700 11a6.300 6.300 0 0 0 12.600 0M12 17.300v3.300M8.800 20.600h6.400"/>',
+  messages: '<path class="soft" d="M15 6.300V6a2.700 2.700 0 0 0-2.700-2.700H5.700A2.700 2.700 0 0 0 3 6v5.100a2.700 2.700 0 0 0 2.700 2.700h.4v2.700l2.700-2.700z"/><path class="duo" d="M9.600 10a2.700 2.700 0 0 1 2.700-2.700h6A2.700 2.700 0 0 1 21 10v4.900a2.700 2.700 0 0 1-2.700 2.700h-.4v3l-3.600-3h-1.900a2.700 2.700 0 0 1-2.700-2.700z"/><path class="det" d="M13.400 12.500h.01M15.300 12.500h.01M17.200 12.500h.01" stroke-width="2.200"/>',
+  profile: '<circle class="duo" cx="12" cy="12" r="9.800"/><circle class="det-fill" cx="12" cy="9.700" r="3.300"/><path class="det-fill" d="M5.600 18.400c1.300-2.500 3.700-3.900 6.400-3.900s5.100 1.400 6.400 3.900A9.700 9.700 0 0 1 12 21.800a9.700 9.700 0 0 1-6.400-3.400z"/>',
+};
+const tabIcon = (name, size) => `<svg class="tab-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICONS[name]}</svg>`;
 
 const screenEl = document.getElementById('screen');
 const tabbarEl = document.getElementById('tabbar');
-const roomBubbleEl = document.getElementById('room-bubble');
+const sessionTileEl = document.getElementById('session-tile');
 let cleanup = null;
 let renderToken = 0;
-// Açık oda: { id, view, cleanup }. Başka sayfaya geçince kapanmaz, görünmez olup arka planda
-// çalışmaya devam eder (ses ve bağlantı açık kalır). Yalnızca closeRoom kapatır.
-let activeRoom = null;
 
-const isRoomParked = () => Boolean(activeRoom?.view.classList.contains('is-parked'));
+// Arka planda açık kalabilen ekranlar: sesli oda ve canlı yayın. Hangi ekranın hangi tür olduğu.
+const SESSIONS = new Map([
+  [renderRoom, { kind: 'room', control: roomSession }],
+  [renderLive, { kind: 'live', control: liveSession }],
+]);
+// Açık oturum: { kind, id, view, cleanup, control }. Başka sayfaya geçince kapanmaz, görünmez olup
+// arka planda çalışmaya devam eder (ses, görüntü ve bağlantı açık kalır). Yalnızca closeSession kapatır.
+let activeSession = null;
 
-function closeRoom() {
-  if (!activeRoom) return;
-  const { view, cleanup: closeConnections } = activeRoom;
-  activeRoom = null;
-  closeConnections();
+const isSessionParked = () => Boolean(activeSession?.view.classList.contains('is-parked'));
+
+function closeSession() {
+  if (!activeSession) return;
+  const { view, cleanup: closeConnections } = activeSession;
+  activeSession = null;
+  closeConnections?.();
   view.remove();
-  renderRoomBubble();
+  renderSessionTile();
 }
 
-// Arka plandaki odaya dönmeyi sağlayan sağ alttaki yuvarlak düğme
-function renderRoomBubble() {
-  const isVisible = isRoomParked();
-  roomBubbleEl.hidden = !isVisible;
+// Arka plandaki oda / yayına dönmeyi sağlayan sağ alttaki kare kısayol
+function renderSessionTile() {
+  const isVisible = isSessionParked();
+  sessionTileEl.hidden = !isVisible;
   if (!isVisible) return;
-  const room = roomSession.getRoom();
-  roomBubbleEl.innerHTML = `
-    <a class="room-bubble-open" href="#/room/${activeRoom.id}" aria-label="${esc(room.title)} odasına dön">
-      <img src="${esc(room.cover_url)}" alt="" />
+  const { kind, id, control } = activeSession;
+  const tile = sessionTile(kind, id, control.getRoom());
+  sessionTileEl.className = `mini-tile mini-tile-${kind}`;
+  sessionTileEl.innerHTML = `
+    <a class="mini-tile-open" href="${tile.href}" aria-label="${esc(tile.label)}">
+      <img src="${esc(tile.image || '')}" alt="" />
+      <span class="mini-tile-badge">${tile.badge}</span>
     </a>
-    <button class="room-bubble-close" data-action="close-room" aria-label="Odadan çık">${icon('close', 14)}</button>`;
+    <button class="mini-tile-close" data-action="close-session" aria-label="${tile.closeLabel}">${icon('close', 14)}</button>`;
 }
 
-roomBubbleEl.addEventListener('click', (event) => {
-  if (event.target.closest('[data-action="close-room"]')) closeRoom();
+sessionTileEl.addEventListener('click', (event) => {
+  if (event.target.closest('[data-action="close-session"]')) closeSession();
 });
 
-// Oda ekranı "çık" dediğinde, atıldığında ya da oda kapandığında buraya gelir.
-// Kullanıcı başka sayfadaysa (oda arka plandaysa) o sayfadan koparılmaz.
-roomSession.exit = () => {
-  const wasParked = isRoomParked();
-  closeRoom();
-  // Odadan çıkınca odaya girmeden önceki sayfaya dönülür (ör. Odalar listesi)
-  if (!wasParked) goBack('#/rooms');
-};
+// Oda / yayın ekranı "çık" dediğinde, atıldığında ya da oda kapandığında buraya gelir.
+// Kullanıcı başka sayfadaysa (oturum arka plandaysa) o sayfadan koparılmaz.
+for (const { kind, control } of SESSIONS.values()) {
+  control.exit = () => {
+    const wasParked = isSessionParked();
+    closeSession();
+    // Çıkınca girmeden önceki sayfaya dönülür (ör. Odalar listesi)
+    if (!wasParked) goBack(SESSION_FALLBACK[kind]);
+  };
+}
+
+// Profil sekmesinde kişinin kendi fotoğrafı (Instagram gibi). Bir kez çekilir; çıkış yapınca unutulur.
+let myAvatar = null;
+let myAvatarLoading = false;
+function loadMyAvatar() {
+  if (myAvatar || myAvatarLoading || !api.isAuthenticated()) return;
+  myAvatarLoading = true;
+  api.getMe().then((me) => {
+    myAvatar = me.avatar_url || null;
+    if (myAvatar && !tabbarEl.hidden) renderTabbar(tabbarEl.dataset.active);
+  }).catch(() => {}).finally(() => { myAvatarLoading = false; });
+}
+// Profil fotoğrafı değişince (profil düzenleme) sekmedeki de değişsin
+window.addEventListener('profile-updated', (event) => {
+  myAvatar = event.detail?.avatar_url || null;
+  if (!tabbarEl.hidden) renderTabbar(tabbarEl.dataset.active);
+});
 
 function renderTabbar(activeTab) {
   tabbarEl.hidden = !activeTab;
   if (!activeTab) return;
-  tabbarEl.innerHTML = TABS.map((tab) => (
-    tab.isCenter
-      ? `<a class="tab tab-center ${tab.id === activeTab ? 'is-active' : ''}" href="${tab.href}" data-tab="${tab.id}"><span class="tab-center-btn">${icon(tab.icon, 26)}</span><span>${tab.label}</span></a>`
-      : `<a class="tab ${tab.id === activeTab ? 'is-active' : ''}" href="${tab.href}" data-tab="${tab.id}">${icon(tab.icon, 24)}<span>${esc(tab.label)}</span></a>`
-  )).join('');
+  tabbarEl.dataset.active = activeTab;
+  loadMyAvatar();
+  // Seçili sekmenin altında küçük "ses dalgası": sesli sohbet uygulamasının imzası
+  const wave = '<i class="tab-wave" aria-hidden="true"><b></b><b></b><b></b></i>';
+  tabbarEl.innerHTML = `
+    <svg class="tab-defs" width="0" height="0" aria-hidden="true"><defs>
+      <linearGradient id="tab-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a7bff"/><stop offset="1" stop-color="#ff5fae"/></linearGradient>
+      <linearGradient id="tab-grad-home" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b7bff"/><stop offset="1" stop-color="#e94bff"/></linearGradient>
+      <linearGradient id="tab-grad-moments" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#ff4f8b"/></linearGradient>
+      <linearGradient id="tab-grad-messages" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fd1ff"/><stop offset="1" stop-color="#5b6bff"/></linearGradient>
+      <linearGradient id="tab-grad-profile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ee8b0"/><stop offset="1" stop-color="#1fa2ff"/></linearGradient>
+    </defs></svg>
+    <div class="tab-dock">${TABS.map((tab) => {
+      const active = tab.id === activeTab;
+      return tab.isCenter
+        ? `<a class="tab tab-center ${active ? 'is-active' : ''}" href="${tab.href}" data-tab="${tab.id}" ${active ? 'aria-current="page"' : ''}><span class="tab-center-btn">${tabIcon(tab.icon, 28)}</span><span class="tab-label">${tab.label}</span></a>`
+        : `<a class="tab ${active ? 'is-active' : ''}" href="${tab.href}" data-tab="${tab.id}" ${active ? 'aria-current="page"' : ''}>${tab.id === 'profile' && myAvatar ? `<span class="tab-avatar"><img src="${esc(myAvatar)}" alt="" /></span>` : tabIcon(tab.icon, 25)}<span class="tab-label">${esc(tab.label)}</span>${active ? wave : ''}</a>`;
+    }).join('')}</div>`;
   paintUnreadBadge();
 }
 
@@ -145,6 +200,7 @@ async function handleRoute() {
   // Kişiye özel kanal giriş yapılıyken açık, giriş ekranında kapalı
   if (route.isPublic) {
     stopInbox();
+    myAvatar = null;
   } else {
     startInbox();
     // Sohbet ekranında okunanlar sayacı düşürür; ekran değişince rozeti sunucudan tazele
@@ -154,29 +210,30 @@ async function handleRoute() {
   // Önceki ekranın zamanlayıcı/bağlantılarını kapat
   if (cleanup) cleanup();
   cleanup = null;
-  const roomId = route.render === renderRoom ? match[1] : null;
-  // Aynı anda tek oda: çıkış yapınca ya da başka odaya girince açık oda gerçekten kapanır.
-  // Canlı yayına girerken de: arkadaki sesli odanın sesi yayının sesine karışmasın.
-  if (route.isPublic || route.render === renderLive || (roomId && roomId !== activeRoom?.id)) closeRoom();
+  const session = SESSIONS.get(route.render);
+  const sessionId = session ? match[1] : null;
+  // Aynı anda tek oda/yayın: çıkış yapınca ya da başka oda/yayına girince açık olan gerçekten kapanır
+  // (arkadaki sesli odanın sesi yayının sesine karışmasın)
+  if (shouldCloseSession(activeSession, { isPublic: route.isPublic, kind: session?.kind, id: sessionId })) closeSession();
   closeAllSheets();
   const token = ++renderToken;
 
   renderTabbar(route.tab);
   screenEl.className = `screen ${route.tab ? 'has-tabbar' : ''} ${route.isFixed ? 'is-fixed' : ''}`;
   screenEl.scrollTop = 0;
-  // Arka plandaki oda sayfadan sökülmez; sökülse YouTube oynatıcısı baştan yüklenirdi
+  // Arka plandaki oda/yayın sayfadan sökülmez; sökülse YouTube oynatıcısı ve görüntü baştan yüklenirdi
   [...screenEl.children].forEach((child) => {
-    if (child !== activeRoom?.view) child.remove();
+    if (child !== activeSession?.view) child.remove();
   });
 
-  // Arka plandaki odaya dönüş: bağlantılar açık, yeniden çizmeye gerek yok
-  if (roomId && activeRoom) {
-    activeRoom.view.classList.remove('is-parked');
-    renderRoomBubble();
+  // Arka plandaki oda/yayına dönüş: bağlantılar açık, yeniden çizmeye gerek yok
+  if (session && activeSession) {
+    activeSession.view.classList.remove('is-parked');
+    renderSessionTile();
     return;
   }
-  activeRoom?.view.classList.add('is-parked');
-  renderRoomBubble();
+  activeSession?.view.classList.add('is-parked');
+  renderSessionTile();
 
   // Her ekran yeni bir kapsayıcıya çizilir; böylece eski ekranın event dinleyicileri birikmez
   const view = document.createElement('div');
@@ -188,9 +245,9 @@ async function handleRoute() {
     const result = await route.render(view, { params: match.slice(1), query });
     // Kullanıcı render bitmeden başka sayfaya geçtiyse geç gelen cleanup'ı hemen çalıştır
     if (token !== renderToken) result?.();
-    else if (roomId) activeRoom = { id: roomId, view, cleanup: result };
+    else if (session) activeSession = { kind: session.kind, id: sessionId, view, cleanup: result, control: session.control };
     else cleanup = result || null;
-    if (token === renderToken && !roomId) restoreScroll(token);
+    if (token === renderToken && !session) restoreScroll(token);
   } catch (error) {
     console.error(error);
     if (token !== renderToken) return;

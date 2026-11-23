@@ -3,7 +3,7 @@
 // İki sekme: Paylaştıklarım (anı ızgarası) ve Hakkımda (seviye, başarılar, eşyalar, bilgiler).
 import { api } from '../api.js';
 import { ADMIN_URL } from '../config.js';
-import { esc, icon, avatarImg, formatCoins, formatCount, joinParts, vipBadge, levelBadge, toast, openSheet, daysLeft } from '../ui.js';
+import { esc, icon, avatarImg, formatCoins, formatCount, joinParts, vipBadge, levelBadge, toast, openSheet, daysLeft, openPhotoViewer } from '../ui.js';
 import { openEditProfileSheet } from './edit-profile.js';
 import { openReportSheet } from './report.js';
 import { onInbox } from '../inbox.js';
@@ -98,7 +98,12 @@ export async function renderProfile(root, { params }) {
 
   root.innerHTML = `
     <div class="profile-ig">
-      <header class="topbar">
+      <div class="profile-cover ${user.cover_url ? 'has-photo' : ''}" style="--hue:${((Number(user.id) || 0) * 47) % 360}deg">
+        ${user.cover_url
+          ? `<img src="${esc(user.cover_url)}" alt="Kapak fotoğrafı" data-view-photo />`
+          : user.is_me ? `<button class="profile-cover-add" data-action="edit">${icon('image', 16)} Kapak fotoğrafı ekle</button>` : ''}
+      </div>
+      <header class="topbar profile-topbar">
         ${user.is_me ? '<span></span>' : `<a class="icon-btn icon-btn-plain" href="#/home" data-back aria-label="Geri">${icon('chevron-left', 22)}</a>`}
         <button class="profile-handle" data-action="copy-id">@${esc(user.username)} <small>ID ${user.id} ${icon('copy', 12)}</small></button>
         <button class="icon-btn icon-btn-plain" data-action="menu" aria-label="Menü">${icon('more', 20)}</button>
@@ -106,7 +111,7 @@ export async function renderProfile(root, { params }) {
 
       <div class="profile-top">
         <div class="profile-avatar ${esc(user.frame || '')}" id="profile-avatar">
-          ${avatarImg(user)}${user.is_online ? '<span class="online-dot"></span>' : ''}
+          ${user.avatar_url ? `<button class="profile-avatar-btn" data-view-photo="${esc(user.avatar_url)}" aria-label="Profil fotoğrafını büyüt">${avatarImg(user)}</button>` : avatarImg(user)}${user.is_online ? '<span class="online-dot"></span>' : ''}
         </div>
         <div class="profile-counts">
           <button data-tab-jump="posts"><b id="moment-count">${formatCount(moments.length)}</b><small>Anı</small></button>
@@ -323,6 +328,9 @@ export async function renderProfile(root, { params }) {
   }
 
   root.addEventListener('click', async (event) => {
+    // Profil / kapak fotoğrafına dokununca büyüt
+    const photo = event.target.closest('[data-view-photo]');
+    if (photo) return openPhotoViewer(photo.dataset.viewPhoto || photo.src);
     const tab = event.target.closest('[data-tab]');
     if (tab) return showTab(tab.dataset.tab);
 

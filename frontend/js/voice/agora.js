@@ -15,6 +15,7 @@
 // "Yeniden bağlan" tuşu çıkar (onConnectionLost). Kullanıcı odadan çıkıp girmek zorunda kalmaz.
 import { SpeakingDetector } from './speaking.js';
 import { RETRY_DELAYS_MS, retried } from './retry.js';
+import { onAutoplayBlocked } from './playback.js';
 
 // Agora'nın resmî tarayıcı kütüphanesi; yüklenince window.AgoraRTC olarak gelir.
 const AGORA_SDK_URL = 'https://cdn.jsdelivr.net/npm/agora-rtc-sdk-ng@4.24.8/AgoraRTC_N-production.js';
@@ -72,14 +73,15 @@ class AgoraVoiceClient {
     const AgoraRTC = await loadSdk();
     AgoraRTC.setLogLevel(3);   // yalnızca uyarı ve hatalar konsola yazılsın
     this.AgoraRTC = AgoraRTC;
-    // Tarayıcı sesi kullanıcı sayfaya dokunmadan çalmazsa ilk dokunuşta yeniden dene
-    AgoraRTC.onAutoplayFailed = () => {
+    // Tarayıcı sesi kullanıcı sayfaya dokunmadan çalmazsa ilk dokunuşta yeniden dene.
+    // Ortak kayıt (playback.js): arama ya da yayın açılınca odanın bu dinleyicisi silinmesin.
+    this.stopAutoplayWatch = onAutoplayBlocked(AgoraRTC, () => {
       this.report('autoplay_blocked');
       document.addEventListener('pointerdown', () => {
         this.remote.forEach((_, userId) => this.applyRemoteMute(userId, true));
         this.detector.resume();
       }, { once: true });
-    };
+    });
     await this.connect();
   }
 
@@ -383,5 +385,6 @@ class AgoraVoiceClient {
     this.joined = false;
     this.releaseMic(client).finally(() => client?.leave().catch(() => {}));
     this.detector.close();
+    this.stopAutoplayWatch?.();
   }
 }

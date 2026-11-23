@@ -126,10 +126,12 @@ ROOM_CHAT = [
     (102938, 2006, "Ucuz coin için profilime bakın!!!", 40), (102938, 2001, "Reklam yasak, lütfen dikkat", 39),
     (107340, 2010, "Zar turnuvası 22:00'de başlıyor", 30), (107340, 2014, "Ben varım, takım kuralım", 25),
 ]
-# Yönetim panelinin grafikleri dolu görünsün diye son 30 günün örnek satış ve hediye geçmişi.
+# Yönetim panelinin grafikleri dolu görünsün diye son 45 günün örnek satış ve hediye geçmişi.
 # Sabit tohumlu rastgelelik: her kurulumda aynı sayılar çıkar. Bakiyeler bu geçmişten
 # hesaplanmaz (örnek veri), yalnızca grafik ve listeler için.
-HISTORY_DAYS = 30
+HISTORY_DAYS = 45
+# Ajans yayıncılarının ajansa katılalı kaç gün olduğu (geçmiş ayın da ajans kazancı olsun diye > 31)
+AGENCY_JOINED_DAYS = 40
 HISTORY_USERS = [2001, 2002, 2003, 2004, 2005, 2007, 2008, 2010, 2012, 2015]
 
 # Ana kullanıcının sohbetleri: (karşıdaki kişi, okunmamış sayısı, [(ben mi yazdım, metin, kaç dakika önce)])
@@ -275,8 +277,10 @@ async def seed_database(db: AsyncSession, with_admin: bool = True) -> None:
             db.add(Transaction(user_id=sender, type="gift_sent", currency="coin", amount=-price, balance_after=5000,
                                label="Hediye (örnek veri)", counterparty_id=receiver, created_at=at))
             agency_id, commission = agency_hosts.get(receiver, (None, 0))
-            # Ajans yayıncısı ajansa katıldıktan sonra (20 gün önce) daha yüksek pay alır, ajans da komisyon
-            joined = agency_id is not None and days_ago < 20
+            # Ajans yayıncısı ajansa katıldıktan sonra (AGENCY_JOINED_DAYS gün önce) daha yüksek pay alır, ajans da
+            # komisyon. 31 günden uzun olmalı: yoksa ayın 20'sinden sonra geçen aya hiç ajans kazancı düşmez
+            # (panelde "geçen ayı kapat" boş kalır, test de ayın gününe göre kırılırdı).
+            joined = agency_id is not None and days_ago < AGENCY_JOINED_DAYS
             diamonds = price * (60 if joined else 50) // 100
             db.add(Transaction(user_id=receiver, type="gift_received", currency="diamond", amount=diamonds,
                                balance_after=diamonds, label="Hediye alındı (örnek veri)", counterparty_id=sender,
@@ -301,7 +305,7 @@ async def seed_database(db: AsyncSession, with_admin: bool = True) -> None:
         await db.flush()
         db.add_all([
             AgencyMember(user_id=uid, agency_id=aid, status=status, monthly_target=target,
-                         joined_at=now - timedelta(days=20) if status == "active" else None)
+                         joined_at=now - timedelta(days=AGENCY_JOINED_DAYS) if status == "active" else None)
             for uid, status, target in members
         ])
     await db.flush()

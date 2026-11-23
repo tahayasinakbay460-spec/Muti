@@ -10,6 +10,7 @@
 // dokunmadan çalmıyor: ekran "Sesi aç" tuşu gösterir).
 import { loadSdk } from './agora.js';
 import { requireMedia } from './secure.js';
+import { watchMedia, onAutoplayBlocked } from './playback.js';
 
 export async function connectLiveVideo(options) {
   requireMedia();
@@ -56,26 +57,80 @@ function videoElement(stageEl, { muted = false, mirror = false } = {}) {
 }
 
 class AgoraLiveVideo {
-  constructor({ info, me, stageEl, refreshInfo, onError = () => {}, onNeedsTap = () => {} }) {
+  // stageIds: sahnedekiler (yayıncı + konuklar). Yalnızca onların görüntüsü/sesi çizilir; başkası
+  // değiştirilmiş bir uygulamayla gönderse de görünmez. Her kişinin kendi kutusu (tile) var; ekran
+  // kişi sayısına göre bölünür (1 tam ekran, 2 yan yana, 3-4 dörtlü, 5-6 altılı).
+  constructor({ info, me, stageEl, stageIds, refreshInfo, onError = () => {}, onNeedsTap = () => {} }) {
     Object.assign(this, { info, me, stageEl, refreshInfo, onError, onNeedsTap });
     this.isStreamer = info.can_publish;
+    this.stage = stageIds?.length ? [...stageIds] : [info.streamer_id];
     this.closed = false;
     this.facingMode = 'user';
+    this.stageEl.replaceChildren();
+    this.stageEl.classList.add('stage-grid');
+    this.layout();
+  }
+
+  // Kişinin kutusu (yoksa açılır). Sıra sahne sırasıdır: PK'de ilk yarı kırmızı, ikinci yarı mavi.
+  tileFor(uid) {
+    let tile = this.stageEl.querySelector(`[data-uid="${uid}"]`);
+    if (!tile) {
+      tile = document.createElement('div');
+      tile.className = 'live-tile';
+      tile.dataset.uid = uid;
+      this.stageEl.append(tile);
+    }
+    return tile;
+  }
+
+  layout() {
+    const order = new Map(this.stage.map((uid, index) => [String(uid), index]));
+    this.stageEl.querySelectorAll('.live-tile').forEach((tile) => {
+      if (!order.has(tile.dataset.uid)) tile.remove();
+      else tile.style.order = order.get(tile.dataset.uid);
+    });
+    // Sahnede olup henüz görüntüsü gelmeyenlerin de kutusu dursun (yer değiştirip zıplamasın)
+    this.stage.forEach((uid) => this.tileFor(uid));
+    this.stageEl.dataset.count = String(this.stage.length);
+  }
+
+  // Sahne değişti (konuk geldi / indi): kutuları güncelle, yeni geleni dinle, ineni bırak
+  async setStage(ids) {
+    this.stage = [...ids];
+    this.layout();
+    for (const user of this.client?.remoteUsers || []) {
+      if (!this.stage.includes(user.uid)) continue;
+      if (user.hasVideo && !user.videoTrack) await this.subscribe(user, 'video');
+      if (user.hasAudio && !user.audioTrack) await this.subscribe(user, 'audio');
+    }
+  }
+
+  async subscribe(user, mediaType) {
+    if (this.closed || !this.stage.includes(user.uid)) return;
+    try {
+      await this.client.subscribe(user, mediaType);
+    } catch {
+      return;   // bu arada sahneden indi ya da çıktı
+    }
+    if (mediaType === 'video') user.videoTrack.play(this.tileFor(user.uid), { fit: 'cover' });
+    else {
+      user.audioTrack.play();
+      if (this.outputMuted) user.audioTrack.setVolume(0);
+    }
   }
 
   async start() {
     const AgoraRTC = await loadSdk();
     this.AgoraRTC = AgoraRTC;
-    // Tarayıcı sesi dokunmadan çalmadı: dokununca yayıncının sesini yeniden başlat
-    AgoraRTC.onAutoplayFailed = () => this.onNeedsTap(() => this.client?.remoteUsers.forEach((u) => u.audioTrack?.play()));
+    // Tarayıcının durdurduğu görüntüyü kendiliğinden yeniden başlat (bkz. playback.js)
+    this.unwatch = [watchMedia(this.stageEl)];
+    this.unwatch.push(onAutoplayBlocked(AgoraRTC, () => this.onNeedsTap(() => this.client?.remoteUsers.forEach((u) => u.audioTrack?.play()))));
     this.client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
     await this.client.setClientRole(this.isStreamer ? 'host' : 'audience');
-    // Yalnızca sunucunun söylediği yayıncı çizilir/duyulur; başkası gönderse de görünmez
-    this.client.on('user-published', async (user, mediaType) => {
-      if (user.uid !== this.info.streamer_id || this.closed) return;
-      await this.client.subscribe(user, mediaType);
-      if (mediaType === 'video') user.videoTrack.play(this.stageEl, { fit: 'cover' });
-      else user.audioTrack.play();
+    this.client.on('user-published', (user, mediaType) => this.subscribe(user, mediaType));
+    this.client.on('user-unpublished', (user, mediaType) => {
+      // Görüntü kalktı: kutudaki video gider, ad etiketi kalır
+      if (mediaType === 'video') this.stageEl.querySelectorAll(`[data-uid="${user.uid}"] > :not(.live-tile-name)`).forEach((el) => el.remove());
     });
     this.client.on('token-privilege-will-expire', async () => {
       try {
@@ -93,11 +148,17 @@ class AgoraLiveVideo {
     } catch (error) {
       throw Object.assign(new Error(mediaErrorText(error)), { code: 'camera_denied' });
     }
-    this.camera.play(this.stageEl, { mirror: true, fit: 'cover' });
+    this.camera.play(this.tileFor(this.me.id), { mirror: true, fit: 'cover' });
     if (!this.closed) await this.client.publish([this.mic, this.camera]);
   }
 
   async setMicEnabled(enabled) { await this.mic?.setEnabled(enabled); }
+
+  // İzleyici yayının sesini yalnızca kendi cihazında kapatır/açar (yayıncıya etkisi yok)
+  setOutputMuted(muted) {
+    this.outputMuted = muted;
+    this.client?.remoteUsers.forEach((user) => user.audioTrack?.setVolume(muted ? 0 : 100));
+  }
 
   // Ön / arka kamera (telefonda)
   async switchCamera() {
@@ -113,8 +174,11 @@ class AgoraLiveVideo {
     this.closed = true;
     this.mic?.close();
     this.camera?.close();
+    this.unwatch?.forEach((stop) => stop());
     this.client?.removeAllListeners();
     this.client?.leave().catch(() => {});
+    this.stageEl.classList.remove('stage-grid');
+    delete this.stageEl.dataset.count;
   }
 }
 
@@ -129,6 +193,7 @@ class MeshLiveVideo {
   }
 
   async start() {
+    this.unwatch = watchMedia(this.stageEl);
     this.channel.on('live:signal', this.onSignal).on('room:user_left', this.onLeft);
     if (this.isStreamer) {
       try {
@@ -151,6 +216,9 @@ class MeshLiveVideo {
     this.send(this.info.streamer_id, { description: pc.localDescription.toJSON() });
   }
 
+  // Mesh'te konuk yok (sunucu izin vermez); arayüz aynı olsun diye boş
+  setStage() {}
+
   send(to, signal) { this.channel.send('live:signal', { to, ...signal }); }
 
   createPeer(userId) {
@@ -169,7 +237,7 @@ class MeshLiveVideo {
         // Tarayıcı sesli videoyu dokunmadan oynatmadı: önce sessiz başlat, "Sesi aç" tuşu çıksın
         element.muted = true;
         element.play().catch(() => {});
-        this.onNeedsTap(() => { element.muted = false; element.play().catch(() => {}); });
+        this.onNeedsTap(() => { element.muted = Boolean(this.outputMuted); element.play().catch(() => {}); });
       });
     };
     pc.onconnectionstatechange = () => {
@@ -208,6 +276,13 @@ class MeshLiveVideo {
 
   async setMicEnabled(enabled) { this.stream?.getAudioTracks().forEach((t) => { t.enabled = enabled; }); }
 
+  // İzleyici yayının sesini yalnızca kendi cihazında kapatır/açar
+  setOutputMuted(muted) {
+    this.outputMuted = muted;
+    const element = this.stageEl.querySelector('video');
+    if (element && !this.isStreamer) element.muted = muted;
+  }
+
   // Ön / arka kamera: yeni kamerayı açıp bütün izleyici bağlantılarında görüntüyü değiştirir
   async switchCamera() {
     if (!this.stream) return;
@@ -235,6 +310,7 @@ class MeshLiveVideo {
   }
 
   close() {
+    this.unwatch?.();
     this.channel.off('live:signal', this.onSignal);
     this.channel.off('room:user_left', this.onLeft);
     this.peers.forEach((pc) => pc.close());

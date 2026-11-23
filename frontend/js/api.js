@@ -273,6 +273,10 @@ export const api = {
   getCameraJoin: (roomId) => request(`/rooms/${roomId}/camera/join`),
   startPk: (roomId, minutes) => request(`/rooms/${roomId}/pk`, { method: 'POST', body: { minutes } }),
   stopPk: (roomId) => request(`/rooms/${roomId}/pk`, { method: 'DELETE' }),
+  // Canlı yayına konuk: yayıncı davet eder, davetli kabul eder, konuk iner (kendisi ya da yayıncı indirir)
+  inviteLiveGuest: (roomId, userId) => request(`/rooms/${roomId}/live/invites/${userId}`, { method: 'POST' }),
+  acceptLiveInvite: (roomId) => request(`/rooms/${roomId}/live/guests`, { method: 'POST' }),
+  removeLiveGuest: (roomId, userId) => request(`/rooms/${roomId}/live/guests/${userId}`, { method: 'DELETE' }),
   setMedia: (roomId, url) => request(`/rooms/${roomId}/media`, { method: 'PUT', body: { url } }),
   controlMedia: (roomId, action, position) => request(`/rooms/${roomId}/media/control`, { method: 'POST', body: { action, position } }),
   stopMedia: (roomId) => request(`/rooms/${roomId}/media`, { method: 'DELETE' }),
@@ -360,6 +364,16 @@ export const api = {
   uploadImage: (blob, kind) => request(`/media?kind=${kind}`, {
     method: 'POST', rawBody: blob, headers: { 'Content-Type': blob.type || 'image/jpeg' },
   }),
+  // Oda / yayın müziği (bkz. backend services/music_service.py)
+  uploadTrack: (file, title, seconds) => request(`/music?title=${encodeURIComponent(title)}&duration=${seconds}`, {
+    method: 'POST', rawBody: file, headers: { 'Content-Type': file.type || 'audio/mpeg' },
+  }),
+  listMyTracks: () => request('/music/mine'),
+  deleteTrack: (id) => request(`/music/${id}`, { method: 'DELETE' }),
+  setRoomMusic: (roomId, trackIds) => request(`/rooms/${roomId}/music`, { method: 'PUT', body: { track_ids: trackIds } }),
+  // action: 'play' | 'pause' | 'next' | 'previous' | 'seek'
+  controlRoomMusic: (roomId, action, position) => request(`/rooms/${roomId}/music/control`, { method: 'POST', body: { action, position } }),
+  stopRoomMusic: (roomId) => request(`/rooms/${roomId}/music`, { method: 'DELETE' }),
   // Yayıncılık
   getHostStatus: () => request('/hosts/me'),
   applyHost: (payload) => request('/hosts/apply', { method: 'POST', body: payload }),

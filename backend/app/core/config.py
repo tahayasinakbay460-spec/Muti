@@ -152,6 +152,10 @@ class Settings(BaseSettings):
     image_max_bytes: int = Field(default=5_000_000, ge=1000)
     # Bir kişi bir saatte en fazla kaç fotoğraf yükleyebilir (diski doldurmaya çalışana karşı).
     image_uploads_per_hour: int = Field(default=60, ge=1)
+    # Oda/yayın müziği (kullanıcının yüklediği şarkılar): dosya sınırı, saatlik yükleme ve kişi başı şarkı sayısı.
+    music_max_bytes: int = Field(default=15_000_000, ge=1000)
+    music_uploads_per_hour: int = Field(default=20, ge=1)
+    music_tracks_per_user: int = Field(default=30, ge=1)
 
     # ── Müşteri hizmetleri ────────────────────────────────────────────────────
     # "Müşteri hizmetlerine yaz" tuşu bu kullanıcı adıyla sohbet açar (ajans olmak isteyenler vb.).

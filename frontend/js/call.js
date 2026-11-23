@@ -1,5 +1,6 @@
 // Birebir sesli / görüntülü arama ekranı (özel mesajlardaki 📞 ve 🎥).
 // Aynı anda tek arama olur. Tam ekran katman, sayfa değişse de kapanmaz (overlay-root'tan ayrı durur).
+// Küçültülünce (WhatsApp gibi) sağ altta kare pencereye döner; uygulamada gezilir, görüşme sürer.
 //
 // Akış ve para kuralları sunucuda (backend services/call_service.py): arayan dakika başı öder, her dakika
 // peşin kesilir, coin bitince arama kapanır. Bu dosya yalnızca gösterir ve kullanıcının dokunuşlarını iletir.
@@ -104,6 +105,8 @@ function paint() {
   layer.innerHTML = `
     <div class="call-remote" id="call-remote"></div>
     <div class="call-backdrop" style="background-image:url('${esc(peer.avatar_url || '')}')"></div>
+    ${incoming ? '' : `<button class="icon-btn icon-btn-glass call-minimize" data-call="minimize" aria-label="Küçült">${icon('chevron-down', 22)}</button>
+    <button class="call-mini-hangup" data-call="hangup" aria-label="Kapat">${icon('close', 12)}</button>`}
     <div class="call-top">
       ${avatarImg(peer, 'avatar-xl call-avatar')}
       <h2>${esc(peer.display_name)}</h2>
@@ -125,8 +128,15 @@ function paint() {
 }
 
 async function onLayerClick(event) {
+  if (!current) return;
+  const { layer } = current;
   const button = event.target.closest('[data-call]');
-  if (!button || !current) return;
+  // Küçükken pencereye dokunmak görüşmeyi büyütür (kapat tuşu hariç)
+  if (layer.classList.contains('is-mini') && button?.dataset.call !== 'hangup') {
+    layer.classList.remove('is-mini');
+    return;
+  }
+  if (!button) return;
   const { call } = current;
   const action = button.dataset.call;
   if (action === 'accept') {
@@ -146,6 +156,8 @@ async function onLayerClick(event) {
     // Sunucu iki tarafa `call:ended` yollar; cevap gelmese de ekran kapanır
     api.endCall(call.id).catch(() => {});
     finish(call.status === 'ringing' ? 'Arama iptal edildi.' : 'Görüşme bitti.');
+  } else if (action === 'minimize') {
+    layer.classList.add('is-mini');
   } else if (action === 'mic' || action === 'camera') {
     const off = button.classList.toggle('is-off');
     if (action === 'mic') current.media?.setMicEnabled(!off);

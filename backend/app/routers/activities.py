@@ -14,7 +14,7 @@ from app.realtime.duels import duels
 from app.schemas.activity import (
     KaraokeOut, LiveCameraOut, LiveOpenRequest, MediaControlRequest, MediaOut, MediaSetRequest, PkOut, PkStartRequest, RoomActivities,
 )
-from app.services import activity_service, live_service, room_service
+from app.services import activity_service, live_service, music_service, room_service
 from app.schemas.room import RoomOut
 from app.voice import VoiceJoinInfo
 
@@ -25,7 +25,7 @@ router = APIRouter(prefix="/rooms", tags=["activities"])
 async def get_activities(room_id: int, _user_id: CurrentUserId, db: DbSession):
     await room_service.get_room_row(db, room_id)
     return RoomActivities(**activity_service.snapshot(room_id), duels=duels.list_tables(room_id),
-                          camera=live_service.camera_out(room_id))
+                          camera=live_service.camera_out(room_id), music=music_service.room_music_out(room_id))
 
 
 @router.post("/{room_id}/pk", response_model=PkOut)
@@ -96,3 +96,25 @@ async def stop_camera(room_id: int, user_id: CurrentUserId, db: DbSession):
 async def join_camera(room_id: int, user_id: CurrentUserId, db: DbSession):
     """Yayının ses + görüntü kanalına bağlanma bilgisi (yayıncı gönderir, izleyici alır)."""
     return await live_service.join_info(db, user_id, room_id)
+
+
+# ── Canlı yayına konuk (çok kişilik yayın; PK için sahnede 2 / 4 / 6 kişi) ─────
+
+@router.post("/{room_id}/live/invites/{target_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def invite_live_guest(room_id: int, target_id: int, user_id: CurrentUserId, db: DbSession):
+    """Yayıncı bir izleyiciyi yayına davet eder (davet kişiye özel kanaldan `live:guest_invite`)."""
+    await live_service.invite_guest(db, user_id, room_id, target_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{room_id}/live/guests", response_model=LiveCameraOut)
+async def accept_live_invite(room_id: int, user_id: CurrentUserId, db: DbSession):
+    """Davet edilen kişi kabul eder ve yayına katılır (ardından görüntü kanalına yayıncı olarak yeniden bağlanır)."""
+    return await live_service.accept_invite(db, user_id, room_id)
+
+
+@router.delete("/{room_id}/live/guests/{target_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_live_guest(room_id: int, target_id: int, user_id: CurrentUserId, db: DbSession):
+    """Konuk yayından iner: kendisi (target_id = kendi id'si) ya da yayıncı / oda yöneticisi indirir."""
+    await live_service.remove_guest(db, user_id, room_id, target_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -11,6 +11,10 @@ import { connectLiveVideo, startPreview } from '../voice/live-video.js';
 import { openGiftSheet } from './gift-sheet.js';
 import { openReportSheet } from './report.js';
 import { esc, icon, avatarImg, formatCoins, formatCount, toast, openSheet, goBack } from '../ui.js';
+import { createMusicPlayer, openMusicSheet, onMusicChip } from '../music.js';
+import { openShareSheet } from '../share-sheet.js';
+import { openLiveTools, openLiveMembersSheet, openLiveGuestsSheet, openPkSheet } from './live-tools.js';
+import { onInbox } from '../inbox.js';
 
 const MAX_CHAT_LINES = 40;
 const END_REASONS = {
@@ -20,6 +24,10 @@ const END_REASONS = {
   staff: 'Yayın kurallara aykırı bulunduğu için kapatıldı.',
 };
 
+// Arka planda açık kalan yayının app.js ile bağı (sesli odadaki roomSession gibi).
+// exit: yayından tamamen çık (app.js doldurur); getRoom: sağ alttaki kısayolun fotoğrafı/adı için.
+export const liveSession = { exit: () => {}, getRoom: () => null };
+
 export async function renderLive(root, { params }) {
   const [room, me, gifts] = await Promise.all([api.getRoom(params[0]), api.getMe(), api.listGifts()]);
   // Sesli oda bağlantısıyla gelindiyse doğru ekrana geç
@@ -27,6 +35,7 @@ export async function renderLive(root, { params }) {
     location.replace(`#/room/${room.id}`);
     return () => {};
   }
+  liveSession.getRoom = () => room;
   const isOwner = room.host_id === me.id;
   const host = room.host;
   let liveUserId = room.camera_user_id ?? null;
@@ -35,6 +44,16 @@ export async function renderLive(root, { params }) {
   let connecting = null;
   let preview = null;          // yayıncının yayın öncesi önizlemesi
   let micOn = true;
+  let liveMuted = false;       // izleyici yayının sesini kendi cihazında kapattı mı
+  let adminIds = room.admin_ids || [];
+  const isModerator = () => isOwner || adminIds.includes(me.id);
+  // Çok kişilik yayın: sahnede yayıncı + konuklar (sunucu söyler). PK'de ilk yarı kırmızı, ikinci yarı mavi.
+  let guests = [];
+  let pk = null;
+  let pkTimer = null;
+  const people = new Map([[host.id, host], [me.id, me]]);   // id → kullanıcı (kutu adları, hediye alıcıları)
+  const stage = () => (liveUserId ? [liveUserId, ...guests] : []);
+  const onStage = () => stage().includes(me.id);
   let disposed = false;
   let startedAt = null;
   let giftCoins = 0;           // bu yayında yayıncıya gelen hediyelerin coin değeri (özet için)
@@ -53,9 +72,12 @@ export async function renderLive(root, { params }) {
           ${isOwner ? '' : `<button class="btn btn-sm ${host.is_following ? 'btn-glass' : 'btn-primary'}" data-action="follow">${host.is_following ? 'Takipte' : 'Takip et'}</button>`}
         </div>
         <span class="live-viewers">${icon('users', 14)} <b id="viewer-count">${formatCount(room.listener_count)}</b></span>
+        <button class="icon-btn icon-btn-glass" data-action="minimize" aria-label="Küçült">${icon('chevron-down', 20)}</button>
         <button class="icon-btn icon-btn-glass" data-action="close" aria-label="Çık">${icon('close', 20)}</button>
       </header>
       <span class="live-badge" id="live-badge" hidden>● CANLI</span>
+      <div class="live-pk" id="live-pk" hidden></div>
+      <button type="button" class="music-chip live-music-chip" id="music-chip" hidden></button>
 
       <div class="live-overlay" id="live-overlay" hidden></div>
       <button class="btn btn-sm btn-glass live-unmute" id="unmute" hidden>🔊 Sesi aç</button>
@@ -65,13 +87,10 @@ export async function renderLive(root, { params }) {
         <div class="live-chat" id="chat"></div>
         <form class="live-bar" id="live-bar">
           <input name="text" placeholder="Bir şey yaz..." autocomplete="off" maxlength="200" />
-          ${isOwner ? `
-            <button type="button" class="icon-btn icon-btn-glass" data-action="mic" id="mic-btn" aria-label="Mikrofon" hidden>${icon('mic', 20)}</button>
-            <button type="button" class="icon-btn icon-btn-glass" data-action="flip" id="flip-btn" aria-label="Kamerayı çevir" hidden>🔄</button>
-            <button type="button" class="btn btn-sm btn-danger" data-action="end" id="end-btn" hidden>Bitir</button>`
-          : `
-            <button type="button" class="icon-btn icon-btn-glass" data-action="more" aria-label="Menü">${icon('more', 20)}</button>
-            <button type="button" class="icon-btn icon-btn-gift" data-action="gift" aria-label="Hediye gönder">${icon('gift', 20)}</button>`}
+          <button type="button" class="icon-btn icon-btn-glass" data-action="tools" aria-label="Özelleştir">${icon('grid', 20)}</button>
+          ${isOwner
+            ? '<button type="button" class="btn btn-sm btn-danger" data-action="end" id="end-btn" hidden>Bitir</button>'
+            : `<button type="button" class="icon-btn icon-btn-gift" data-action="gift" aria-label="Hediye gönder">${icon('gift', 20)}</button>`}
         </form>
       </div>
     </div>`;
@@ -109,9 +128,12 @@ export async function renderLive(root, { params }) {
   function sendGiftSheet() {
     if (!liveUserId) return toast('Yayın şu an kapalı.');
     openGiftSheet({
-      gifts, balance: me.coin_balance, receivers: [host],
-      async send({ giftId, quantity }) {
-        const result = await api.sendGift({ room_id: room.id, receiver_id: host.id, gift_id: giftId, quantity });
+      gifts, balance: me.coin_balance,
+      // Çok kişilik yayında hediye sahnedeki herkese gönderilebilir (PK'de puan alıcının takımına yazılır)
+      receivers: stage().filter((id) => id !== me.id).map((id) => people.get(id)).filter(Boolean),
+      preselectedReceiverId: host.id === me.id ? undefined : host.id,
+      async send({ giftId, quantity, receiverId }) {
+        const result = await api.sendGift({ room_id: room.id, receiver_id: receiverId || host.id, gift_id: giftId, quantity });
         me.coin_balance = result.coin_balance;
         // Animasyonu odaya sunucu yayınlar (`gift:sent`); büyük hediyede panel kapansın ki görünsün
         return { ...result, closeSheet: result.gift.price * quantity >= 1000 };
@@ -140,7 +162,7 @@ export async function renderLive(root, { params }) {
         const info = await api.getCameraJoin(room.id);
         if (disposed || forUser !== liveUserId) return;
         const next = await connectLiveVideo({
-          info, me, stageEl: screenEl, channel,
+          info, me, stageEl: screenEl, channel, stageIds: stage(),
           refreshInfo: () => api.getCameraJoin(room.id),
           onError: (message) => toast(message, 'error'),
           onNeedsTap: (resume) => {
@@ -150,11 +172,16 @@ export async function renderLive(root, { params }) {
         });
         if (disposed || forUser !== liveUserId) return next.close();
         media = next;
+        if (liveMuted) media.setOutputMuted?.(true);
+        await media.setStage?.(stage());   // bağlanırken sahne değişmiş olabilir
+        paintTiles();
       } catch (error) {
         if (disposed) return;
         toast(error.message, 'error');
         // Yayıncının kamerası açılamadıysa yayını kapat: izleyiciler boş ekrana bakmasın
         if (isOwner) api.stopCamera(room.id).catch(() => {});
+        // Konuğun kamerası açılamadıysa sahneden insin (boş kutu kalmasın)
+        else if (onStage()) api.removeLiveGuest(room.id, me.id).catch(() => {});
       } finally {
         connecting = null;
       }
@@ -167,7 +194,7 @@ export async function renderLive(root, { params }) {
     const live = Boolean(liveUserId);
     root.querySelector('#live-badge').hidden = !live;
     if (isOwner) {
-      ['#mic-btn', '#flip-btn', '#end-btn'].forEach((s) => { root.querySelector(s).hidden = !live; });
+      root.querySelector('#end-btn').hidden = !live;
     }
     if (live) {
       overlayEl.hidden = true;
@@ -201,9 +228,20 @@ export async function renderLive(root, { params }) {
     }
   }
 
-  function apply(nextUserId, reason = '') {
+  function apply(nextUserId, reason = '', nextGuests = []) {
     const wasLive = Boolean(liveUserId);
+    const wasOnStage = onStage();
     liveUserId = nextUserId;
+    guests = nextUserId ? nextGuests : [];
+    loadPeople(guests);
+    // Sahneye çıktım ya da indim: görüntü kanalına farklı izinle (gönderen / izleyen) yeniden bağlan
+    if (media && wasOnStage !== onStage()) {
+      closeMedia();
+      if (onStage() && !isOwner) toast('Yayına katıldın. Kameran ve mikrofonun açık.', 'success');
+      else if (wasOnStage && !isOwner) toast('Yayından indin.');
+    } else {
+      media?.setStage?.(stage()).then(paintTiles);
+    }
     if (liveUserId && !startedAt) startedAt = Date.now();
     if (!liveUserId) {
       closeMedia();
@@ -211,6 +249,77 @@ export async function renderLive(root, { params }) {
     }
     renderState(reason);
     if (liveUserId) connect();
+  }
+
+  // Sahnedekilerin adı (kutunun altında) ve PK takım rengi
+  function loadPeople(ids) {
+    ids.filter((id) => !people.has(id)).forEach((id) => {
+      api.getUser(id).then((user) => { people.set(id, user); paintTiles(); }).catch(() => {});
+    });
+  }
+
+  function paintTiles() {
+    const multi = stage().length > 1;
+    screenEl.querySelectorAll('.live-tile').forEach((tile) => {
+      const uid = Number(tile.dataset.uid);
+      tile.classList.toggle('team-red', Boolean(pk?.status === 'running' && pk.red_users.includes(uid)));
+      tile.classList.toggle('team-blue', Boolean(pk?.status === 'running' && pk.blue_users.includes(uid)));
+      let label = tile.querySelector('.live-tile-name');
+      if (!multi) {
+        label?.remove();
+        return;
+      }
+      if (!label) {
+        label = document.createElement('span');
+        label.className = 'live-tile-name';
+        tile.append(label);
+      }
+      label.textContent = people.get(uid)?.display_name || '';
+    });
+  }
+
+  // PK çubuğu: kırmızı / mavi puan, kalan süre; bitince kazanan birkaç saniye görünür
+  function paintPk() {
+    const el = root.querySelector('#live-pk');
+    clearInterval(pkTimer);
+    if (!pk || !pk.red_users?.length) {
+      el.hidden = true;
+      paintTiles();
+      return;
+    }
+    const total = pk.red + pk.blue;
+    const redShare = total ? Math.round((pk.red / total) * 100) : 50;
+    const paint = () => {
+      const left = Math.max(0, Math.round((new Date(pk.ends_at) - Date.now()) / 1000));
+      const status = pk.status === 'running'
+        ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+        : { red: '🏆 Kırmızı kazandı', blue: '🏆 Mavi kazandı', draw: 'Berabere' }[pk.winner];
+      el.innerHTML = `
+        <div class="live-pk-bar"><i style="width:${redShare}%"></i></div>
+        <div class="live-pk-scores"><b class="pk-red">${formatCoins(pk.red)}</b><span>PK ${esc(status)}</span><b class="pk-blue">${formatCoins(pk.blue)}</b></div>`;
+    };
+    el.hidden = false;
+    paint();
+    if (pk.status === 'running') pkTimer = setInterval(paint, 1000);
+    else {
+      const ended = pk;
+      setTimeout(() => {
+        if (pk === ended) {
+          pk = null;
+          paintPk();
+        }
+      }, 8000);
+    }
+    paintTiles();
+  }
+
+  // Sunucudaki güncel durum (girişte ve bağlantı koptu-geldi): yayın, konuklar, PK
+  async function refreshFromServer() {
+    const activities = await api.getActivities(room.id).catch(() => null);
+    if (!activities || disposed) return;
+    pk = activities.pk;
+    paintPk();
+    apply(activities.camera?.user_id ?? null, activities.camera ? '' : 'stopped', activities.camera?.guests || []);
   }
 
   // Yayıncı yayını bitirince kısa özet
@@ -266,9 +375,40 @@ export async function renderLive(root, { params }) {
     });
   }
 
+  // ─── ÖZELLEŞTİR PANELİ ───────────────────────────────────────────────────────
+  function openTools() {
+    openLiveTools({
+      isOwner, isModerator: isModerator(), isLive: Boolean(liveUserId), micOn, liveMuted, musicMuted: music.muted,
+      isGuest: onStage() && !isOwner, stageCount: stage().length, pkRunning: pk?.status === 'running',
+    }, async (tool) => {
+      if (tool === 'music') openMusicSheet({ roomId: room.id, player: music, canManage: isModerator() });
+      else if (tool === 'music-sound') {
+        music.setMuted(!music.muted);
+        toast(music.muted ? 'Arka plan sesi kapalı' : 'Arka plan sesi açık');
+      } else if (tool === 'live-sound') {
+        liveMuted = !liveMuted;
+        media?.setOutputMuted?.(liveMuted);
+        toast(liveMuted ? 'Yayının sesi kapalı' : 'Yayının sesi açık');
+      } else if (tool === 'mic') {
+        micOn = !micOn;
+        await media?.setMicEnabled?.(micOn);
+        toast(micOn ? 'Mikrofon açık' : 'Mikrofon kapalı');
+      } else if (tool === 'flip') media?.switchCamera?.();
+      else if (tool === 'members') openLiveMembersSheet({ room, me, isOwner });
+      else if (tool === 'guests') openLiveGuestsSheet({ room, me, getStage: stage, people });
+      else if (tool === 'pk') openPkSheet({ room, stageCount: stage().length, running: pk?.status === 'running' });
+      else if (tool === 'leave-stage') {
+        api.removeLiveGuest(room.id, me.id).catch((error) => toast(error.message, 'error'));
+      }
+      else if (tool === 'share') openShareSheet({ kind: 'live', room });
+      else if (tool === 'report') openReportSheet('room', room.id, room.title);
+      else if (tool === 'end') confirmEnd();
+    });
+  }
+
   function leave() {
     if (isOwner && liveUserId) return confirmEnd();
-    goBack('#/rooms?tab=live');
+    liveSession.exit();
   }
 
   // ─── OLAYLAR ───────────────────────────────────────────────────────────────
@@ -277,18 +417,13 @@ export async function renderLive(root, { params }) {
     if (!button) return;
     const { action } = button.dataset;
     if (action === 'close') leave();
+    else if (action === 'tools') openTools();
+    // Küçült: yayın arka planda sürer (izleyici izler, yayıncı yayında kalır), önceki sayfaya dönülür
+    else if (action === 'minimize') goBack('#/rooms?tab=live');
     else if (action === 'gift') sendGiftSheet();
     else if (action === 'go-live') goLive();
     else if (action === 'end') confirmEnd();
-    else if (action === 'flip') media?.switchCamera?.();
-    else if (action === 'mic') {
-      micOn = !micOn;
-      await media?.setMicEnabled?.(micOn);
-      button.classList.toggle('is-off', !micOn);
-      toast(micOn ? 'Mikrofon açık' : 'Mikrofon kapalı');
-    } else if (action === 'more') {
-      openReportSheet('room', room.id, room.title);
-    } else if (action === 'follow') {
+    else if (action === 'follow') {
       button.disabled = true;
       try {
         const { is_following: following } = await api.toggleFollow(host.id);
@@ -317,7 +452,7 @@ export async function renderLive(root, { params }) {
     if (closedByServer) return;
     closedByServer = true;
     if (message) toast(message, 'error');
-    goBack('#/rooms?tab=live');
+    liveSession.exit();
   }
 
   channel
@@ -326,7 +461,7 @@ export async function renderLive(root, { params }) {
       // Sunucu bizi odaya ekledikten sonra bunu gönderir; görüntü izni de odada olmayı şart koşuyor
       if (!joined) {
         joined = true;
-        if (liveUserId) connect();
+        refreshFromServer();
       }
     })
     .on('chat:message', addMessage)
@@ -335,22 +470,56 @@ export async function renderLive(root, { params }) {
     .on('room:listener_count', ({ listener_count: count }) => {
       root.querySelector('#viewer-count').textContent = formatCount(count);
     })
-    .on('room:camera_updated', ({ camera, reason }) => apply(camera?.user_id ?? null, camera ? '' : reason))
+    .on('room:roles_updated', ({ admin_ids: ids }) => { adminIds = ids; })
+    .on('room:camera_updated', ({ camera, reason }) => apply(camera?.user_id ?? null, camera ? '' : reason, camera?.guests || []))
+    .on('room:pk_updated', ({ pk: next }) => {
+      pk = next;
+      paintPk();
+    })
     .on('room:closed', () => exit('Yayın kapatıldı.'))
     .on('connection:reopened', async () => {
       // Bağlantı koptu-geldi: arada yayın başlamış ya da bitmiş olabilir
-      const activities = await api.getActivities(room.id).catch(() => null);
-      if (activities && !disposed) apply(activities.camera?.user_id ?? null, activities.camera ? '' : 'stopped');
+      await refreshFromServer();
     })
     .on('error', ({ code, detail }) => {
       if (code === 'room_banned' || code === 'session_replaced') exit(detail);
       else toast(detail, 'error');
     });
 
+  // Yayıncının daveti (kişiye özel kanaldan): kabul edince sahneye çıkılır
+  const stopInvites = onInbox('live:guest_invite', ({ room_id: roomId, from }) => {
+    if (roomId !== room.id || disposed) return;
+    const sheet = openSheet(`
+      <div class="sheet-body live-invite">
+        ${avatarImg(from, 'avatar-xl')}
+        <h2>${esc(from.display_name)} seni yayına davet ediyor</h2>
+        <p class="muted">Katılırsan kameran ve mikrofonun açılır, yayındaki herkes seni görür.</p>
+        <button class="btn btn-primary btn-block" data-accept>🎥 Yayına katıl</button>
+        <button class="btn btn-soft btn-block" data-close>Şimdi değil</button>
+      </div>`, { className: 'sheet-dark' });
+    sheet.el.querySelector('[data-accept]').addEventListener('click', async () => {
+      sheet.close();
+      try {
+        await api.acceptLiveInvite(room.id);   // sahne değişikliği `room:camera_updated` ile gelir
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    });
+  });
+
+  // Yayın müziği: her cihaz kendisi çalar, sunucu saniyeyi söyler (bkz. music.js)
+  const music = createMusicPlayer({
+    roomId: room.id, channel, chipEl: root.querySelector('#music-chip'),
+    onChipClick: () => onMusicChip(music, isModerator()),
+  });
+
   renderState();
 
   return () => {
     disposed = true;
+    music.dispose();
+    stopInvites();
+    clearInterval(pkTimer);
     stopPreview();
     closeMedia();
     channel.close();

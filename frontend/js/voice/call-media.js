@@ -9,6 +9,7 @@
 // onRemoteVideo(var mı), onError(mesaj).
 import { loadSdk } from './agora.js';
 import { requireMedia } from './secure.js';
+import { watchMedia, runOnNextTap, onAutoplayBlocked } from './playback.js';
 
 export async function connectCallMedia(options) {
   requireMedia();
@@ -43,6 +44,11 @@ class AgoraCallMedia {
     AgoraRTC.setLogLevel(3);
     // "rtc" kipi: iki kişilik görüşme, iki taraf da yayıncı (odadaki "live" kipinin aksine)
     this.client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
+    // Tarayıcının durdurduğu görüntü/sesi yeniden başlat (bkz. playback.js)
+    this.unwatch = [watchMedia(this.remoteEl), watchMedia(this.localEl)];
+    this.unwatch.push(onAutoplayBlocked(AgoraRTC, () => runOnNextTap(() => {
+      this.client?.remoteUsers.forEach((user) => user.audioTrack?.play());
+    })));
     this.client.on('user-published', async (user, mediaType) => {
       await this.client.subscribe(user, mediaType);
       if (mediaType === 'audio') user.audioTrack.play();
@@ -61,7 +67,9 @@ class AgoraCallMedia {
         await this.client.renewToken(fresh.token);
       } catch { /* token yenilenemezse süre dolunca bağlantı kapanır, ekran kapanış mesajını gösterir */ }
     });
-    await this.client.join(this.info.app_id, this.info.channel, this.info.token, this.me.id);
+    // Önce mikrofon/kamera, sonra kanala giriş. Neden: telefonda (özellikle iOS) mikrofon açılınca
+    // tarayıcı o an çalan görüntüyü duraklatır. Karşı tarafın görüntüsü gelmeden mikrofonu açarsak
+    // duraklatılacak bir şey olmaz.
     try {
       this.mic = await AgoraRTC.createMicrophoneAudioTrack({ AEC: true, ANS: true });
       this.tracks.push(this.mic);
@@ -74,6 +82,8 @@ class AgoraCallMedia {
       throw Object.assign(new Error(mediaErrorText(error)), { code: 'media_denied' });
     }
     if (this.closed) return;
+    await this.client.join(this.info.app_id, this.info.channel, this.info.token, this.me.id);
+    if (this.closed) return;
     await this.client.publish(this.tracks);
   }
 
@@ -85,6 +95,7 @@ class AgoraCallMedia {
     this.closed = true;
     this.tracks.forEach((track) => track.close());
     this.tracks = [];
+    this.unwatch?.forEach((stop) => stop());
     this.client?.leave().catch(() => {});
   }
 }
@@ -107,6 +118,7 @@ class MeshCallMedia {
     } catch (error) {
       throw Object.assign(new Error(mediaErrorText(error)), { code: 'media_denied' });
     }
+    this.unwatch = [watchMedia(this.remoteEl), watchMedia(this.localEl)];
     if (this.video) {
       const local = document.createElement('video');
       Object.assign(local, { muted: true, autoplay: true, playsInline: true, srcObject: this.stream });
@@ -127,7 +139,7 @@ class MeshCallMedia {
         this.remoteEl.replaceChildren(element);
       }
       element.srcObject = remote;
-      element.play().catch(() => document.addEventListener('pointerdown', () => element.play().catch(() => {}), { once: true }));
+      element.play().catch(() => runOnNextTap(() => element.play().catch(() => {})));
       if (track.kind === 'video') this.onRemoteVideo(true);
     };
     pc.onconnectionstatechange = () => {
@@ -168,6 +180,7 @@ class MeshCallMedia {
 
   close() {
     this.unsubscribe?.();
+    this.unwatch?.forEach((stop) => stop());
     this.stream?.getTracks().forEach((track) => track.stop());
     this.pc?.close();
     this.pc = null;
