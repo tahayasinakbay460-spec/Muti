@@ -22,6 +22,8 @@ os.environ["DATABASE_URL"] = (
 # Sesli mesaj dosyaları da geçici klasöre
 os.environ["MEDIA_DIR"] = str(_test_dir / "media")
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-long-enough-for-hs256"
+# Dakikalık arka plan işleri testleri bozmasın; testler bu işleri kendisi çağırır
+os.environ["BACKGROUND_JOBS"] = "false"
 os.environ["ENVIRONMENT"] = "development"
 os.environ["DEMO_MODE"] = "true"
 # Geliştiricinin kendi .env ayarı (ör. VOICE_PROVIDER=agora) testleri değiştirmesin

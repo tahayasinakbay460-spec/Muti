@@ -32,6 +32,11 @@ export async function shrinkImage(file, maxSide = MAX_SIDE) {
   // Türü boş gelebilir (bazı telefonlar); o zaman açmayı deneriz, açılamazsa aşağıda hata verilir.
   if (file.type && !file.type.startsWith('image/')) throw new Error('Yalnızca fotoğraf seçebilirsin.');
   if (file.size > MAX_INPUT_BYTES) throw new Error('Bu fotoğraf çok büyük (en fazla 25 MB).');
+  // GIF küçültülmez: küçültmek (canvas) animasyonu siler. Sunucu boyutu ve VIP 6+ şartını kendisi denetler.
+  if (file.type === 'image/gif') {
+    if (file.size > 5 * 1024 * 1024) throw new Error('GIF en fazla 5 MB olabilir.');
+    return file;
+  }
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) throw new Error('Bu dosya açılamadı. Başka bir fotoğraf seç.');
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));

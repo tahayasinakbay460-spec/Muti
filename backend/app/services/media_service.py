@@ -28,13 +28,16 @@ from app.core.errors import AppError, ForbiddenError, NotFoundError
 from app.core.logs import audit
 from app.models import MediaUpload, User
 from app.schemas.media import MediaOut
+from app.services import vip_service
 from app.services.media_storage import media_storage
 
 # Herkese açık görsellerin adresi. Profil, anı ve oda kapağı bu adresle saklanır.
 PUBLIC_PREFIX = "/api/v1/media/images/"
-PUBLIC_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp)$")
-PUBLIC_KINDS = ("avatar", "cover", "moment", "room_cover")
-IMAGE_CONTENT_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+PUBLIC_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp|gif)$")
+PUBLIC_KINDS = ("avatar", "cover", "moment", "room_cover", "room_background")
+# Hareketli GIF yalnızca bu türlerde ve VIP 6+ (bkz. vip_service.PERKS "gif_media")
+GIF_KINDS = ("avatar", "room_background")
+IMAGE_CONTENT_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
 
 def sniff_image(data: bytes) -> str | None:
@@ -45,6 +48,8 @@ def sniff_image(data: bytes) -> str | None:
         return "png"
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "webp"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif"
     return None
 
 
@@ -54,7 +59,7 @@ async def store_image(db: AsyncSession, user: User, kind: str, content_type: str
         raise ForbiddenError("Fotoğraf yüklemek için hesap oluştur.", code="guest_cannot_upload")
     declared = IMAGE_CONTENT_TYPES.get(content_type.split(";")[0].strip().lower())
     if declared is None:
-        raise AppError("Yalnızca JPEG, PNG ya da WebP fotoğraf yüklenebilir.", code="unsupported_image")
+        raise AppError("Yalnızca JPEG, PNG, WebP (VIP 6+: GIF) yüklenebilir.", code="unsupported_image")
     if not data:
         raise AppError("Dosya boş.", code="empty_image")
     if len(data) > settings.image_max_bytes:
@@ -62,6 +67,11 @@ async def store_image(db: AsyncSession, user: User, kind: str, content_type: str
     actual = sniff_image(data)
     if actual is None:
         raise AppError("Dosya bir fotoğraf değil.", code="invalid_image_file")
+    if actual == "gif" or declared == "gif":
+        # Hareketli görsel: yalnızca avatar / oda arka planı ve VIP 6+
+        if kind not in GIF_KINDS:
+            raise AppError("Hareketli görsel (GIF) buraya yüklenemez.", code="gif_not_allowed")
+        vip_service.require_perk(user, "gif_media", "Hareketli (GIF) görsel")
     recent = await db.scalar(
         select(func.count(MediaUpload.id))
         .where(MediaUpload.owner_id == user.id, MediaUpload.created_at >= utcnow() - timedelta(hours=1))
@@ -120,7 +130,7 @@ async def public_file(db: AsyncSession, name: str) -> tuple[str, str]:
     if not path.is_file():
         raise NotFoundError("Görsel bulunamadı.")
     extension = name.rsplit(".", 1)[1]
-    return str(path), {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}[extension]
+    return str(path), {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}[extension]
 
 
 async def forget_public_uploads(db: AsyncSession, user_id: int) -> list[str]:

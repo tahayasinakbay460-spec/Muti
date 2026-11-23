@@ -4,15 +4,15 @@ Mağaza ve VIP uçları:
   /api/v1/users/{id}/items     — bir kullanıcının sahip olduğu eşyalar (profil)
   /api/v1/vip                  — VIP üyelik durumu, satın alma, günlük ödül
 """
-from typing import Literal
 
 from fastapi import APIRouter
 
 from app.core.deps import CurrentUser, CurrentUserId, DbSession
 from app.routers.economy import IdempotencyKey
 from app.schemas.store import (
+    StoreItemKind,
     DailyRewardResult, EquipRequest, OwnedItemOut, StoreItemOut, StorePurchaseRequest, StorePurchaseResult,
-    VipPurchaseRequest, VipPurchaseResult, VipStatus,
+    VanityIdRequest, VipPurchaseResult, VipStatus,
 )
 from app.services import store_service, user_service, vip_service
 
@@ -21,7 +21,7 @@ router = APIRouter(tags=["store"])
 
 @router.get("/store/items", response_model=list[StoreItemOut])
 async def list_store_items(
-    user_id: CurrentUserId, db: DbSession, kind: Literal["frame", "entry_effect", "chat_bubble"] | None = None,
+    user_id: CurrentUserId, db: DbSession, kind: StoreItemKind | None = None,
 ):
     """Mağaza eşyaları; her birinde isteği atanın sahip olup olmadığı ve takılı olup olmadığı."""
     return await store_service.list_items(db, user_id, kind)
@@ -54,9 +54,15 @@ async def get_vip_status(user: CurrentUser, db: DbSession):
 
 
 @router.post("/vip/purchase", response_model=VipPurchaseResult)
-async def purchase_vip(data: VipPurchaseRequest, user: CurrentUser, db: DbSession, idempotency_key: IdempotencyKey = None):
+async def purchase_vip(user: CurrentUser, db: DbSession, idempotency_key: IdempotencyKey = None):
     """30 günlük VIP üyelik (DEMO: coinle). Aynı seviye süreyi uzatır, üst seviye hemen başlar."""
-    return await vip_service.purchase(db, user, data.level, idempotency_key)
+    return await vip_service.purchase(db, user, idempotency_key)
+
+
+@router.put("/vip/vanity-id", response_model=VipStatus)
+async def set_vanity_id(data: VanityIdRequest, user: CurrentUser, db: DbSession):
+    """Özel ID (VIP 7): profilde gerçek ID yerine görünür. Boş gönderilirse kaldırılır."""
+    return await vip_service.set_vanity_id(db, user, data.vanity_id)
 
 
 @router.post("/vip/daily-reward", response_model=DailyRewardResult)

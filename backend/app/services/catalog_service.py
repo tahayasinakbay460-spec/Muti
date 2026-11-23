@@ -5,7 +5,7 @@ Bunlar örnek veri değil, uygulamanın satış listesidir; canlıda da gerekir 
 paneli ve mağaza boş açılır). Veritabanında hiç hediye yoksa bir kez eklenir; sonrası
 yönetim panelinden (Katalog) düzenlenir. Frontend mock verisi (js/mock-data.js) bununla aynıdır.
 """
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import sync_id_sequences
@@ -21,7 +21,7 @@ LUCKY_GIFTS = [(13, "Şanslı Yonca", "🍀", 10), (14, "Şans Kurabiyesi", "�
 
 # Mağaza eşyaları: (id, tür, ad, CSS sınıfı, emoji, 7 gün fiyatı, 30 gün fiyatı, gereken VIP seviyesi)
 # Çerçeve id'leri 1-8, giriş efektleri 101-, sohbet balonları 201-. VIP kademeleri bu id'leri
-# kullanır (bkz. services/vip_service.py VIP_TIERS).
+# kullanır (bkz. services/vip_service.py VIP_LEVELS).
 STORE_ITEMS = [
     (1, "frame", "Klasik", "frame-classic", "", 300, 900, 0),
     (2, "frame", "Neon", "frame-neon", "", 500, 1500, 0),
@@ -76,3 +76,43 @@ async def ensure_starter_catalog(db: AsyncSession) -> None:
     await db.flush()
     # id'ler elle verildi; panelden eklenecek yeni hediye/paket çakışmasın.
     await sync_id_sequences(db)
+
+
+# Sonradan eklenen eşyalar: katalog doluyken de (canlıdaki veritabanına) eksikse eklenir.
+# (tür, ad, stil = CSS sınıfı, emoji, 7 gün fiyatı, 30 gün fiyatı, gereken VIP, satılıyor mu)
+# Satılmayanlar (False) yalnızca ödül: haftalık sıralama ve panelden etkinlik ödülü.
+EXTRA_ITEMS = [
+    ("frame", "Haftanın 1.si", "frame-week-gold", "🥇", 0, 0, 0, False),
+    ("frame", "Haftanın 2.si", "frame-week-silver", "🥈", 0, 0, 0, False),
+    ("frame", "Haftanın 3.sü", "frame-week-bronze", "🥉", 0, 0, 0, False),
+    ("frame", "Etkinlik Şampiyonu", "frame-event-champion", "🏆", 0, 0, 0, False),
+    ("name_color", "Gün Batımı", "name-sunset", "🌅", 400, 1200, 0, True),
+    ("name_color", "Aurora", "name-aurora", "🌌", 600, 1800, 0, True),
+    ("name_color", "Altın Yaldız", "name-gold", "✨", 1000, 3000, 1, True),
+    ("mic_wave", "Neon Halka", "wave-neon", "💜", 500, 1500, 0, True),
+    ("mic_wave", "Alev", "wave-fire", "🔥", 800, 2400, 0, True),
+    ("mic_wave", "Okyanus", "wave-ocean", "🌊", 500, 1500, 0, True),
+    ("room_theme", "Gece Şehri", "theme-city", "🌃", 1500, 4500, 0, False),
+    ("room_theme", "Galaksi", "theme-galaxy", "🪐", 2000, 6000, 0, False),
+    ("room_theme", "Kumsal", "theme-sunset", "🏖️", 1500, 4500, 0, False),
+    ("badge", "Gece Kuşu", "badge-owl", "🦉", 300, 900, 0, True),
+    ("badge", "Müzik Ruhu", "badge-music", "🎧", 300, 900, 0, True),
+    ("badge", "Sohbet Kralı", "badge-king", "👑", 1000, 3000, 1, True),
+    ("badge", "Etkinlik Şampiyonu", "badge-champion", "🏆", 0, 0, 0, False),
+    ("badge", "Haftanın Zengini", "badge-week-rich", "💎", 0, 0, 0, False),
+    ("entry_effect", "Ejderha (tam ekran)", "entry-full-dragon", "🐉", 3000, 9000, 2, True),
+    ("entry_effect", "Süper Araba (tam ekran)", "entry-full-car", "🏎️", 2500, 7500, 0, True),
+]
+
+
+async def ensure_extra_items(db: AsyncSession) -> None:
+    """Sonradan eklenen eşyalar eksikse ekler (commit'i çağıran yapar). Stil (CSS sınıfı) adına göre bakar."""
+    styles = [row[2] for row in EXTRA_ITEMS]
+    existing = set(await db.scalars(select(StoreItem.style).where(StoreItem.style.in_(styles))))
+    for order, (kind, name, style, emoji, price_7d, price_30d, vip, sold) in enumerate(EXTRA_ITEMS):
+        if style not in existing:
+            db.add(StoreItem(kind=kind, name=name, style=style, emoji=emoji, price_7d=price_7d, price_30d=price_30d,
+                             vip_level_required=vip, is_active=sold, sort_order=500 + order))
+    # Oda teması mağazada satılmaz oldu (2026-11-23): tema VIP seviyesiyle oda ayarlarından seçilir
+    await db.execute(update(StoreItem).where(StoreItem.kind == "room_theme").values(is_active=False))
+    await db.flush()

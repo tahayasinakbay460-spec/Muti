@@ -4,7 +4,7 @@ Bağlılık sistemleri testleri: günlük giriş, görevler, aile, CP, sıralama
 from datetime import timedelta
 
 from tests.conftest import API
-from tests.test_api import me, new_guest, receive_until, wait_until_registered
+from tests.test_api import me, new_guest, receive_until
 
 
 def rich_guest(client) -> dict:
@@ -73,93 +73,6 @@ def test_tasks_progress_and_reward_once(client):
     assert next(t for t in client.get(f"{API}/tasks", headers=user).json() if t["id"] == "gift_3")["progress"] == 3
 
 
-# ── Aile ──────────────────────────────────────────────────────────────────────
-
-def test_family_lifecycle(client, monkeypatch):
-    from app.services import family_service
-
-    owner, member, other = rich_guest(client), new_guest(client), new_guest(client)
-    member_id = me(client, member)["id"]
-    before = me(client, owner)["coin_balance"]
-
-    family = client.post(f"{API}/families", headers=owner, json={"name": "Test Ailesi", "badge": "🐺"}).json()
-    assert family["my_role"] == "owner" and family["member_count"] == 1
-    assert me(client, owner)["coin_balance"] == before - 2000
-    assert me(client, owner)["family"] == {"id": family["id"], "name": "Test Ailesi", "badge": "🐺"}
-
-    taken = client.post(f"{API}/families", headers=rich_guest(client), json={"name": "Test Ailesi", "badge": "🐺"})
-    assert taken.status_code == 409 and taken.json()["code"] == "family_name_taken"
-    again = client.post(f"{API}/families", headers=owner, json={"name": "İkinci", "badge": "🐺"})
-    assert again.status_code == 409 and again.json()["code"] == "already_in_family"
-
-    joined = client.post(f"{API}/families/{family['id']}/join", headers=member).json()
-    assert joined["member_count"] == 2 and joined["my_role"] == "member"
-    # Dolu aileye girilemez.
-    monkeypatch.setattr(family_service, "FAMILY_MAX_MEMBERS", 2)
-    full = client.post(f"{API}/families/{family['id']}/join", headers=other)
-    assert full.status_code == 409 and full.json()["code"] == "family_full"
-    monkeypatch.setattr(family_service, "FAMILY_MAX_MEMBERS", 50)
-
-    # Üye yönetici yapamaz ve kimseyi çıkaramaz; kurucu ayrılamaz.
-    assert client.put(f"{API}/families/{family['id']}/members/{member_id}/role", headers=member,
-                      json={"role": "admin"}).status_code == 403
-    assert client.delete(f"{API}/families/me/membership", headers=owner).json()["code"] == "owner_cannot_leave"
-
-    # Aile sohbeti: yalnızca üyeler; mesaj üyelere anında gider.
-    with client.websocket_connect(f"/ws/me?token={token(member)}") as socket:
-        wait_until_registered(socket)
-        sent = client.post(f"{API}/families/{family['id']}/messages", headers=owner, json={"text": " Hoş geldin "})
-        assert sent.status_code == 201 and sent.json()["text"] == "Hoş geldin"
-        pushed = receive_until(socket, "family:message")
-        assert pushed["family_id"] == family["id"] and pushed["message"]["text"] == "Hoş geldin"
-    assert client.get(f"{API}/families/{family['id']}/messages", headers=other).status_code == 403
-    assert [m["text"] for m in client.get(f"{API}/families/{family['id']}/messages", headers=member).json()] == ["Hoş geldin"]
-
-    # Kurucu üyeyi çıkarır; üye ailesiz kalır.
-    kicked = client.delete(f"{API}/families/{family['id']}/members/{member_id}", headers=owner).json()
-    assert kicked["member_count"] == 1 and me(client, member)["family"] is None
-
-    # Dağıtılınca aile ve üyelikler silinir.
-    assert client.delete(f"{API}/families/{family['id']}", headers=owner).status_code == 204
-    assert client.get(f"{API}/families/me", headers=owner).json() is None
-    assert client.get(f"{API}/families/{family['id']}", headers=owner).status_code == 404
-
-
-def test_family_roles_settings_and_leaving(client):
-    owner, admin, member = rich_guest(client), new_guest(client), new_guest(client)
-    admin_id, member_id, owner_id = me(client, admin)["id"], me(client, member)["id"], me(client, owner)["id"]
-    family = client.post(f"{API}/families", headers=owner, json={"name": "Roller", "badge": "🎯"}).json()
-    rooms = f"{API}/families/{family['id']}"
-    client.post(f"{rooms}/join", headers=admin)
-    client.post(f"{rooms}/join", headers=member)
-    again = client.post(f"{rooms}/join", headers=member)
-    assert again.status_code == 409 and again.json()["code"] == "already_in_family"
-
-    # Rolü yalnızca kurucu verir; yönetici slogan değiştirebilir, üye değiştiremez.
-    roles = client.put(f"{rooms}/members/{admin_id}/role", headers=owner, json={"role": "admin"}).json()
-    assert next(m for m in roles["members"] if m["user"]["id"] == admin_id)["role"] == "admin"
-    assert client.put(f"{rooms}/members/{owner_id}/role", headers=owner, json={"role": "member"}).status_code == 404
-    assert client.patch(rooms, headers=admin, json={"slogan": " Birlikte güçlüyüz "}).json()["slogan"] == "Birlikte güçlüyüz"
-    assert client.patch(rooms, headers=member, json={"slogan": "x"}).status_code == 403
-
-    # Yönetici kurucuyu çıkaramaz; üye ayrılabilir, ayrılınca tekrar ailesiz.
-    higher = client.delete(f"{rooms}/members/{owner_id}", headers=admin)
-    assert higher.status_code == 403 and higher.json()["code"] == "cannot_kick_higher"
-    assert client.delete(f"{API}/families/me/membership", headers=member).status_code == 204
-    assert client.get(f"{API}/families/me", headers=member).json() is None
-    left = client.get(rooms, headers=owner).json()
-    assert left["member_count"] == 2 and member_id not in [m["user"]["id"] for m in left["members"]]
-    not_in = client.delete(f"{API}/families/me/membership", headers=member)
-    assert not_in.status_code == 400 and not_in.json()["code"] == "not_in_family"
-
-
-def test_family_list_and_seeded_families(client):
-    families = client.get(f"{API}/families", headers=new_guest(client)).json()
-    assert {"Gece Kuşları", "Aslanlar", "Müzik Kulübü"} <= {f["name"] for f in families}
-    found = client.get(f"{API}/families", headers=new_guest(client), params={"query": "aslan"}).json()
-    assert [f["name"] for f in found] == ["Aslanlar"]
-
-
 # ── CP ────────────────────────────────────────────────────────────────────────
 
 def test_couple_propose_decline_refund_accept_and_one_cp_rule(client):
@@ -220,8 +133,8 @@ def test_leaderboards(client):
     assert charm["me"]["user"]["id"] == receiver_id and charm["me"]["score"] == 19999 * 50 // 100
     rooms = client.get(f"{API}/leaderboards", headers=sender, params={"kind": "rooms", "period": "month"}).json()
     assert room["id"] in [e["room"]["id"] for e in rooms["entries"]]
-    families = client.get(f"{API}/leaderboards", headers=sender, params={"kind": "families"}).json()
-    assert families["kind"] == "families" and isinstance(families["entries"], list)
+    # Aile sistemi kaldırıldı (2026-11-23): "families" türü artık yok
+    assert client.get(f"{API}/leaderboards", headers=sender, params={"kind": "families"}).status_code == 422
     assert client.get(f"{API}/leaderboards", headers=sender, params={"kind": "yanlis"}).status_code == 422
 
 

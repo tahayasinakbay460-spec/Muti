@@ -32,6 +32,15 @@ class Room(Base):
     kind: Mapped[str] = mapped_column(String(8), default="voice", server_default="voice", index=True)
     cover_url: Mapped[str | None] = mapped_column(String(500))
     announcement: Mapped[str] = mapped_column(String(300), default="")
+    # Odaya girerken herkese gösterilen hoş geldin mesajı (boşsa gösterilmez)
+    welcome_message: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    # Şifreli oda: 4-6 haneli şifrenin bcrypt özeti. Boşsa oda herkese açık. Oda sahibi ve
+    # yöneticiler şifresiz girer (bkz. room_service.needs_password).
+    password_hash: Mapped[str | None] = mapped_column(String(100))
+    # Oda arka planı (bkz. room_service.ROOM_THEMES): hazır tema kimliği ya da sahibinin yüklediği
+    # fotoğraf/GIF. Yüklenen varsa o görünür. Hangi temayı kimin seçebileceğini VIP seviyesi belirler.
+    theme: Mapped[str | None] = mapped_column(String(24))
+    background_url: Mapped[str | None] = mapped_column(String(500))
     # Odanın sahibi (host).
     host_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     # Odada kaç koltuk (mikrofon yeri) var.

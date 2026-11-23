@@ -46,6 +46,17 @@ class RoomOut(BaseModel):
     has_pk: bool = False
     # Kameralı canlı yayın: kamerası açık yayıncının id'si (yoksa null). Listede 🎥 rozeti için.
     camera_user_id: int | None = None
+    # Şifreli oda mı; bakan kişinin girmek için şifre yazması gerekiyor mu (sahip/yönetici/çözmüş olan için false)
+    is_locked: bool = False
+    needs_password: bool = False
+    welcome_message: str = ""
+    # Oda seviyesi: odada bugüne kadar gönderilen hediyelerin toplamından (bkz. room_service.room_level)
+    level: int = 1
+    gift_total: int = 0
+    next_level_at: int | None = None   # bir sonraki seviye için gereken toplam (son seviyede null)
+    # Oda arka planı: hazır tema kimliği (bkz. room_service.ROOM_THEMES) ya da yüklenen fotoğraf/GIF
+    theme: str | None = None
+    background_url: str | None = None
 
 
 class CountryRoomCount(BaseModel):
@@ -88,8 +99,15 @@ class RoomUpdateRequest(BaseModel):
     announcement: str | None = Field(default=None, max_length=300)
     cover_url: str | None = Field(default=None, max_length=500)
     free_seating: bool | None = None
+    welcome_message: str | None = Field(default=None, max_length=200)
+    # 4-6 haneli şifre koyar; boş metin ("") şifreyi kaldırır
+    password: str | None = Field(default=None, pattern=r"^(\d{4,6})?$")
+    # Hazır tema kimliği; "" temayı kaldırır. Seçmek için ayarı yapanın VIP seviyesi yetmeli.
+    theme: str | None = Field(default=None, max_length=24)
+    # Kendi yüklediği oda arka planı (VIP 4+, GIF ise VIP 6+); "" kaldırır
+    background_url: str | None = Field(default=None, max_length=500)
 
-    @field_validator("title", "announcement", mode="before")
+    @field_validator("title", "announcement", "welcome_message", mode="before")
     @classmethod
     def strip_text(cls, value):
         return value.strip() if isinstance(value, str) else value
@@ -112,3 +130,7 @@ class MyRoomStats(BaseModel):
     gift_count: int           # odada gönderilen hediye sayısı (adet)
     gift_diamonds: int        # odadaki herkese giden hediyelerin elması, bugüne kadar
     month_gift_diamonds: int  # aynısı, bu ay
+
+
+class RoomUnlockRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=12)

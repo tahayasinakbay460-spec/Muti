@@ -200,6 +200,10 @@ async def room_socket(websocket: WebSocket, room_id: int, token: str = "", resum
         if await room_state.is_banned(room.id, user_id):
             await websocket.close(code=events.CLOSE_BANNED)
             return
+        # Şifreli oda: şifreyi REST ile çözmemiş olan giremez (sahip ve yöneticiler şifresiz)
+        if not await room_service.can_enter(db, room, user_id):
+            await websocket.close(code=events.CLOSE_PASSWORD_REQUIRED)
+            return
         await room_state.ensure_room(room.id, room.seat_count)
         # Bu kişinin yayınlarda kullanılacak görünen bilgisi (bir kez hazırlanır).
         user_payload = (await user_service.present_user(db, user, viewer_id=None)).model_dump(mode="json")

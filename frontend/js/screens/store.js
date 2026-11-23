@@ -6,12 +6,19 @@ const TABS = [
   { id: 'frame', label: 'Çerçeve' },
   { id: 'entry_effect', label: 'Giriş Efekti' },
   { id: 'chat_bubble', label: 'Sohbet Balonu' },
+  { id: 'name_color', label: 'Renkli İsim' },
+  { id: 'mic_wave', label: 'Mikrofon Dalgası' },
+  { id: 'badge', label: 'Rozet' },
 ];
 
 // Eşyanın nasıl görüneceği: çerçeve avatarın etrafında, efekt şerit olarak, balon örnek mesajla
 function preview(item, me, size = '') {
   if (item.kind === 'frame') return `<span class="frame-preview ${size} ${esc(item.style)}">${avatarImg(me)}</span>`;
-  if (item.kind === 'entry_effect') return `<span class="store-entry ${size} ${esc(item.style)}"><i>${item.emoji}</i></span>`;
+  if (item.kind === 'entry_effect') return `<span class="store-entry ${size} ${esc(item.style)}"><i>${item.emoji}</i>${item.style.startsWith('entry-full-') ? '<em>TAM EKRAN</em>' : ''}</span>`;
+  if (item.kind === 'name_color') return `<span class="store-name ${size}"><span class="uname ${esc(item.style)}">${esc(me.display_name)}</span></span>`;
+  if (item.kind === 'mic_wave') return `<span class="frame-preview ${size} has-wave is-demo ${esc(item.style)}">${avatarImg(me)}</span>`;
+  if (item.kind === 'room_theme') return `<span class="store-theme ${size} ${esc(item.style)}"><i>${item.emoji}</i></span>`;
+  if (item.kind === 'badge') return `<span class="store-badge ${size}"><i>${item.emoji}</i></span>`;
   return `<span class="store-bubble ${size}"><span class="chat-bubble ${esc(item.style)}">Selam! 👋</span></span>`;
 }
 

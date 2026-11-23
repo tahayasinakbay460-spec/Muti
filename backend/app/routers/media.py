@@ -20,7 +20,7 @@ async def upload_image(
     request: Request,
     user: CurrentUser,
     db: DbSession,
-    kind: Annotated[Literal["avatar", "cover", "moment", "room_cover"], Query()],
+    kind: Annotated[Literal["avatar", "cover", "moment", "room_cover", "room_background"], Query()],
     content_type: Annotated[str, Header()] = "",
 ):
     """

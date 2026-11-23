@@ -50,8 +50,14 @@ class TaskClaim(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-# Etkinlikte sıralamanın neye göre yapıldığı.
-EVENT_METRICS = ("gifts_sent", "gifts_received")
+# Etkinlikte sıralamanın neye göre yapıldığı:
+#   gifts_sent     → kişinin gönderdiği hediyelerin coin değeri
+#   gifts_received → kişinin aldığı hediyelerin elmas değeri (yayıncılar)
+#   gift_count     → belirli bir hediyeden (gift_id) kaç adet gönderdiği ("Gül etkinliği")
+#   room_gifts     → odada gönderilen hediyeler (ödül oda sahibine)
+EVENT_METRICS = ("gifts_sent", "gifts_received", "gift_count", "room_gifts")
+# Bu türlerde kişiler yarışır: "senin sıran" ve herkese açık hedef yalnızca bunlarda var
+EVENT_USER_METRICS = ("gifts_sent", "gifts_received", "gift_count")
 
 
 class Event(Base):
@@ -69,7 +75,32 @@ class Event(Base):
     metric: Mapped[str] = mapped_column(String(32))
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    # Sıraya göre coin ödülü: [1., 2., 3. ...]
+    # ESKİ biçim: sıraya göre yalnızca coin ödülü [1., 2., 3. ...]. Yeni etkinlikler `prizes` kullanır.
     rewards: Mapped[list] = mapped_column(JSON, default=list)
+    # gift_count türünde hangi hediye sayılıyor
+    gift_id: Mapped[int | None] = mapped_column(ForeignKey("gifts.id"))
+    # Ödül tablosu: [{"rank_from": 1, "rank_to": 1, "coins": 10000, "item_id": 3, "item_days": 7}, ...]
+    prizes: Mapped[list | None] = mapped_column(JSON)
+    # Herkese açık hedef: puanı `goal`'a ulaşan HERKES `goal_prize`'ı alır ({"coins", "item_id", "item_days"})
+    goal: Mapped[int | None] = mapped_column(Integer)
+    goal_prize: Mapped[dict | None] = mapped_column(JSON)
     # Ödüller dağıtıldıysa dağıtım anı. Boşsa henüz dağıtılmadı.
     finalized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LeaderboardAward(Base):
+    """
+    Haftalık sıralama ödülü kaydı: geçen haftanın Zengin / Çekici ilk 3'ü (bkz. leaderboard_service).
+    (hafta, tür, sıra) benzersiz: aynı haftanın ödülü iki kez dağıtılamaz (iki sunucu aynı anda denese bile).
+    "Geçen haftanın kazananları" listesi de buradan okunur.
+    """
+    __tablename__ = "leaderboard_awards"
+    __table_args__ = (UniqueConstraint("week", "kind", "rank"),)
+
+    id: Mapped[int] = mapped_column(BigIntPk, primary_key=True)
+    week: Mapped[str] = mapped_column(String(10))          # haftanın pazartesisi, ör. "2026-11-16"
+    kind: Mapped[str] = mapped_column(String(16))          # rich | charm
+    rank: Mapped[int] = mapped_column(Integer)   # 0 = o hafta kimse hediye göndermedi (yalnızca "bakıldı" işareti)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    score: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base, BigIntPk, utcnow
 
 # avatar / cover → profil · moment → anı · room_cover → oda kapağı · chat → özel mesaj (herkese açık değil)
-MEDIA_KINDS = ("avatar", "cover", "moment", "room_cover", "chat")
+MEDIA_KINDS = ("avatar", "cover", "moment", "room_cover", "room_background", "chat")
 
 
 class MediaUpload(Base):

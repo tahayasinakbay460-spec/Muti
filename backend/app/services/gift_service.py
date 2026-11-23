@@ -3,7 +3,7 @@ Hediyeler: katalog, hediye gönderme (şanslı hediye dahil).
 """
 import secrets
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -183,3 +183,18 @@ async def send_gift(
         await treasure_service.add_gift_coins(data.room_id, total_coins)
         await activity_service.add_gift(data.room_id, receiver.id, people[sender_id].model_dump(mode="json"), total_coins)
     return result
+
+
+async def gift_wall(db: AsyncSession, user_id: int) -> list[dict]:
+    """
+    Profildeki hediye duvarı: kişinin bugüne kadar aldığı hediyeler, tür başına adet (çoktan aza).
+    Defterden hesaplanır (ayrı sayaç yok).
+    """
+    count = func.sum(func.coalesce(Transaction.quantity, 1))
+    rows = await db.execute(
+        select(Gift.id, Gift.name, Gift.emoji, Gift.price, count.label("count"))
+        .join(Transaction, Transaction.gift_id == Gift.id)
+        .where(Transaction.user_id == user_id, Transaction.type == "gift_received")
+        .group_by(Gift.id, Gift.name, Gift.emoji, Gift.price).order_by(count.desc(), Gift.price.desc())
+    )
+    return [{"id": r.id, "name": r.name, "emoji": r.emoji, "price": r.price, "count": int(r.count)} for r in rows]

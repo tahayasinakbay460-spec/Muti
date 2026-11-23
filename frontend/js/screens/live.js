@@ -10,11 +10,13 @@ import { connectRoom } from '../realtime.js';
 import { connectLiveVideo, startPreview } from '../voice/live-video.js';
 import { openGiftSheet } from './gift-sheet.js';
 import { openReportSheet } from './report.js';
-import { esc, icon, avatarImg, formatCoins, formatCount, toast, openSheet, goBack } from '../ui.js';
+import { esc, icon, avatarImg, formatCoins, formatCount, toast, openSheet, goBack, userName } from '../ui.js';
 import { createMusicPlayer, openMusicSheet, onMusicChip } from '../music.js';
 import { openShareSheet } from '../share-sheet.js';
 import { openLiveTools, openLiveMembersSheet, openLiveGuestsSheet, openPkSheet } from './live-tools.js';
 import { onInbox } from '../inbox.js';
+import { mountRedPackets, openRedPacketSheet } from '../red-packets.js';
+import { openWheelSheet } from '../wheel.js';
 
 const MAX_CHAT_LINES = 40;
 const END_REASONS = {
@@ -77,6 +79,7 @@ export async function renderLive(root, { params }) {
       </header>
       <span class="live-badge" id="live-badge" hidden>● CANLI</span>
       <div class="live-pk" id="live-pk" hidden></div>
+      <div class="red-packet-stack live-red-packets" id="red-packets" hidden></div>
       <button type="button" class="music-chip live-music-chip" id="music-chip" hidden></button>
 
       <div class="live-overlay" id="live-overlay" hidden></div>
@@ -111,7 +114,7 @@ export async function renderLive(root, { params }) {
   function addMessage({ id, user, text }) {
     if (seenMessages.has(id)) return;
     seenMessages.add(id);
-    addLine(`<b>${esc(user.display_name)}${user.id === host.id ? ' <span class="mini-role mini-role-host">Yayıncı</span>' : ''}</b> ${esc(text)}`);
+    addLine(`<b>${userName(user)}${user.id === host.id ? ' <span class="mini-role mini-role-host">Yayıncı</span>' : ''}</b> ${esc(text)}`);
   }
 
   // ─── HEDİYE ────────────────────────────────────────────────────────────────
@@ -401,6 +404,8 @@ export async function renderLive(root, { params }) {
         api.removeLiveGuest(room.id, me.id).catch((error) => toast(error.message, 'error'));
       }
       else if (tool === 'share') openShareSheet({ kind: 'live', room });
+      else if (tool === 'red-packet') openRedPacketSheet({ roomId: room.id, me });
+      else if (tool === 'wheel') openWheelSheet({ me });
       else if (tool === 'report') openReportSheet('room', room.id, room.title);
       else if (tool === 'end') confirmEnd();
     });
@@ -513,11 +518,17 @@ export async function renderLive(root, { params }) {
     onChipClick: () => onMusicChip(music, isModerator()),
   });
 
+  const redPackets = mountRedPackets({
+    roomId: room.id, channel, stackEl: root.querySelector('#red-packets'), me,
+    addLine: (html) => addLine(`<span class="live-join">${html}</span>`),
+  });
+
   renderState();
 
   return () => {
     disposed = true;
     music.dispose();
+    redPackets.dispose();
     stopInvites();
     clearInterval(pkTimer);
     stopPreview();

@@ -14,7 +14,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base, BigIntPk, utcnow
 
 # Eşya türleri. Her türden aynı anda yalnızca BİR eşya takılı (kullanımda) olabilir.
-STORE_ITEM_KINDS = ("frame", "entry_effect", "chat_bubble")
+# frame: avatar çerçevesi · entry_effect: odaya giriş efekti (stili "entry-full-" ile başlarsa tam ekran)
+# chat_bubble: sohbet balonu · name_color: renkli isim · mic_wave: konuşurken koltuktaki halka
+# room_theme: sahibinin odasının arka planı · badge: isim yanındaki rozet (profilde rozet duvarı)
+STORE_ITEM_KINDS = ("frame", "entry_effect", "chat_bubble", "name_color", "mic_wave", "room_theme", "badge")
 # Satış süreleri (gün). Fiyat her süre için ayrı tutulur.
 STORE_DURATIONS = (7, 30)
 

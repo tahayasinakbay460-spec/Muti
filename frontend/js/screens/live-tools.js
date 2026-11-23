@@ -25,6 +25,8 @@ export function liveToolItems(state) {
   }
   if (state.isGuest) items.push({ id: 'leave-stage', emoji: '👋', label: 'Yayından in', danger: true });
   if (state.isModerator) items.push({ id: 'members', emoji: '👥', label: state.isOwner ? 'İzleyiciler ve yöneticiler' : 'İzleyiciler' });
+  items.push({ id: 'red-packet', emoji: '🧧', label: 'Kırmızı zarf' });
+  items.push({ id: 'wheel', emoji: '🎡', label: 'Şans çarkı' });
   items.push({ id: 'share', emoji: '🔗', label: 'Paylaş' });
   if (!state.isOwner) items.push({ id: 'report', emoji: '🚩', label: 'Şikâyet et' });
   if (state.isOwner && state.isLive) items.push({ id: 'end', emoji: '⏹', label: 'Yayını bitir', danger: true });
@@ -40,6 +42,8 @@ export function roomToolItems(state) {
   if (state.onSeat) items.push({ id: 'mic', emoji: state.micOn ? '🎤' : '🎙️', label: state.micOn ? 'Mikrofon açık' : 'Mikrofon kapalı', active: state.micOn });
   items.push({ id: 'members', emoji: '👥', label: isModerator ? 'Odadakiler ve yöneticiler' : 'Odadakiler' });
   items.push({ id: 'activities', emoji: '🎉', label: isModerator ? 'PK · Video · Karaoke' : 'Etkinlikler' });
+  items.push({ id: 'red-packet', emoji: '🧧', label: 'Kırmızı zarf' });
+  items.push({ id: 'wheel', emoji: '🎡', label: 'Şans çarkı' });
   items.push({ id: 'game', emoji: '🎮', label: 'Oyunlar' });
   items.push({ id: 'share', emoji: '🔗', label: 'Paylaş' });
   if (isModerator) items.push({ id: 'settings', emoji: '⚙️', label: 'Oda ayarları' });

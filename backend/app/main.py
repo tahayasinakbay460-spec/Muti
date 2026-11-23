@@ -15,6 +15,7 @@ KLASÖR HARİTASI — bir istek içeri girince şu yolu izler:
     core/      → herkesin kullandığı altyapı (ayarlar, veritabanı, güvenlik, hatalar)
     demo/      → örnek veri ve sabit içerik (canlıya çıkmadan kaldırılacak)
 """
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -28,14 +29,14 @@ from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine
 from app.core.errors import register_error_handlers
 from app.core.logs import RequestLogMiddleware, setup_logging
-from app import models  # noqa: F401  (tablolar SQLAlchemy'ye tanıtılsın diye import ediliyor)
+from app import jobs, models  # noqa: F401  (tablolar SQLAlchemy'ye tanıtılsın diye import ediliyor)
 from app.demo import seed
 from app.realtime import room_socket, user_socket
 from app.realtime.state import room_state
 from app.services import admin_service, auth_service, call_service, catalog_service
 from app.routers import (
     activities, admin, agency, auth, calls, content, conversations, dealers, diagnostics, economy, engagement, hosts,
-    media, moments, music, rooms, social, store, users,
+    fun, media, moments, music, rooms, social, store, users,
 )
 
 
@@ -72,6 +73,7 @@ async def lifespan(_app: FastAPI):
         await seed.seed_live_state(room_state)
     async with SessionLocal() as db:
         await catalog_service.ensure_starter_catalog(db)
+        await catalog_service.ensure_extra_items(db)
         await db.commit()
         await auth_service.ensure_admin_account(db)
         await admin_service.load_bans(db)
@@ -82,8 +84,11 @@ async def lifespan(_app: FastAPI):
         "Server started (environment=%s, demo_mode=%s, showcase_data=%s)",
         settings.environment, settings.demo_mode, settings.showcase_data,
     )
+    jobs_task = asyncio.create_task(jobs.run_forever()) if settings.background_jobs else None
     yield
     logger.info("Server stopping")
+    if jobs_task:
+        jobs_task.cancel()
     room_socket.cancel_pending_departures()
     await engine.dispose()   # veritabanı bağlantılarını düzgünce kapat
 
@@ -113,7 +118,7 @@ app.add_middleware(RequestLogMiddleware)
 api_v1 = APIRouter(prefix="/api/v1")
 for module in (
     auth, users, rooms, activities, economy, store, engagement, agency, admin, conversations, social, content,
-    diagnostics, moments, calls, hosts, media, dealers, music,
+    diagnostics, moments, calls, hosts, media, dealers, music, fun,
 ):
     api_v1.include_router(module.router)
 app.include_router(api_v1)

@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import sync_id_sequences, utcnow
 from app.core.security import hash_password
 from app.models import (
-    Agency, AgencyEarning, AgencyMember, Report, Conversation, Couple, Event, Family, FamilyMember, FamilyMessage, Follow, Message, Moment,
+    Agency, AgencyEarning, AgencyMember, Report, Conversation, Couple, Event, Follow, Message, Moment,
     MomentLike, ProfileVisit, Room, RoomFollow, RoomMessage, StoreItem, Transaction, User,
 )
 from app.services import catalog_service, store_service, vip_service
@@ -83,20 +83,6 @@ ROOMS = [
      [2005, 2011, 2014, 2013, 2006, None, None, None]),
 ]
 
-# Aileler: (id, ad, rozet, slogan, kurucu, [(üye, rol)]). Ana kullanıcı hiçbirinde değil:
-# demoda aileye katılma ya da aile kurma gösterilebilsin.
-FAMILIES = [
-    (1, "Gece Kuşları", "🦉", "Sabaha kadar sohbet, oyun ve müzik.", 2001,
-     [(2003, "admin"), (2008, "member"), (2011, "member"), (2015, "member")]),
-    (2, "Aslanlar", "🦁", "Hediyede, oyunda, sohbette bir numara.", 2012,
-     [(2010, "admin"), (2004, "member"), (2014, "member")]),
-    (3, "Müzik Kulübü", "🎵", "Her akşam canlı müzik odası.", 2009, [(2007, "member"), (2013, "member")]),
-]
-FAMILY_MESSAGES = [
-    (1, 2001, "Bu akşam 21:00'de aile odasında buluşuyoruz 🎉", 180),
-    (1, 2003, "Ben geliyorum, şarkı listesini hazırladım 🎵", 170),
-    (1, 2015, "Haftalık sıralamada ilk 3'e girelim!", 60),
-]
 # CP: (kullanıcı, kullanıcı, durum, teklif eden). Ada'nın ana kullanıcıya bekleyen teklifi var.
 COUPLES = [(2002, 2003, "active", 2002), (2005, MAIN_USER_ID, "pending", 2005)]
 
@@ -195,9 +181,11 @@ async def seed_database(db: AsyncSession, with_admin: bool = True) -> None:
     items = {item.id: item for item in await db.scalars(select(StoreItem))}
     for item_id, days, equip in ((2, 30, True), (1, 7, False), (102, 30, True), (201, 7, True)):
         await store_service.grant_item(db, MAIN_USER_ID, items[item_id], days=days, equip=equip)
+    by_style = {item.style: item for item in items.values()}
     for user in await db.scalars(select(User).where(User.vip_level > 0)):
-        for item_id in vip_service.VIP_TIERS[user.vip_level].item_ids:
-            await store_service.grant_item(db, user.id, items[item_id], days=365)
+        for style in vip_service.level_item_styles(user.vip_level):
+            if style in by_style:
+                await store_service.grant_item(db, user.id, by_style[style], days=365)
 
     # Ana kullanıcı Merve ve Selin'i takip ediyor.
     db.add_all([Follow(follower_id=MAIN_USER_ID, followee_id=uid) for uid in (2001, 2003)])
@@ -221,17 +209,7 @@ async def seed_database(db: AsyncSession, with_admin: bool = True) -> None:
                            balance_after=total // 2, label="Hediyeler (örnek veri)", counterparty_id=uid,
                            room_id=room_id, created_at=sent_at))
 
-    # Aileler, CP ve etkinlikler
-    for fid, name, badge, slogan, owner_id, members in FAMILIES:
-        db.add(Family(id=fid, name=name, badge=badge, slogan=slogan, owner_id=owner_id, member_count=len(members) + 1))
-    await db.flush()
-    for fid, _name, _badge, _slogan, owner_id, members in FAMILIES:
-        db.add(FamilyMember(user_id=owner_id, family_id=fid, role="owner"))
-        db.add_all([FamilyMember(user_id=uid, family_id=fid, role=role) for uid, role in members])
-    db.add_all([
-        FamilyMessage(family_id=fid, sender_id=uid, text=text, created_at=now - timedelta(minutes=minutes))
-        for fid, uid, text, minutes in FAMILY_MESSAGES
-    ])
+    # CP ve etkinlikler
     for a, b, status, requested_by in COUPLES:
         low, high = min(a, b), max(a, b)
         db.add(Couple(user_low_id=low, user_high_id=high, requested_by=requested_by, status=status,

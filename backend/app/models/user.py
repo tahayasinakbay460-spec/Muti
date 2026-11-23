@@ -44,9 +44,14 @@ class User(Base):
     avatar_url: Mapped[str | None] = mapped_column(String(500))
     cover_url: Mapped[str | None] = mapped_column(String(500))
     bio: Mapped[str] = mapped_column(String(300), default="")
-    # VIP üyelik: seviye (1-3) ve bitiş anı. Bitiş boşsa üyelik süresizdir (örnek verideki
-    # hesaplar). Süresi geçmiş üyeliğin seviyesi silinmez; `active_vip_level` 0 döner.
+    # VIP (bkz. services/vip_service.py): üyelik satın alınır, seviye (1-7) VIP puanıyla yükselir.
+    # Bitiş boşsa üyelik süresizdir (örnek verideki hesaplar). Süresi geçmiş üyeliğin seviyesi ve
+    # puanı silinmez; `active_vip_level` 0 döner, yenileyince kaldığı seviyeden devam eder.
     vip_level: Mapped[int] = mapped_column(Integer, default=0)
+    # VIP'ken harcanan her coin 1 puan (wallet_service.change_balance yazar). Hiç düşmez.
+    vip_points: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # Özel ID (VIP 7): profilde gerçek ID yerine görünen güzel numara, ör. "888888". Benzersiz.
+    vanity_id: Mapped[str | None] = mapped_column(String(12), unique=True)
     vip_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # VIP günlük ödülünün en son alındığı gün (günde bir kez alınabilir).
     vip_daily_claimed_on: Mapped[date | None] = mapped_column(Date)

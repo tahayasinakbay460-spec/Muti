@@ -36,6 +36,7 @@ const CLOSE_UNAUTHORIZED = 4401;
 const CLOSE_BANNED = 4403;
 const CLOSE_ROOM_NOT_FOUND = 4404;
 const CLOSE_REPLACED = 4409;
+const CLOSE_PASSWORD_REQUIRED = 4423;   // şifreli oda: şifre çözülmeden girilmez
 const MAX_RECONNECT_ATTEMPTS = 5;
 
 // Kopunca yeniden bağlanan WebSocket kanalı. `path`: '/rooms/12' ya da '/me'
@@ -77,6 +78,10 @@ class WebSocketChannel extends BaseChannel {
         return;
       }
       // Aynı hesap başka cihazdan girdi: yeniden bağlanırsak o cihazı biz atarız
+      if (code === CLOSE_PASSWORD_REQUIRED) {
+        this.emit('error', { code: 'password_required', detail: 'Bu oda şifreli. Girmek için şifreyi yaz.' });
+        return;
+      }
       if (code === CLOSE_REPLACED) {
         this.emit('error', { code: 'session_replaced', detail: 'Hesabın başka bir cihazda bu odaya girdi.' });
         return;

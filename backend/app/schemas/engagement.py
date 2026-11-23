@@ -4,7 +4,7 @@ Bağlılık sistemleri JSON şemaları: günlük giriş, görevler, aile, CP, s�
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from app.schemas.user import UserOut
 
@@ -44,61 +44,6 @@ def _strip(value):
     return value.strip() if isinstance(value, str) else value
 
 
-class FamilyCreateRequest(BaseModel):
-    name: str = Field(min_length=2, max_length=24)
-    badge: str = Field(min_length=1, max_length=16)
-    slogan: str = Field(default="", max_length=120)
-
-    _strip_text = field_validator("name", "badge", "slogan", mode="before")(_strip)
-
-
-class FamilyUpdateRequest(BaseModel):
-    slogan: str | None = Field(default=None, max_length=120)
-    badge: str | None = Field(default=None, min_length=1, max_length=16)
-
-    _strip_text = field_validator("slogan", "badge", mode="before")(_strip)
-
-
-class FamilyOut(BaseModel):
-    id: int
-    name: str
-    badge: str
-    slogan: str
-    owner_id: int
-    member_count: int
-    max_members: int
-    week_coins: int           # üyelerin bu hafta gönderdiği hediyelerin coin toplamı
-    level: int                # toplam hediye değerine göre aile seviyesi
-    my_role: Literal["owner", "admin", "member"] | None = None   # isteği atan kişinin rolü
-
-
-class FamilyMemberOut(BaseModel):
-    user: UserOut
-    role: Literal["owner", "admin", "member"]
-    week_coins: int
-
-
-class FamilyDetail(FamilyOut):
-    members: list[FamilyMemberOut]
-
-
-class FamilyMessageIn(BaseModel):
-    text: str = Field(min_length=1, max_length=500)
-
-    _strip_text = field_validator("text", mode="before")(_strip)
-
-
-class FamilyMessageOut(BaseModel):
-    id: int
-    sender: UserOut
-    text: str
-    created_at: datetime
-
-
-class FamilyRoleRequest(BaseModel):
-    role: Literal["admin", "member"]
-
-
 # ── CP ────────────────────────────────────────────────────────────────────────
 
 class CoupleOut(BaseModel):
@@ -118,17 +63,16 @@ class CoupleStatus(BaseModel):
 
 # ── Sıralamalar ───────────────────────────────────────────────────────────────
 
-LeaderboardKind = Literal["rich", "charm", "rooms", "families"]
+LeaderboardKind = Literal["rich", "charm", "rooms"]
 LeaderboardPeriod = Literal["day", "week", "month"]
 
 
 class LeaderboardEntry(BaseModel):
     rank: int
     score: int
-    # Türüne göre biri dolu: kişi (rich/charm), oda, aile
+    # Türüne göre biri dolu: kişi (rich/charm) ya da oda
     user: UserOut | None = None
     room: dict | None = None
-    family: dict | None = None
 
 
 class Leaderboard(BaseModel):
@@ -140,18 +84,73 @@ class Leaderboard(BaseModel):
 
 # ── Etkinlikler ───────────────────────────────────────────────────────────────
 
+EventMetric = Literal["gifts_sent", "gifts_received", "gift_count", "room_gifts"]
+
+
+class EventPrize(BaseModel):
+    """Bir ödül: coin ve/veya mağaza eşyası (kaç günlük). İkisi de boş olamaz."""
+    coins: int = Field(default=0, ge=0, le=10_000_000)
+    item_id: int | None = None
+    item_days: int = Field(default=7, ge=1, le=365)
+
+
+class EventPrizeTier(EventPrize):
+    """Sıra aralığına verilen ödül: rank_from..rank_to (ikisi dahil)."""
+    rank_from: int = Field(ge=1, le=100)
+    rank_to: int = Field(ge=1, le=100)
+
+
+class EventPrizeOut(BaseModel):
+    rank_from: int | None = None      # hedef ödülünde boş
+    rank_to: int | None = None
+    coins: int
+    item: dict | None = None          # { id, name, emoji, kind, days }
+
+
 class EventOut(BaseModel):
     id: int
     title: str
     description: str
     emoji: str
-    metric: Literal["gifts_sent", "gifts_received"]
+    metric: EventMetric
+    gift: dict | None = None          # gift_count türünde sayılan hediye { id, name, emoji }
     starts_at: datetime
     ends_at: datetime
-    rewards: list[int]
+    rewards: list[int]                # eski biçim (yalnızca coin); yeni istemci `prizes`'a bakar
+    prizes: list[EventPrizeOut] = []
+    goal: int | None = None
+    goal_prize: EventPrizeOut | None = None
     status: Literal["upcoming", "active", "ended"]
 
 
 class EventDetail(EventOut):
     entries: list[LeaderboardEntry]
     me: LeaderboardEntry | None = None
+
+
+class EventWrite(BaseModel):
+    """Panelden etkinlik oluşturma / düzenleme."""
+    title: str = Field(min_length=2, max_length=80)
+    description: str = Field(default="", max_length=500)
+    emoji: str = Field(default="🎉", min_length=1, max_length=16)
+    metric: EventMetric
+    gift_id: int | None = None
+    starts_at: datetime
+    ends_at: datetime
+    prizes: list[EventPrizeTier] = Field(default_factory=list, max_length=20)
+    goal: int | None = Field(default=None, ge=1, le=1_000_000_000)
+    goal_prize: EventPrize | None = None
+
+
+class AdminEventOut(EventOut):
+    gift_id: int | None = None
+    finalized_at: datetime | None = None
+
+
+class WeeklyWinner(BaseModel):
+    """Geçen haftaların Zengin / Çekici ilk 3'ü (sıralama ödülü alanlar)."""
+    week: str
+    kind: Literal["rich", "charm"]
+    rank: int
+    score: int
+    user: UserOut

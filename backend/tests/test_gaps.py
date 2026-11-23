@@ -27,8 +27,8 @@ def test_vip_purchase_is_idempotent(client):
     client.post(f"{API}/wallet/purchase", headers=user, json={"package_id": 6})
     before = me(client, user)["coin_balance"]
     headers = {**user, "Idempotency-Key": uuid.uuid4().hex}
-    first = client.post(f"{API}/vip/purchase", headers=headers, json={"level": 1}).json()
-    again = client.post(f"{API}/vip/purchase", headers=headers, json={"level": 1}).json()
+    first = client.post(f"{API}/vip/purchase", headers=headers).json()
+    again = client.post(f"{API}/vip/purchase", headers=headers).json()
     # Ağ tekrar denemesi ikinci kez para düşürmez ve süreyi ikinci kez uzatmaz.
     assert first["coin_balance"] == again["coin_balance"] == before - 3000
     assert first["status"]["expires_at"] == again["status"]["expires_at"]

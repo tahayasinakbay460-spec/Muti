@@ -29,7 +29,6 @@ function momentCard(moment) {
           <a href="#/profile/${user.id}"><b>${esc(user.display_name)}</b>${verifiedMark(user)}${vipBadge(user.vip_level)}</a>
           <span class="post-chips">
             ${user.age ? `<i class="chip-age">${user.age}</i>` : ''}<i class="chip-level">Lv.${user.level}</i>
-            ${user.family ? `<i class="chip-family">${esc(user.family.badge)} ${esc(user.family.name)}</i>` : ''}
           </span>
         </div>
         ${moment.is_mine || user.is_following ? '' : `<button class="post-follow" data-follow-author="${user.id}" aria-label="Takip et">${icon('user-plus', 17)}</button>`}

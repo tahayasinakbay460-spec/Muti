@@ -3,7 +3,7 @@
 // İki sekme: Paylaştıklarım (anı ızgarası) ve Hakkımda (seviye, başarılar, eşyalar, bilgiler).
 import { api } from '../api.js';
 import { ADMIN_URL } from '../config.js';
-import { esc, icon, avatarImg, formatCoins, formatCount, joinParts, vipBadge, levelBadge, toast, openSheet, daysLeft, openPhotoViewer } from '../ui.js';
+import { esc, icon, avatarImg, formatCoins, formatCount, joinParts, vipBadge, levelBadge, toast, openSheet, daysLeft, openPhotoViewer, userName } from '../ui.js';
 import { openEditProfileSheet } from './edit-profile.js';
 import { openReportSheet } from './report.js';
 import { onInbox } from '../inbox.js';
@@ -105,7 +105,7 @@ export async function renderProfile(root, { params }) {
       </div>
       <header class="topbar profile-topbar">
         ${user.is_me ? '<span></span>' : `<a class="icon-btn icon-btn-plain" href="#/home" data-back aria-label="Geri">${icon('chevron-left', 22)}</a>`}
-        <button class="profile-handle" data-action="copy-id">@${esc(user.username)} <small>ID ${user.id} ${icon('copy', 12)}</small></button>
+        <button class="profile-handle" data-action="copy-id">@${esc(user.username)} <small class="${user.vanity_id ? 'vanity-id' : ''}">ID ${user.vanity_id || user.id} ${icon('copy', 12)}</small></button>
         <button class="icon-btn icon-btn-plain" data-action="menu" aria-label="Menü">${icon('more', 20)}</button>
       </header>
 
@@ -121,8 +121,13 @@ export async function renderProfile(root, { params }) {
       </div>
 
       <div class="profile-bio-block">
-        <h1>${esc(user.display_name)} ${user.is_verified ? `<span class="verified">${icon('verified', 16)}</span>` : ''}${user.is_host ? '<span class="host-badge" title="Onaylı yayıncı">🎙️ Yayıncı</span>' : ''}</h1>
-        <div class="profile-badges">${vipBadge(user.vip_level)}${levelBadge(user.level)}${user.family ? `<a class="family-chip" href="#/family/${user.family.id}">${esc(user.family.badge)} ${esc(user.family.name)}</a>` : ''}</div>
+        <h1>${userName(user)} ${user.is_verified ? `<span class="verified">${icon('verified', 16)}</span>` : ''}${user.is_host ? '<span class="host-badge" title="Onaylı yayıncı">🎙️ Yayıncı</span>' : ''}</h1>
+        ${items.some((i) => i.kind === 'badge') ? `
+          <div class="badge-wall" aria-label="Rozetler">${items.filter((i) => i.kind === 'badge').map((b) => `
+            <span class="badge-wall-item ${b.is_equipped ? 'is-on' : ''}" title="${esc(b.name)}"><i>${b.emoji}</i><small>${esc(b.name)}</small></span>`).join('')}
+          </div>` : ''}
+        <div class="gift-wall" id="gift-wall" hidden></div>
+        <div class="profile-badges">${vipBadge(user.vip_level)}${levelBadge(user.level)}</div>
         ${user.bio ? `<p class="profile-bio">${esc(user.bio)}</p>` : ''}
         <p class="profile-meta">${esc(joinParts([user.age && `${user.age} yaş`, user.city, `${user.joined_days} gündür Muti'de`]))}</p>
       </div>
@@ -152,6 +157,14 @@ export async function renderProfile(root, { params }) {
     </div>`;
 
   const panel = root.querySelector('#tab-panel');
+  // Hediye duvarı: aldığı hediyeler, tür başına adet (çoktan aza)
+  api.getGiftWall(user.id).then((wall) => {
+    const el = root.querySelector('#gift-wall');
+    if (!el || !wall.length) return;
+    el.hidden = false;
+    el.innerHTML = `<small>Hediye duvarı</small><div>${wall.slice(0, 12).map((g) => `
+      <span class="gift-wall-item" title="${esc(g.name)}"><i>${g.emoji}</i><b>×${formatCount(g.count)}</b></span>`).join('')}</div>`;
+  }).catch(() => {});
   const avatarEl = root.querySelector('#profile-avatar');
 
   const itemsHtml = () => `
@@ -288,7 +301,6 @@ export async function renderProfile(root, { params }) {
         ${user.is_me
           ? `<a href="#/my-rooms" data-close>${icon('mic', 20)} Yayın odam</a>
              <a href="#/agency" data-close>${icon('building', 20)} Ajans</a>
-             <a href="#/families" data-close>🛡️ Aileler</a>
              ${user.staff_role ? `<a href="${ADMIN_URL}" target="_blank" rel="noopener" data-close>🛡️ Yönetim paneli (masaüstü)</a>` : ''}
              <a href="#/settings" data-close>${icon('edit', 20)} Ayarlar</a>
              <button data-menu="logout" class="is-danger">${icon('logout', 20)} Çıkış yap</button>`

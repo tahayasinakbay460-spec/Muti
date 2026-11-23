@@ -269,7 +269,7 @@ class CatalogPackageUpdate(BaseModel):
 
 
 class GrantVipRequest(BaseModel):
-    level: Literal[1, 2, 3]
+    level: int = Field(ge=1, le=7)
     days: int = Field(ge=1, le=365)
 
 

@@ -5,12 +5,16 @@ Bir odanın bilgisi iki yerden gelir ve burada birleştirilir:
   - kalıcı bilgiler (ad, sahip, kategori)      → veritabanı (models/room.py)
   - canlı bilgiler (koltuklar, dinleyici sayısı) → canlı durum deposu (realtime/state.py)
 """
+from datetime import datetime, timedelta
+
 from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SessionLocal, utcnow
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError
+from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
+from app.core.logs import audit
+from app.core.security import verify_password
 from app.core.timefmt import period_start
 from app.models import Room, RoomFollow, RoomMember, RoomVisit, Transaction, User
 from app.realtime import events
@@ -127,6 +131,7 @@ async def present_rooms(db: AsyncSession, rooms: list[Room], viewer_id: int | No
             select(RoomFollow.room_id).where(RoomFollow.user_id == viewer_id, RoomFollow.room_id.in_(room_ids))
         ))
 
+    gift_totals = await room_gift_totals(db, room_ids)
     return [
         RoomOut(
             id=room.id,
@@ -154,9 +159,82 @@ async def present_rooms(db: AsyncSession, rooms: list[Room], viewer_id: int | No
             is_following=room.id in followed_ids,
             has_pk=room.id in pk_room_ids,
             camera_user_id=cameras.get(room.id),
+            is_locked=room.password_hash is not None,
+            needs_password=needs_password(room, viewer_id, member_ids.get((room.id, ADMIN), [])),
+            welcome_message=room.welcome_message or "",
+            **room_level(gift_totals.get(room.id, 0)),
+            theme=room.theme,
+            background_url=room.background_url,
         )
         for room in rooms
     ]
+
+
+# ── Oda seviyesi ──────────────────────────────────────────────────────────────
+# Odada bugüne kadar gönderilen hediyelerin coin toplamına göre: seviye N için gereken toplam.
+ROOM_LEVELS = [0, 1_000, 5_000, 20_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_500_000]
+
+
+def room_level(gift_total: int) -> dict:
+    level = sum(1 for need in ROOM_LEVELS if gift_total >= need)
+    next_at = ROOM_LEVELS[level] if level < len(ROOM_LEVELS) else None
+    return {"level": level, "gift_total": gift_total, "next_level_at": next_at}
+
+
+async def room_gift_totals(db: AsyncSession, room_ids: list[int]) -> dict[int, int]:
+    """Odalarda bugüne kadar gönderilen hediyelerin coin toplamı (tek sorgu).
+    DEMO KISAYOLU: her listede defter toplanıyor; kalabalıkta odada sayaç kolonu (hediyede artırılır) olur."""
+    rows = await db.execute(
+        select(Transaction.room_id, func.sum(-Transaction.amount))
+        .where(Transaction.type == "gift_sent", Transaction.room_id.in_(room_ids)).group_by(Transaction.room_id)
+    )
+    return {room_id: int(total or 0) for room_id, total in rows}
+
+
+# ── Şifreli oda ───────────────────────────────────────────────────────────────
+# Şifreyi çözenler (oda, kişi) → geçerlilik sonu. DEMO KISAYOLU: bellekte (Redis'e taşınır).
+UNLOCK_HOURS = 12
+_unlocked: dict[tuple[int, int], datetime] = {}
+# Yanlış şifre denemeleri: 10 dakikada en fazla 5 (4-6 hane kaba kuvvetle denenmesin)
+MAX_PASSWORD_ATTEMPTS = 5
+ATTEMPT_WINDOW = timedelta(minutes=10)
+_attempts: dict[tuple[int, int], list[datetime]] = {}
+
+
+def needs_password(room: Room, viewer_id: int | None, admin_ids: list[int]) -> bool:
+    """Bakan kişinin odaya girmek için şifre yazması gerekiyor mu?"""
+    if room.password_hash is None or viewer_id is None:
+        return False
+    if viewer_id == room.host_id or viewer_id in admin_ids:
+        return False
+    until = _unlocked.get((room.id, viewer_id))
+    return until is None or until <= utcnow()
+
+
+async def unlock_room(db: AsyncSession, user_id: int, room_id: int, password: str) -> None:
+    room = await get_room_row(db, room_id)
+    if room.password_hash is None:
+        return
+    now = utcnow()
+    key = (room.id, user_id)
+    recent = [at for at in _attempts.get(key, []) if now - at < ATTEMPT_WINDOW]
+    if len(recent) >= MAX_PASSWORD_ATTEMPTS:
+        raise AppError("Çok fazla yanlış deneme. 10 dakika sonra tekrar dene.", code="too_many_attempts")
+    if not await verify_password(password, room.password_hash):
+        _attempts[key] = [*recent, now]
+        audit("room_password_failed", room_id=room.id)
+        raise ForbiddenError("Şifre yanlış.", code="wrong_room_password")
+    _attempts.pop(key, None)
+    _unlocked[key] = now + timedelta(hours=UNLOCK_HOURS)
+
+
+async def can_enter(db: AsyncSession, room: Room, user_id: int) -> bool:
+    """WebSocket girişinde: şifreli odaya bu kişi girebilir mi?"""
+    if room.password_hash is None:
+        return True
+    admin_ids = list(await db.scalars(select(RoomMember.user_id).where(
+        RoomMember.room_id == room.id, RoomMember.role == ADMIN)))
+    return not needs_password(room, user_id, admin_ids)
 
 
 # Odalar > Canlı sekmesinde en fazla kaç aday oda taranır (bkz. _live_room_ids).
@@ -496,3 +574,16 @@ async def get_voice_join(db: AsyncSession, user_id: int, room_id: int) -> VoiceJ
         raise ForbiddenError("Sese bağlanmak için önce odaya girmelisin.", code="not_in_room")
     blocked = user_id in (await room_state.mic_blocked_ids([room.id]))[room.id]
     return await voice_provider.join_info(room.id, user_id, user.display_name, can_publish=seated and not blocked)
+
+
+# ── Oda temaları ──────────────────────────────────────────────────────────────
+# Hazır temalar: kimlik → (ad, hareketli mi). Hareketsizler VIP 2+, hareketliler VIP 3+ (vip_service.PERKS).
+# Görüntüsü frontend'de (css: .room-theme-<kimlik>); burada yalnızca kim seçebilir kuralı var.
+ROOM_THEMES = {
+    "aurora": ("Kuzey Işıkları", False),
+    "city": ("Gece Şehri", False),
+    "beach": ("Gün Batımı Sahili", False),
+    "galaxy": ("Galaksi", True),
+    "neon": ("Neon Kulüp", True),
+    "rain": ("Yağmurlu Gece", True),
+}

@@ -37,10 +37,10 @@ async def equipped_cosmetics(db: AsyncSession, user_ids: list[int]) -> dict[int,
     result: dict[int, dict] = {}
     for user_id, item in rows:
         cosmetics = result.setdefault(user_id, {})
-        if item.kind == "entry_effect":
-            cosmetics["entry_effect"] = EntryEffect(name=item.name, style=item.style, emoji=item.emoji)
+        if item.kind in ("entry_effect", "badge"):
+            cosmetics[item.kind] = EntryEffect(name=item.name, style=item.style, emoji=item.emoji)
         else:
-            # "frame" ve "chat_bubble" türlerinin adı UserOut'taki alan adıyla aynı.
+            # Diğer türlerin adı UserOut'taki alan adıyla aynı (frame, chat_bubble, name_color, ...).
             cosmetics[item.kind] = item.style
     return result
 
@@ -86,9 +86,10 @@ async def list_owned(db: AsyncSession, user_id: int) -> list[OwnedItemOut]:
     ]
 
 
-async def _get_item(db: AsyncSession, item_id: int) -> StoreItem:
+async def _get_item(db: AsyncSession, item_id: int, for_sale: bool = True) -> StoreItem:
+    """for_sale=False: satışta olmayan eşya da olur (ödül eşyasını takmak için; sahiplik ayrıca denetlenir)."""
     item = await db.get(StoreItem, item_id)
-    if item is None or not item.is_active:
+    if item is None or (for_sale and not item.is_active):
         raise NotFoundError("Eşya bulunamadı.")
     return item
 
@@ -141,7 +142,7 @@ async def grant_item(
 
 
 async def set_equipped(db: AsyncSession, user_id: int, item_id: int, equipped: bool) -> StoreItemOut:
-    item = await _get_item(db, item_id)
+    item = await _get_item(db, item_id, for_sale=False)
     owned = await db.scalar(select(UserItem).where(UserItem.user_id == user_id, UserItem.item_id == item_id))
     now = utcnow()
     if owned is None or as_utc(owned.expires_at) <= now:

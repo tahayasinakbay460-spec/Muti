@@ -87,34 +87,37 @@ def test_entry_effect_and_bubble_travel_with_user_in_room(client):
 
 # ── VIP ───────────────────────────────────────────────────────────────────────
 
-def test_vip_purchase_upgrade_items_and_daily_reward(client):
+def test_vip_purchase_points_level_up_items_and_daily_reward(client):
+    """VIP 2.0: üyelik satın alınır (VIP 1), VIP'ken harcanan coin puan olur, puanla seviye yükselir."""
     user = rich_guest(client)
     status = client.get(f"{API}/vip", headers=user).json()
-    assert status["level"] == 0 and not status["daily_reward_available"]
-    assert [t["level"] for t in status["tiers"]] == [1, 2, 3]
-
+    assert status["level"] == 0 and not status["is_member"] and [lv["level"] for lv in status["levels"]] == list(range(1, 8))
     denied = client.post(f"{API}/vip/daily-reward", headers=user)
     assert denied.status_code == 403 and denied.json()["code"] == "vip_required"
 
+    # Üye değilken harcanan coin VIP puanı kazandırmaz
+    client.post(f"{API}/gifts/send", headers=user, json={"receiver_id": 2010, "gift_id": 1})
     before = me(client, user)["coin_balance"]
-    bought = client.post(f"{API}/vip/purchase", headers={**user, **key()}, json={"level": 1}).json()
-    assert bought["coin_balance"] == before - 3000 and bought["status"]["level"] == 1
-    profile = me(client, user)
-    assert profile["vip_level"] == 1 and profile["frame"] == "frame-gold" and profile["chat_bubble"] == "bubble-neon"
+    bought = client.post(f"{API}/vip/purchase", headers={**user, **key()}).json()
+    assert bought["coin_balance"] == before - 3000
+    assert bought["status"]["level"] == 1 and bought["status"]["points"] == 0
+    assert bought["status"]["next_level_points"] == 5_000
+    assert me(client, user)["name_color"] == "name-sunset"
 
-    # Günlük ödül günde bir kez.
     reward = client.post(f"{API}/vip/daily-reward", headers=user)
-    assert reward.status_code == 200 and reward.json()["coins"] == 60
-    again = client.post(f"{API}/vip/daily-reward", headers=user)
-    assert again.status_code == 409 and again.json()["code"] == "daily_reward_claimed"
+    assert reward.status_code == 200 and reward.json()["coins"] == 30
+    assert client.post(f"{API}/vip/daily-reward", headers=user).json()["code"] == "daily_reward_claimed"
 
-    # Üst kademeye geçiş: VIP'e özel eşyalar artık alınabilir; alt kademe alınamaz.
-    client.post(f"{API}/vip/purchase", headers={**user, **key()}, json={"level": 2})
-    assert me(client, user)["vip_level"] == 2
-    assert me(client, user)["entry_effect"]["style"] == "entry-crown"
-    lower = client.post(f"{API}/vip/purchase", headers={**user, **key()}, json={"level": 1})
-    assert lower.status_code == 409 and lower.json()["code"] == "vip_higher_active"
-    assert client.post(f"{API}/store/items/8/purchase", headers={**user, **key()}, json={"days": 7}).status_code == 200
+    # VIP'ken 5.000+ coin harca → VIP 2; seviyenin eşyaları VIP ekranı açılınca takılır
+    gift = next(g for g in client.get(f"{API}/gifts", headers=user).json() if g["price"] >= 5000 and not g["is_lucky"])
+    assert client.post(f"{API}/gifts/send", headers=user, json={"receiver_id": 2010, "gift_id": gift["id"]}).status_code == 200
+    status = client.get(f"{API}/vip", headers=user).json()
+    assert status["points"] == gift["price"] and status["level"] == 2
+    profile = me(client, user)
+    assert profile["vip_level"] == 2 and profile["entry_effect"]["style"] == "entry-crown" and profile["chat_bubble"] == "bubble-neon"
+    # Uzatma: 30 gün daha (kalan sürenin üstüne), seviye korunur
+    renewed = client.post(f"{API}/vip/purchase", headers={**user, **key()}).json()["status"]
+    assert renewed["level"] == 2 and renewed["expires_at"] > status["expires_at"]
 
 
 def test_expired_vip_is_not_shown(client):

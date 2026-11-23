@@ -85,6 +85,12 @@ async def change_balance(
     # flush: satırı şimdi veritabanına gönder (henüz kalıcı değil). Aynı idempotency
     # anahtarı daha önce kullanılmışsa hata tam burada çıkar.
     await db.flush()
+    # VIP'ken harcanan coin VIP puanı kazandırır (seviye bununla yükselir). Burası bakiyeyi değiştiren
+    # tek yer olduğu için hiçbir harcama gözden kaçmaz. Döngüsel import olmasın diye burada.
+    if currency == "coin" and delta < 0:
+        from app.services import vip_service
+        if type in vip_service.POINT_TYPES:
+            await vip_service.add_points(db, user_id, -delta)
     return balance_after
 
 

@@ -21,7 +21,6 @@ import { renderStore } from './screens/store.js';
 import { renderVip } from './screens/vip.js';
 import { renderTasks } from './screens/tasks.js';
 import { renderLeaderboard } from './screens/leaderboard.js';
-import { renderFamilies, renderFamily } from './screens/families.js';
 import { renderEvents, renderEvent } from './screens/events.js';
 import { renderAgency } from './screens/agency.js';
 import { renderNotifications } from './screens/notifications.js';
@@ -49,8 +48,6 @@ const routes = [
   { pattern: /^\/tasks$/, render: renderTasks, tab: 'rooms' },
   { pattern: /^\/agency$/, render: renderAgency, tab: 'rooms' },
   { pattern: /^\/leaderboard$/, render: renderLeaderboard, tab: 'rooms' },
-  { pattern: /^\/families$/, render: renderFamilies, tab: 'rooms' },
-  { pattern: /^\/family\/(\d+)$/, render: renderFamily, tab: 'rooms' },
   { pattern: /^\/events$/, render: renderEvents, tab: 'rooms' },
   { pattern: /^\/event\/(\d+)$/, render: renderEvent, tab: 'rooms' },
   { pattern: /^\/notifications$/, render: renderNotifications },

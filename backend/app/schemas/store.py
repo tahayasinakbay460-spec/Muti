@@ -4,9 +4,9 @@ Mağaza, VIP üyelik ve hazine sandığı JSON şemaları.
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-StoreItemKind = Literal["frame", "entry_effect", "chat_bubble"]
+StoreItemKind = Literal["frame", "entry_effect", "chat_bubble", "name_color", "mic_wave", "room_theme", "badge"]
 
 
 class StoreItemBrief(BaseModel):
@@ -50,24 +50,31 @@ class EquipRequest(BaseModel):
     equipped: bool
 
 
-class VipTierOut(BaseModel):
+class VipLevelOut(BaseModel):
     level: int
-    name: str
-    price_30d: int            # coin
+    points: int               # bu seviye için gereken toplam VIP puanı
     daily_coins: int          # her gün alınabilen ödül
-    perks: list[str]          # ekranda gösterilen ayrıcalık listesi
-    items: list[StoreItemBrief]   # üyelikle birlikte verilen eşyalar
+    perks: list[str]          # bu seviyede açılan ayrıcalıklar
+    items: list[StoreItemBrief]   # bu seviyede verilen eşyalar (üyelik süresince)
 
 
 class VipStatus(BaseModel):
-    level: int                # şu an geçerli seviye (0 = VIP değil)
+    level: int                # şu an geçerli seviye (0 = üyelik yok / bitmiş)
+    saved_level: int          # üyelik bitse de saklanan seviye (yenileyince buradan devam)
+    points: int               # toplam VIP puanı (VIP'ken harcanan coin)
+    next_level_points: int | None   # bir sonraki seviye için gereken toplam puan (en üstte null)
+    is_member: bool
     expires_at: datetime | None   # null + level>0 → süresiz üyelik
     daily_reward_available: bool
-    tiers: list[VipTierOut]
+    membership_price: int
+    membership_days: int
+    vanity_id: str | None = None
+    levels: list[VipLevelOut]
 
 
-class VipPurchaseRequest(BaseModel):
-    level: Literal[1, 2, 3]
+class VanityIdRequest(BaseModel):
+    # 4-9 rakam; boş metin özel ID'yi kaldırır
+    vanity_id: str = Field(pattern=r"^(\d{4,9})?$")
 
 
 class VipPurchaseResult(BaseModel):

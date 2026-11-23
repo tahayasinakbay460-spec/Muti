@@ -89,7 +89,8 @@ def test_grant_vip_and_broadcast(client, admin):  # noqa: F811
     granted = client.post(f"{API}/admin/users/{user_id}/vip", headers=admin, json={"level": 2, "days": 7}).json()
     assert granted["user"]["vip_level"] == 2 and me(client, user)["entry_effect"]["style"] == "entry-crown"
     assert me(client, user)["coin_balance"] == 500   # para hareketi yok
-    assert client.post(f"{API}/admin/users/{user_id}/vip", headers=admin, json={"level": 4, "days": 7}).status_code == 422
+    # VIP 2.0: 7 seviye var; 8 olmaz
+    assert client.post(f"{API}/admin/users/{user_id}/vip", headers=admin, json={"level": 8, "days": 7}).status_code == 422
 
     token = user["Authorization"].removeprefix("Bearer ")
     with client.websocket_connect(f"/ws/me?token={token}") as socket:

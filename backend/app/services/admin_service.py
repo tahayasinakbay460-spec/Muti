@@ -34,7 +34,7 @@ from app.schemas.admin import (
 from app.schemas.economy import TransactionOut
 from app.services import (
     agency_service, auth_service, leaderboard_service, live_service, moderation_service, notification_service,
-    staff_service, store_service, user_service, vip_service, wallet_service,
+    staff_service, user_service, vip_service, wallet_service,
 )
 
 _banned_ids: set[int] = set()
@@ -502,8 +502,7 @@ async def grant_vip(db: AsyncSession, admin_id: int, user_id: int, level: int, d
     start = max(as_utc(user.vip_expires_at), now) if same_level else now
     expires_at = start + timedelta(days=days)
     user.vip_level, user.vip_expires_at = level, expires_at
-    for item in await db.scalars(select(StoreItem).where(StoreItem.id.in_(vip_service.VIP_TIERS[level].item_ids))):
-        await store_service.grant_item(db, user.id, item, until=expires_at)
+    await vip_service.sync_items(db, user)   # seviyeye kadar olan eşyalar üyelik bitişine kadar
     await db.commit()
     audit("vip_granted", target_id=user.id, vip_level=level, days=days)
     await staff_service.record(db, admin_id, "vip_granted", "user", user.id, f"VIP {level} · {days} gün")
@@ -531,3 +530,10 @@ async def create_agency(db: AsyncSession, admin_id: int, name: str, owner_id: in
     agency = await agency_service.create_agency(db, name, owner_id, commission_percent)
     await staff_service.record(db, admin_id, "agency_created", "agency", agency.id, f"{name} · sahibi #{owner_id}")
     return agency
+
+
+async def list_reward_items(db: AsyncSession) -> list[dict]:
+    """Etkinlik ödülü seçiminde gösterilecek bütün eşyalar (mağazadakiler ve yalnızca ödül olanlar)."""
+    rows = await db.scalars(select(StoreItem).order_by(StoreItem.kind, StoreItem.sort_order, StoreItem.id))
+    return [{"id": i.id, "kind": i.kind, "name": i.name, "emoji": i.emoji, "style": i.style, "is_sold": i.is_active}
+            for i in rows]

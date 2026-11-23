@@ -158,6 +158,54 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 
 # Kayıtlar
 
+## 2026-11-23 (7) — Aile kaldırıldı, VIP 2.0 (seviye puanla yükselir, ayrıcalıklar), oda teması yeniden
+
+**Amaç:** Kullanıcı aileyi gereksiz buldu (ajans var). Xena benzeri VIP: önce VIP alınır, sonra seviye yükselir; oda teması VIP'e bağlı olsun (hazır tema, kendi fotoğrafı yükseldikçe). Araştırma ve kararlar `PLAN.md`.
+
+**Aile kaldırıldı:** `family_service`, aile uçları ve şemaları, `FAMILY_MESSAGE` olayı, sıralamadaki "families" türü, etkinlikteki `family_gifts`, `UserOut.family` rozeti, profil başarısı "Aile Ferdi", örnek veri, aile testleri; frontend `families.js`, rotalar, API metotları, isim yanındaki aile rozetleri, panel kullanıcı tablosu sütunu. CP korunuyor: `models/family.py` → `models/couple.py`. Migration `remove_families` (önce `family_members`, sonra `families`: PostgreSQL yabancı anahtar sırası elle düzeltildi). Canlıda varsa aile verisi silinir.
+
+**VIP 2.0 (backend):**
+- `vip_service` baştan: tek üyelik (`MEMBERSHIP_PRICE` 3.000 coin / 30 gün) → VIP 1. VIP'ken harcanan coin (`POINT_TYPES`: hediye, mağaza, çark, kırmızı zarf, ücretli arama, VIP uzatma) `User.vip_points`; eşikler 0 / 5k / 20k / 50k / 120k / 300k / 800k → VIP 1-7. Puan ve seviye düşmez; üyelik bitince ayrıcalıklar durur, yenileyince devam. Puanı `wallet_service.change_balance` içinden `vip_service.add_points` yazar (tek komut, üyelik yoksa yazmaz).
+- Seviye eşyaları stil adıyla (`level_item_styles`, `sync_items`): isim rengi, taç girişi, neon balon, kraliyet çerçevesi, tam ekran ejderha, altın isim. Günlük ödül seviyeye göre 30-800 coin.
+- Ayrıcalıklar (`PERKS`, sunucuda denetlenir): oda teması VIP 2 / hareketli VIP 3 (`ROOM_THEMES`, `PATCH /rooms/{id}` `theme`), kendi oda arka planı VIP 4 (`background_url`, yeni yükleme türü `room_background`, yalnızca kendi yüklediği), GIF avatar/arka plan VIP 6 (medyada GIF tanıma), atılmama VIP 5 ve susturulmama VIP 7 (yalnızca oda sahibi yapabilir; `vip_protected`), gizli profil ziyareti VIP 5, özel ID VIP 7 (`User.vanity_id` benzersiz, gerçek bir ID ile çakışamaz; `PUT /vip/vanity-id`).
+- `VipStatus` yeni alanlar (puan, sonraki seviye, saklı seviye, seviye listesi); `POST /vip/purchase` artık gövdesiz. Panelden VIP verme 1-7.
+- Mağazada oda teması satışı kapandı (`ensure_extra_items` var olanları da satıştan kaldırır).
+- Migration `vip_points_vanity_id_room_theme`.
+
+**Frontend:** yeni VIP ekranı (üyelik kartı, ilerleme çubuğu, 7 seviyenin ayrıcalıkları kilitli/açık, günlük ödül, VIP 7'de özel ID formu); oda arka planı = yüklenen görsel ya da hazır tema (`backdropHtml`), 6 tema CSS (Kuzey Işıkları, Gece Şehri, Sahil; hareketli: Galaksi, Neon Kulüp, Yağmurlu Gece); oda ayarlarında VIP kilitli tema seçici + arka plan yükleme; VIP 3+ odaya girişte altın duyuru; profilde özel ID; GIF seçilince küçültülmüyor (animasyon korunur).
+
+**Doğrulama:** `pytest` 167/167, kapsam %95, ruff temiz. Yeni `tests/test_vip_perks.py` (3), VIP testleri yeniden yazıldı. `node --test` 42/42. Yerel `app.db`'ye yeni kolonlar elle eklendi. Tarayıcıda denenmedi.
+
+**Açık kalanlar:** Animasyonlar (ayrı çalışma, PLAN.md 4). VIP'e özel hediyeler (Xena'da var) yok. Oda teması önizlemesi tarayıcıda görülmedi.
+
+## 2026-11-23 (6) — Etkinlik 2.0, sıralama ödülleri, yeni mağaza eşyaları, kırmızı zarf, şans çarkı, şifreli oda, oda seviyesi, hediye duvarı
+
+**Amaç:** Kullanıcı "eksik özelliklerin hepsi" dedi (PLAN.md A-D). Özel ID ve rastgele eşleşme sonraya kaldı (aşağıda).
+
+**A. Etkinlik 2.0 + sıralama ödülleri (backend):**
+- `Event`: `gift_id`, `prizes` (sıra aralığı → coin ve/veya eşya + gün), `goal` + `goal_prize` (hedefe ulaşan herkes). Türler: `gifts_sent`, `gifts_received`, `gift_count` (belirli hediye adedi), `room_gifts` (ödül oda sahibine), `family_gifts` (ödül aile reisine). Eski `rewards` (coin listesi) okunmaya devam ediyor.
+- `event_service` yeniden yazıldı: `finalize` (sıra + hedef ödülleri, idempotency anahtarları `event:<id>:r<sıra>` / `:goal`), `finalize_due`, panel için `admin_list/create/update/delete` (kurallar: tarih, hediye seçimi, çakışan sıra, boş ödül, hedef yalnızca kişi türlerinde; dağıtılmış etkinlik değiştirilemez/silinemez; `staff_service.record` + audit).
+- Panel uçları: `GET/POST /admin/events`, `PUT/DELETE /admin/events/{id}`, `GET /admin/reward-items`; yeni yetki `events.manage` (yalnızca admin rolünde).
+- `leaderboard_service`: `gift_count` puanı, `room_scores` / `family_scores`, haftalık ödül `award_last_week` (geçen haftanın Zengin + Çekici ilk 3'ü: 20.000 / 10.000 / 5.000 coin + 7 günlük altın/gümüş/bronz çerçeve), `recent_winners`. Yeni tablo `leaderboard_awards` (hafta+tür+sıra benzersiz → bir kez). Uç `GET /leaderboards/winners`.
+- `app/jobs.py` (yeni): dakikada bir biten etkinlikleri dağıtır, haftalık ödülü verir, süresi dolan kırmızı zarfları iade eder. `BACKGROUND_JOBS` ayarı (testlerde kapalı, testler `client.portal.call(jobs.run_once)` ile çağırır).
+- Ödül eşyaları satılmaz (`is_active=False`); **hata düzeltmesi:** `store_service.set_equipped` satışta olmayan eşyayı "bulunamadı" diye reddediyordu, kazanan ödül çerçevesini takamazdı → takarken yalnızca sahiplik kontrol ediliyor.
+
+**B. Mağaza:** yeni türler `name_color` (renkli isim), `mic_wave` (konuşurken koltukta dönen halka), `room_theme` (sahibinin odalarının arka planı), `badge` (isim yanında rozet; profilde rozet duvarı), tam ekran giriş efekti (`entry-full-*` stili). `UserOut`'a `name_color`, `mic_wave`, `room_theme`, `badge`. `catalog_service.EXTRA_ITEMS` + `ensure_extra_items` (katalog doluyken de eksikleri ekler: canlıdaki veritabanına da gelir).
+
+**C. Oda canlılığı:**
+- Kırmızı zarf: tablolar `red_packets`, `red_packet_claims` (`models/fun.py`), `red_packet_service` (5 sn sonra açılır, pay "kalan ortalamanın en fazla 2 katı", tek komutla düşme + yeniden deneme, kişi başı bir kez, 3 dk sonra kalan iade, idempotency). Uçlar `POST/GET /rooms/{id}/red-packets`, `POST .../{pid}/claim`. Olaylar `room:red_packet`, `room:red_packet_claimed`.
+- Şans çarkı: `wheel_service` (100 coin, 8 dilim, coin dönüşü ~%78 + çerçeve; sunucu çeker; aynı istek iki kez çevirmez). Uçlar `GET /wheel`, `POST /wheel/spin`.
+- Oda seviyesi: `room_service.room_level` (odada bugüne kadar gönderilen hediye toplamı → Lv.1-10), `RoomOut.level/gift_total/next_level_at`.
+- Şifreli oda + hoş geldin mesajı: `Room.password_hash` (bcrypt), `Room.welcome_message`; `PATCH /rooms/{id}` `password` ("" kaldırır) ve `welcome_message`; `POST /rooms/{id}/unlock` (10 dk'da 5 yanlış deneme sınırı); WebSocket girişinde şifre kontrolü (kapanış kodu 4423); sahip ve yöneticiler şifresiz.
+
+**D. Sosyal:** profilde hediye duvarı `GET /users/{id}/gift-wall` (defterden, tür başına adet).
+
+**Frontend:** etkinlik ekranı (ödül tablosu, hedef çubuğu, oda/aile sıralaması), sıralamada haftalık ödül şeridi + geçen haftanın kazananları, panelde "Etkinlikler" sayfası, mağazada 4 yeni sekme, `ui.userName` (renkli isim + rozet: oda sohbeti, koltuk, yayın sohbeti, profil), oda teması katmanı, tam ekran giriş, `red-packets.js` (zarf yığını + bırakma paneli), `wheel.js` (SVG çark), şifre kapısı ekranı, oda ayarlarında şifre + hoş geldin mesajı, başlıkta Lv. rozeti, profilde rozet ve hediye duvarı. Özelleştir panellerine kırmızı zarf + şans çarkı.
+
+**Doğrulama:** `pytest` 167/167, kapsam %95, ruff temiz. Yeni testler: `test_events.py` (4), `test_store_extra.py` (2), `test_fun.py` (5). 3 Alembic migration'ı (`event_prizes_and_leaderboard_awards`, `red_packets_room_password_welcome`). `node --test` 42/42. Tarayıcıda denenmedi.
+
+**Açık kalanlar:** Yerel `backend/app.db` eski şemada kalır (otomatik oluşturma var olan tabloya kolon eklemez) → silinmeli ya da `alembic stamp 8cd346dc3a12 && alembic upgrade head`. Özel ID (güzel numara) ve rastgele sesli eşleşme yapılmadı (eşleşme yabancılar arası sesli görüşme: yaş kapısı ve şikâyet akışı ayrıca düşünülmeli). Telefonda deneme.
+
 ## 2026-11-23 (5) — Alt çubuk ikonları, maskot avatar, profil kapağı, fotoğraf büyütücü, Anılar paylaş düğmesi
 
 **Amaç:** Kullanıcı daha özgün ve modern bir görünüm istedi; yeni hesaplara insan fotoğrafı yerine maskot avatar; profilde kapak fotoğrafı; fotoğraflara dokununca büyütme; Anılar'daki kalem simgesi yerine daha iyisi.

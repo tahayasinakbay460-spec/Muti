@@ -25,6 +25,7 @@ PERMISSIONS: dict[str, str] = {
     "rooms.manage": "Odaları görme ve kapatma",
     "messages.read": "Özel mesaj ve oda sohbeti okuma",
     "catalog.manage": "Hediye ve coin paketi fiyatları",
+    "events.manage": "Etkinlik oluşturma, düzenleme, silme (ödüller dahil)",
     "agencies.manage": "Ajans kurma",
     "agencies.settle": "Ajans ay sonu komisyonunu ödeme",
     "dealers.manage": "Coin bayisi tanımlama, askıya alma, stok yükleme",

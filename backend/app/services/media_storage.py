@@ -24,7 +24,7 @@ from app.core.config import BACKEND_DIR, settings
 # Depodaki anahtar biçimi: "voice/<32 onaltılık karakter>.<uzantı>" (sesli mesaj),
 # "images/<...>.<uzantı>" (fotoğraf) ya da "music/<...>.<uzantı>" (oda müziği). Başka bir şeye izin yok.
 KEY_PATTERN = re.compile(
-    r"^(voice/[0-9a-f]{32}\.(webm|ogg|m4a)|images/[0-9a-f]{32}\.(jpg|png|webp)|music/[0-9a-f]{32}\.(mp3|m4a|ogg))$"
+    r"^(voice/[0-9a-f]{32}\.(webm|ogg|m4a)|images/[0-9a-f]{32}\.(jpg|png|webp|gif)|music/[0-9a-f]{32}\.(mp3|m4a|ogg))$"
 )
 
 

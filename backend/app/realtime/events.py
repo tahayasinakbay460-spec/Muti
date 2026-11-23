@@ -34,6 +34,8 @@ ROOM_PK_UPDATED = "room:pk_updated"            # { pk }  (başladı / puan deği
 ROOM_MEDIA_UPDATED = "room:media_updated"      # { media | null }  (birlikte izleme)
 ROOM_KARAOKE_UPDATED = "room:karaoke_updated"  # { karaoke: { singer, queue } }
 LIVE_GUEST_INVITE = "live:guest_invite"        # { room_id, from }  (kişiye özel: yayına konuk daveti)
+ROOM_RED_PACKET = "room:red_packet"            # { packet }  (odaya kırmızı zarf bırakıldı)
+ROOM_RED_PACKET_CLAIMED = "room:red_packet_claimed"  # { packet_id, user, coins, remaining_count }
 ROOM_MUSIC_UPDATED = "room:music_updated"      # { music | null }  (oda/yayın müziği)
 ROOM_CAMERA_UPDATED = "room:camera_updated"    # { camera: { user_id, started_at } | null, reason }  (kameralı yayın)
 GAME_DUEL_UPDATED = "game:duel_updated"        # { table }  (iki kişilik masa durumu)
@@ -43,7 +45,6 @@ ERROR = "error"                                # { code, detail }  (yalnızca ha
 # Kişiye özel kanal (/ws/me)
 MESSAGE_NEW = "message:new"                    # { conversation_id, sender, message }
 NOTIFICATION_NEW = "notification:new"          # { id, type, text, actor, data, ... }  (bkz. notification_service)
-FAMILY_MESSAGE = "family:message"              # { family_id, message }  (aile üyelerine)
 COUPLE_UPDATED = "couple:updated"              # {}  (CP teklifi geldi / kabul edildi / ayrılık; istemci yeniden yükler)
 PING = "ping"                                  # istemci → sunucu: "hâlâ buradayım" (çevrimiçi durumu)
 # Birebir arama (bkz. services/call_service.py)
@@ -60,6 +61,7 @@ CALL_SIGNAL = "call:signal"
 CLOSE_UNAUTHORIZED = 4401    # token yok/geçersiz → token yenile ya da giriş yap
 CLOSE_BANNED = 4403          # odadan atıldı, yasak süresi dolmadı → odaya girme
 CLOSE_ROOM_NOT_FOUND = 4404  # oda yok ya da kapatılmış (oda sahibi odayı kapatınca da bu kod)
+CLOSE_PASSWORD_REQUIRED = 4423  # şifreli oda, şifre çözülmedi → önce POST /rooms/{id}/unlock
 CLOSE_REPLACED = 4409       # aynı hesap başka cihazdan odaya girdi → yeniden bağlanma
 
 # Sesli görüşme (yalnızca mesh sağlayıcıda; bkz. app/voice/mesh.py).

@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import utcnow
 from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.core.logs import audit
+from app.core.security import hash_password
 from app.models import Room, RoomMember, RoomMessage
 from app.realtime import events
 from app.realtime.duels import duels
@@ -25,7 +26,7 @@ from app.realtime.hub import room_hub
 from app.realtime.state import room_state
 from app.schemas.room import RoomMemberOut, RoomOut, RoomUpdateRequest
 from app.services import (
-    activity_service, live_service, media_service, music_service, notification_service, room_service, treasure_service, user_service,
+    activity_service, live_service, media_service, music_service, notification_service, vip_service, room_service, treasure_service, user_service,
 )
 from app.services.room_service import ADMIN, HOST, LISTENER, ROLE_RANK
 from app.voice import voice_provider
@@ -49,6 +50,16 @@ async def _require_outranks(db: AsyncSession, room: Room, actor_id: int, actor_r
     if ROLE_RANK[actor_role] <= ROLE_RANK[target_role]:
         raise ForbiddenError("Bu kişi üzerinde yetkin yok.", code="target_outranks_you")
     return target_role
+
+
+async def _vip_protected(db: AsyncSession, room: Room, actor_id: int, target_id: int, perk: str, what: str) -> None:
+    """VIP korumaları: yüksek VIP'i yalnızca oda sahibi atabilir / susturabilir (yöneticiler yapamaz)."""
+    if actor_id == room.host_id:
+        return
+    target = await user_service.get_user(db, target_id)
+    if vip_service.has_perk(target, perk):
+        raise ForbiddenError(f"Bu kişi VIP {vip_service.PERKS[perk]}+ üye: onu yalnızca oda sahibi {what}.",
+                             code="vip_protected")
 
 
 async def _moderate(db: AsyncSession, room_id: int, actor_id: int, target_id: int) -> Room:
@@ -208,6 +219,8 @@ async def set_mic_blocked(db: AsyncSession, actor_id: int, room_id: int, target_
     (bkz. app/voice/).
     """
     room = await _moderate(db, room_id, actor_id, target_id)
+    if blocked:
+        await _vip_protected(db, room, actor_id, target_id, "anti_mute", "susturabilir")
     await room_state.set_mic_blocked(room.id, target_id, blocked)
     await room_service.publish_seats(db, room)
     audit("room_mic_block", room_id=room.id, target_id=target_id, blocked=blocked)
@@ -217,6 +230,8 @@ async def set_mic_blocked(db: AsyncSession, actor_id: int, room_id: int, target_
 async def set_chat_mute(db: AsyncSession, actor_id: int, room_id: int, target_id: int, minutes: int | None) -> None:
     """Kişiyi `minutes` dakika sohbete yazamaz yapar. None: susturmayı kaldırır."""
     room = await _moderate(db, room_id, actor_id, target_id)
+    if minutes:
+        await _vip_protected(db, room, actor_id, target_id, "anti_mute", "susturabilir")
     seconds = minutes * 60 if minutes else None
     await room_state.mute_chat(room.id, target_id, seconds)
     audit("room_chat_mute", room_id=room.id, target_id=target_id, minutes=minutes)
@@ -258,6 +273,7 @@ async def kick_from_room(db: AsyncSession, actor_id: int, room_id: int, target_i
     boyunca odaya geri giremez.
     """
     room = await _moderate(db, room_id, actor_id, target_id)
+    await _vip_protected(db, room, actor_id, target_id, "anti_kick", "odadan atabilir")
 
     await room_state.ban_from_room(room.id, target_id, KICK_BAN_SECONDS)
     if await room_state.leave_seat(room.id, target_id):
@@ -280,6 +296,32 @@ async def update_room(db: AsyncSession, actor_id: int, room_id: int, data: RoomU
     changes = data.model_dump(exclude_unset=True)
     # `null` gönderilen alanları yok say: bu alanların hiçbiri boş bırakılamaz.
     changes = {field: value for field, value in changes.items() if value is not None}
+    # Oda arka planı: hazır tema ya da kendi yüklediği görsel. Yetkiyi ayarı yapanın VIP seviyesi belirler.
+    if "theme" in changes or "background_url" in changes:
+        actor = await user_service.get_user(db, actor_id)
+        theme = changes.pop("theme", None)
+        if theme is not None:
+            if theme and theme not in room_service.ROOM_THEMES:
+                raise AppError("Böyle bir tema yok.", code="invalid_theme")
+            if theme:
+                animated = room_service.ROOM_THEMES[theme][1]
+                vip_service.require_perk(actor, "room_theme_animated" if animated else "room_theme_basic",
+                                         "Hareketli oda teması" if animated else "Oda teması")
+            room.theme = theme or None
+        background = changes.pop("background_url", None)
+        if background is not None:
+            if background:
+                vip_service.require_perk(actor, "room_background_upload", "Kendi oda arka planını yüklemek")
+                if not await media_service.is_own_upload(db, actor_id, background, ("room_background",)):
+                    raise AppError("Bu arka plan seçilemez.", code="invalid_background")
+                if background.endswith(".gif"):
+                    vip_service.require_perk(actor, "gif_media", "Hareketli (GIF) arka plan")
+            room.background_url = background or None
+    # Şifre düz metin saklanmaz: "" kaldırır, 4-6 hane bcrypt özetiyle saklanır
+    password = changes.pop("password", None)
+    if password is not None:
+        room.password_hash = await hash_password(password) if password else None
+        audit("room_password_changed", room_id=room.id, locked=bool(password))
     # Kapak yalnızca bu kişinin oda kapağı olarak yüklediği fotoğraf olabilir (ya da odanın şu anki kapağı)
     if "cover_url" in changes and changes["cover_url"] != room.cover_url \
             and not await media_service.is_own_upload(db, actor_id, changes["cover_url"], ("room_cover",)):
@@ -292,6 +334,8 @@ async def update_room(db: AsyncSession, actor_id: int, room_id: int, data: RoomU
     await room_hub.publish(room.id, events.ROOM_UPDATED, {
         "title": room.title, "category": room.category, "cover_url": room.cover_url,
         "announcement": room.announcement, "free_seating": room.free_seating,
+        "welcome_message": room.welcome_message, "is_locked": room.password_hash is not None,
+        "theme": room.theme, "background_url": room.background_url,
     })
     return await _snapshot(db, room, actor_id)
 

@@ -261,3 +261,10 @@ export function openPhotoViewer(src) {
   document.querySelector('.device').appendChild(viewer);
   return { close };
 }
+
+
+// Kullanıcının adı: takılı "renkli isim" (mağaza) varsa degrade, takılı rozet varsa yanında emojisi.
+export function userName(user) {
+  const badge = user.badge ? ` <span class="name-badge" title="${esc(user.badge.name)}">${user.badge.emoji}</span>` : '';
+  return `<span class="uname ${esc(user.name_color || '')}">${esc(user.display_name)}</span>${badge}`;
+}

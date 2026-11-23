@@ -1,4 +1,4 @@
-// Sıralama: zenginler, çekiciler, odalar, aileler × bugün, bu hafta, bu ay
+// Sıralama: zenginler, çekiciler, odalar × bugün, bu hafta, bu ay
 import { api } from '../api.js';
 import { esc, icon, framedAvatar, formatCoins } from '../ui.js';
 
@@ -6,23 +6,28 @@ const KINDS = [
   { id: 'rich', label: 'Zenginler', unit: '🪙' },
   { id: 'charm', label: 'Çekiciler', unit: '💎' },
   { id: 'rooms', label: 'Odalar', unit: '🪙' },
-  { id: 'families', label: 'Aileler', unit: '🪙' },
 ];
+// Her pazartesi geçen haftanın Zengin ve Çekici ilk 3'üne verilen ödül (sunucu: leaderboard_service.WEEKLY_PRIZES)
+const WEEKLY_PRIZES = [
+  { medal: '🥇', coins: 20000, frame: 'Altın' },
+  { medal: '🥈', coins: 10000, frame: 'Gümüş' },
+  { medal: '🥉', coins: 5000, frame: 'Bronz' },
+];
+
 const PERIODS = [
   { id: 'day', label: 'Bugün' },
   { id: 'week', label: 'Bu hafta' },
   { id: 'month', label: 'Bu ay' },
 ];
 
-// Sıradaki öğenin görseli, adı ve tıklayınca gideceği yer (kişi, oda ya da aile)
+// Sıradaki öğenin görseli, adı ve tıklayınca gideceği yer (kişi ya da oda)
 function describe(entry) {
   if (entry.user) {
-    return { href: `#/profile/${entry.user.id}`, image: framedAvatar(entry.user, 'avatar-md'), name: entry.user.display_name, badge: entry.user.family?.badge };
+    return { href: `#/profile/${entry.user.id}`, image: framedAvatar(entry.user, 'avatar-md'), name: entry.user.display_name };
   }
   if (entry.room) {
     return { href: `#/room/${entry.room.id}`, image: `<img class="avatar avatar-md board-cover" src="${esc(entry.room.cover_url)}" alt="" />`, name: entry.room.title };
   }
-  return { href: `#/family/${entry.family.id}`, image: `<span class="board-badge">${esc(entry.family.badge)}</span>`, name: entry.family.name };
 }
 
 function podium(entries, unit) {
@@ -49,7 +54,7 @@ function row(entry, unit, extraClass = '') {
     <a class="board-row ${extraClass}" href="${d.href}">
       <span class="board-rank">${entry.rank}</span>
       ${d.image}
-      <span class="member-info"><b>${esc(d.name)} ${d.badge ? `<span class="family-chip">${esc(d.badge)}</span>` : ''}</b></span>
+      <span class="member-info"><b>${esc(d.name)}</b></span>
       <b class="board-score">${unit} ${formatCoins(entry.score)}</b>
     </a>`;
 }
@@ -66,15 +71,41 @@ export async function renderLeaderboard(root, { query }) {
     </header>
     <div class="segmented board-kinds">${KINDS.map((k) => `<button data-kind="${k.id}">${k.label}</button>`).join('')}</div>
     <div class="chips board-periods">${PERIODS.map((p) => `<button class="chip" data-period="${p.id}">${p.label}</button>`).join('')}</div>
+    <div id="weekly"></div>
     <div id="board"></div>`;
   const boardEl = root.querySelector('#board');
+  const weeklyEl = root.querySelector('#weekly');
   let requestId = 0;
+  let winners = null;   // geçen haftaların kazananları (bir kez çekilir)
+
+  // Zengin / Çekici'de: haftalık ödül şeridi + geçen haftanın ilk 3'ü
+  function paintWeekly() {
+    if (kind !== 'rich' && kind !== 'charm') {
+      weeklyEl.innerHTML = '';
+      return;
+    }
+    const last = (winners || []).filter((w) => w.kind === kind);
+    const week = last[0]?.week;
+    weeklyEl.innerHTML = `
+      <div class="weekly-prizes">
+        <b>Her pazartesi haftanın ilk 3'ü ödül alır</b>
+        <div>${WEEKLY_PRIZES.map((p) => `<span>${p.medal} 🪙 ${formatCoins(p.coins)} + ${p.frame} çerçeve</span>`).join('')}</div>
+      </div>
+      ${week ? `
+        <div class="weekly-winners">
+          <small>Geçen haftanın kazananları</small>
+          <div>${last.filter((w) => w.week === week).map((w) => `
+            <a href="#/profile/${w.user.id}">${['🥇', '🥈', '🥉'][w.rank - 1]} ${framedAvatar(w.user, 'avatar-sm')}<span>${esc(w.user.display_name)}</span></a>`).join('')}
+          </div>
+        </div>` : ''}`;
+  }
 
   async function load() {
     root.querySelectorAll('[data-kind]').forEach((b) => b.classList.toggle('is-active', b.dataset.kind === kind));
     root.querySelectorAll('[data-period]').forEach((b) => b.classList.toggle('is-active', b.dataset.period === period));
     const id = ++requestId;
     boardEl.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+    paintWeekly();
     const board = await api.getLeaderboard(kind, period);
     if (id !== requestId) return;
     const unit = KINDS.find((k) => k.id === kind).unit;
@@ -92,6 +123,7 @@ export async function renderLeaderboard(root, { query }) {
     if (periodBtn) period = periodBtn.dataset.period;
     if (kindBtn || periodBtn) load();
   });
+  api.getWeeklyWinners().then((list) => { winners = list; paintWeekly(); }).catch(() => {});
   await load();
 }
 

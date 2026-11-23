@@ -24,9 +24,12 @@ from app.schemas.dealer import (
     DealerAdminDetail, DealerAdminOut, DealerCreateRequest, DealerStockRequest, DealerUpdateRequest,
 )
 from app.schemas.economy import RevenueRates
+from app.schemas.engagement import AdminEventOut, EventWrite
 from app.schemas.host import HostApplicationAdminOut, HostReviewRequest, HostRevokeRequest
 from app.routers.economy import IdempotencyKey
-from app.services import admin_service, agency_service, dealer_service, host_service, revenue_service, staff_service
+from app.services import (
+    admin_service, agency_service, dealer_service, event_service, host_service, revenue_service, staff_service,
+)
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -309,3 +312,33 @@ async def load_dealer_stock(
     return await dealer_service.load_stock(
         db, staff.user.id, user_id, data.coins, data.paid_kurus, data.payment_ref, idempotency_key,
     )
+
+
+# ── Etkinlikler (kampanyalar) ─────────────────────────────────────────────────
+
+@router.get("/events", response_model=list[AdminEventOut])
+async def list_events(_staff: Staff("events.manage"), db: DbSession):
+    return await event_service.admin_list(db)
+
+
+@router.post("/events", response_model=AdminEventOut, status_code=status.HTTP_201_CREATED)
+async def create_event(data: EventWrite, staff: Staff("events.manage", recent_auth=True), db: DbSession):
+    """Ödüllü etkinlik açar. Ödüller etkinlik bitince sunucunun dakikalık işiyle bir kez dağıtılır."""
+    return await event_service.admin_create(db, staff.user.id, data)
+
+
+@router.put("/events/{event_id}", response_model=AdminEventOut)
+async def update_event(event_id: int, data: EventWrite, staff: Staff("events.manage", recent_auth=True), db: DbSession):
+    return await event_service.admin_update(db, staff.user.id, event_id, data)
+
+
+@router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_event(event_id: int, staff: Staff("events.manage", recent_auth=True), db: DbSession):
+    await event_service.admin_delete(db, staff.user.id, event_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/reward-items")
+async def list_reward_items(_staff: Staff("events.manage"), db: DbSession):
+    """Etkinlik ödülü olarak seçilebilecek eşyalar (satılanlar + yalnızca ödül olanlar)."""
+    return await admin_service.list_reward_items(db)

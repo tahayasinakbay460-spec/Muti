@@ -12,9 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import utcnow
 from app.core.timefmt import as_utc, days_since
-from app.models import FamilyMember, Follow, Moment, ProfileVisit, Room, Transaction, User, UserBlock
+from app.models import Follow, Moment, ProfileVisit, Room, Transaction, User, UserBlock
 from app.schemas.user import Achievement, ProfileExtras, ProfileStats, UserOut, VisitorOut
-from app.services import user_service
+from app.services import user_service, vip_service
 
 LIST_LIMIT = 100
 
@@ -28,6 +28,10 @@ async def record_visit(db: AsyncSession, visitor_id: int, visited_id: int) -> No
     Kendi profilime bakmam ve aramızda engel varsa sayılmaz.
     """
     if visitor_id == visited_id or await user_service.is_blocked_between(db, visitor_id, visited_id):
+        return
+    # VIP 5+: gizli ziyaret (ziyaretçiler listesinde görünmez)
+    visitor = await user_service.get_user(db, visitor_id)
+    if vip_service.has_perk(visitor, "hidden_visit"):
         return
     now = utcnow()
     touched = await db.execute(
@@ -145,7 +149,6 @@ async def get_profile_extras(db: AsyncSession, user_id: int) -> ProfileExtras:
     """
     user = await user_service.get_user(db, user_id)
     stats = await _stats(db, user_id)
-    in_family = await db.scalar(select(FamilyMember.user_id).where(FamilyMember.user_id == user_id)) is not None
     joined = days_since(user.created_at)
 
     checks = [
@@ -156,7 +159,6 @@ async def get_profile_extras(db: AsyncSession, user_id: int) -> ProfileExtras:
         ("level_20", "Deneyimli", "⚡", *_progress(user.level, 20, "seviye")),
         ("loyal", "Sadık Üye", "📅", *_progress(joined, 100, "gün")),
         ("host", "Oda Sahibi", "🎙️", *_progress(stats.rooms_count, 1, "oda")),
-        ("family", "Aile Ferdi", "🛡️", "Bir aileye katıl", in_family),
         ("vip", "VIP", "👑", "VIP üye ol", user.active_vip_level() > 0),
     ]
     achievements = [

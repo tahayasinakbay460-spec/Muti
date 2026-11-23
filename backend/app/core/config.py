@@ -80,6 +80,9 @@ class Settings(BaseSettings):
     # (yönetici yalnızca ADMIN_USERNAME/ADMIN_PASSWORD). Koltuklar boş başlar (sahte kalabalık yok).
     # Gerçek kullanıcılara açılırken false yapılır.
     showcase_data: bool = False
+    # Sunucudaki dakikalık arka plan işleri (biten etkinliğin ödülü, haftalık sıralama ödülü).
+    # Testlerde kapalı: testler bu işleri kendisi çağırır.
+    background_jobs: bool = True
     # Canlıda ilk yönetici hesabı. Parola koda/repoya yazılmaz, yalnızca sunucudaki ortam
     # değişkeninden (Railway → Variables) okunur. Hesap yoksa açılışta oluşturulur.
     admin_username: str = ""
