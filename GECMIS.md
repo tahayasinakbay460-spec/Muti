@@ -9,6 +9,8 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
+**2026-11-24 (2) — (commit'lenmedi) Hızlı oyun 1. aşama: eşleşme + bot + istatistik/Elo (Dört Bağla, Taş-Kağıt-Makas).** Ana sayfadaki kartlar `#/play/:oyun` ekranına gider: lobi → rakip aranıyor → maç → sonuç. 12 sn'de rakip çıkmazsa Muti Bot. Oyunlar ücretsiz (kullanıcı kararı). 180 backend (%95) + 46 frontend testi geçiyor; tarayıcıda bota karşı ve iki hesap birbirine karşı denendi. Sırada: Ludo (PLAN.md 2. aşama).
+
 **2026-11-24 — (commit'lenmedi) Animasyon sistemi: hediye ve giriş animasyonları panelden yönetiliyor (Lottie + SVGA 2.x + isteğe bağlı mp3).** Panel → Animasyonlar: yükle, önizle, ses ekle, hediyeye / giriş efektine bağla. 15 başlangıç animasyonu LottieFiles'tan ücretsiz (Lottie Simple License), hediyelere ve giriş efektlerine bağlı. Odada ve canlı yayında ortak oynatıcı `js/fx/`. 172 backend testi (%95) + 46 frontend testi geçiyor, tarayıcıda denendi. Sırada: oyunlar (eşleşme, rakip arama); güvenlik en sona.
 
 **2026-11-23 (2) — (commit'lenmedi) Aramada/canlıda görüntünün kendiliğinden durması düzeltildi (`voice/playback.js`).** **2026-11-23 — (commit'lenmedi) Canlı yayın ve aramalar küçültülebiliyor; oda/yayın/arama için sağ altta kare mini pencere.** Tarayıcıda denenmesi bekleniyor.
@@ -159,6 +161,22 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 ---
 
 # Kayıtlar
+
+## 2026-11-24 (2) — Hızlı oyun: eşleşme, bot, istatistik (1. aşama)
+
+**Amaç:** Kullanıcı oyunlarda eşleşme / rakip arama istedi. Kararlar: ücretsiz (kazanılan coin hediyeyle elmasa → paraya dönerdi, kullanıcı kendisi fark etti), bot olsun, önce eşleşme altyapısı mevcut iki oyunla, sonra Ludo. Unity yok (HTML5). Plan `PLAN.md`.
+
+**Backend:**
+- `app/games/` — oyun motorları (yalnızca kurallar, ağ/DB yok): `base.py` sözleşme (`new_state`, `to_move`, `apply` → `Outcome`, `on_timeout`, `view` = gizli bilgiyi saklar, `bot_move`), `connect4.py` (kazanan dörtlü hücreleri, bot: kazan → engelle → rakibe kazanç bırakma → orta, %25 rastgele), `rps.py` (seçim rakipten gizli, en fazla 9 tur). Yeni oyun = yeni motor + `ENGINES`.
+- `realtime/play.py` — `PlayManager`: oyun başına bekleme sırası, puan penceresi (150 + 50/sn) ile eşleşme, `BOT_AFTER_SECONDS=12` sonra bot (`id` negatif, `is_bot`), koltuklar rastgele, hamle süresi (motorun `move_seconds`; TKM'de biri seçince diğerinin süresi uzamaz), sürüm (`version`) ile eski zamanlayıcı/bot görevleri geçersiz olur, `leave` = hükmen, `resume`, son bağlantı kopunca sıradan çıkar. DEMO: bellek içi.
+- Kanal `/ws/me` (yeni olaylar `play:queue/cancel/move/leave/resume` → `play:queued/state/cancelled/idle/error`), olay sınırı 40/10 sn.
+- Tablolar `game_results` (maç × oyuncu) ve `game_stats` (kişi × oyun, Elo 1000'den, K=32; bota karşı puan değişmez) — migration `1e4418694ae8`. `game_service` (`record_match`, `list_games`, `leaderboard`), router `games` (`GET /games`, `GET /games/{oyun}/leaderboard`).
+
+**Frontend:** `js/screens/play.js` (`#/play/:oyun`: lobi + istatistik + sıralama, radar animasyonlu arama ekranı + sayaç, oyuncu kartları + süre çubuğu, Pes et (iki dokunuş), sonuç kartı + konfeti + puan değişimi, Tekrar oyna; bağlantı geri gelince `play:resume`), `js/games/views.js` (Dört Bağla tahtası: taş düşme + kazanan dörtlü parlama; TKM: skor, açılan seçimler, seçim düğmeleri), ana sayfada Dört Bağla / TKM "Hızlı oyna" etiketiyle oyun ekranına gider. Oda içindeki masalar değişmedi (3. aşamada aynı motora geçecek).
+
+**Doğrulama:** `pytest` 180/180, kapsam %95 (`play.py` %95), ruff temiz; yeni `tests/test_play.py` (8: motor kuralları, bot kazanır/keser, TKM gizlilik, Elo, iki kişi eşleşip oynar + istatistik + sıralama, bot gelir + puan değişmez, iptal/resume/pes/süre dolumu). `node --test` 46/46. Tarayıcıda (ayrı port 8100 + geçici veritabanı; kullanıcının açık backend'ine dokunulmadı): bota karşı Dört Bağla baştan sona, Muti ↔ Mert TKM eşleşmesi (seçim gizli, +16 / −16), konsol hatası yok.
+
+**Açık kalanlar:** Ludo (2. aşama). Oda masalarının aynı motora geçmesi. Kazanana ödül (XP/görev) kararı. Kullanıcının açık backend'i eski kodla çalışıyor → yeniden başlatılmalı (yeni tabloları `create_all` kurar).
 
 ## 2026-11-24 — Animasyon sistemi (panelden yönetilen Lottie / SVGA)
 

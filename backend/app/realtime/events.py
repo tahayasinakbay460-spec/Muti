@@ -56,6 +56,19 @@ CALL_ENDED = "call:ended"                      # { call_id, status, reason, bill
 # Sunucu → karşı taraf: { call_id, from, description?, candidate? }
 CALL_SIGNAL = "call:signal"
 
+# Hızlı oyun (kişiye özel /ws/me üzerinden; bkz. realtime/play.py)
+PLAY_QUEUE = "play:queue"                      # istemci → { game }: rakip aramaya başla
+PLAY_CANCEL = "play:cancel"                    # istemci → {}: aramayı bırak
+PLAY_MOVE = "play:move"                        # istemci → { move }: hamle (oyuna göre: sütun, seçim...)
+PLAY_LEAVE = "play:leave"                      # istemci → {}: maçı bırak (hükmen yenilgi)
+PLAY_RESUME = "play:resume"                    # istemci → {}: "neredeydim?" (uygulamaya dönünce)
+PLAY_QUEUED = "play:queued"                    # sunucu → { game, bot_after }: sıradasın
+PLAY_STATE = "play:state"                      # sunucu → maçın tamamı (başladı / hamle / bitti)
+PLAY_CANCELLED = "play:cancelled"              # sunucu → {}: arama bırakıldı
+PLAY_IDLE = "play:idle"                        # sunucu → {}: ne sıradasın ne maçta
+PLAY_ERROR = "play:error"                      # sunucu → { code, detail }: geçersiz hamle vb.
+PLAY_EVENTS = (PLAY_QUEUE, PLAY_CANCEL, PLAY_MOVE, PLAY_LEAVE, PLAY_RESUME)
+
 # ── WebSocket kapanış kodları ─────────────────────────────────────────────────
 # 4000-4999 arası uygulamalara ayrılmıştır. İstemci koda bakıp ne yapacağına karar verir.
 CLOSE_UNAUTHORIZED = 4401    # token yok/geçersiz → token yenile ya da giriş yap

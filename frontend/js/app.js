@@ -25,6 +25,7 @@ import { renderEvents, renderEvent } from './screens/events.js';
 import { renderAgency } from './screens/agency.js';
 import { renderNotifications } from './screens/notifications.js';
 import { renderSettings } from './screens/settings.js';
+import { renderPlay } from './screens/play.js';
 
 const routes = [
   { pattern: /^\/auth$/, render: renderAuth, isPublic: true },
@@ -52,6 +53,7 @@ const routes = [
   { pattern: /^\/event\/(\d+)$/, render: renderEvent, tab: 'rooms' },
   { pattern: /^\/notifications$/, render: renderNotifications },
   { pattern: /^\/settings$/, render: renderSettings },
+  { pattern: /^\/play\/([a-z0-9]+)$/, render: renderPlay, isFixed: true },
 ];
 
 // Beş sekme; ortadaki büyük düğme Odalar (yayın odam, ajans, popüler ve tüm odalar orada).

@@ -36,7 +36,7 @@ from app.realtime.state import room_state
 from app.services import admin_service, animation_service, auth_service, call_service, catalog_service
 from app.routers import (
     activities, admin, agency, auth, calls, content, conversations, dealers, diagnostics, economy, engagement, hosts,
-    fun, media, moments, music, rooms, social, store, users,
+    fun, games, media, moments, music, rooms, social, store, users,
 )
 
 
@@ -119,7 +119,7 @@ app.add_middleware(RequestLogMiddleware)
 api_v1 = APIRouter(prefix="/api/v1")
 for module in (
     auth, users, rooms, activities, economy, store, engagement, agency, admin, conversations, social, content,
-    diagnostics, moments, calls, hosts, media, dealers, music, fun,
+    diagnostics, moments, calls, hosts, media, dealers, music, fun, games,
 ):
     api_v1.include_router(module.router)
 app.include_router(api_v1)

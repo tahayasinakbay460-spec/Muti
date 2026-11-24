@@ -16,8 +16,8 @@ import { maybeShowCheckin } from './tasks.js';
 // DEMO: oyun görselleri renk + emoji; kendi oyun görsellerimiz gelince `art-*` sınıfları görsel olur.
 const GAMES = [
   { id: 'roulette', name: 'Rulet', emoji: '🎡', inRoom: true },
-  { id: 'connect4', name: 'Dört Bağla', emoji: '🔴', inRoom: true, tag: 'Yeni' },
-  { id: 'rps', name: 'Taş Kağıt Makas', emoji: '✂️', inRoom: true },
+  { id: 'connect4', name: 'Dört Bağla', emoji: '🔴', quick: true, tag: 'Hızlı oyna' },
+  { id: 'rps', name: 'Taş Kağıt Makas', emoji: '✂️', quick: true, tag: 'Hızlı oyna' },
   { id: 'ludo', name: 'Ludo', emoji: '🏁' },
   { id: 'okey', name: '101 Okey', emoji: '🀄' },
   { id: 'backgammon', name: 'Tavla', emoji: '🎲' },
@@ -38,16 +38,18 @@ const SHOWCASE_SIZE = 8;
 // Üç sütunlu büyük oyun kartı: adı kartın içinde, altta
 const gameCard = (g) => `
   <button class="game-card art-${g.id}" data-game="${g.id}">
-    ${g.tag ? `<em class="game-tag">${g.tag}</em>` : g.inRoom ? '' : '<em class="game-tag game-tag-soon">Yakında</em>'}
+    ${g.tag ? `<em class="game-tag">${g.tag}</em>` : g.inRoom || g.quick ? '' : '<em class="game-tag game-tag-soon">Yakında</em>'}
     <i>${g.emoji}</i>
     <b>${esc(g.name)}</b>
   </button>`;
 
-// Oyuna dokununca: odada oynanıyorsa oyun odalarına götür, değilse "yakında"
+// Oyuna dokununca: hızlı oyunsa oyun ekranı (rakip eşleşmesi), odada oynanıyorsa oyun odaları, değilse "yakında"
 function openGame(gameId) {
   const item = GAMES.find((g) => g.id === gameId);
   if (!item) return;
-  if (item.inRoom) {
+  if (item.quick) {
+    location.hash = `#/play/${item.id}`;
+  } else if (item.inRoom) {
     location.hash = '#/rooms?filter=game&jump=1';
     toast(`${item.name} odada oynanır: bir odaya gir, alttaki oyun düğmesine dokun`);
   } else {

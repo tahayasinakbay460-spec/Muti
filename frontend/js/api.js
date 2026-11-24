@@ -230,6 +230,9 @@ export const api = {
   kickFromRoom: (roomId, userId) => request(`/rooms/${roomId}/kicks/${userId}`, { method: 'POST' }),
   listSuggestedUsers: () => request('/users/suggested'),
   listGifts: () => request('/gifts'),
+  // Hızlı oyun: oyun listesi + istatistiğim, oyun sıralaması (maçın kendisi /ws/me üzerinden)
+  listGames: () => request('/games'),
+  gameLeaderboard: (game) => request(`/games/${encodeURIComponent(game)}/leaderboard`),
   sendGift: (payload) => request('/gifts/send', { method: 'POST', body: payload, headers: idempotencyHeader() }),
   listCoinPackages: () => request('/wallet/packages'),
   listStoreItems: (kind) => request(`/store/items${kind ? `?kind=${kind}` : ''}`),

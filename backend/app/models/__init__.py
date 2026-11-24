@@ -9,6 +9,7 @@ from app.models.agency import Agency, AgencyEarning, AgencyMember, AgencySettlem
 from app.models.call import CALL_KINDS, CALL_STATUSES, Call
 from app.models.dealer import DEALER_STATUSES, CoinDealer, DealerStockOrder
 from app.models.economy import CoinPackage, Gift, Transaction
+from app.models.game import GAME_OUTCOMES, START_RATING, GameResult, GameStat
 from app.models.engagement import EVENT_METRICS, EVENT_USER_METRICS, LeaderboardAward, DailyCheckIn, Event, TaskClaim, TaskCounter
 from app.models.host import HOST_APPLICATION_STATUSES, HostApplication
 from app.models.media import MEDIA_KINDS, MediaUpload
@@ -24,7 +25,7 @@ from app.models.store import STORE_DURATIONS, STORE_ITEM_KINDS, StoreItem, UserI
 from app.models.user import Follow, RefreshToken, User
 
 __all__ = [
-    "Animation", "ANIMATION_DISPLAYS", "ANIMATION_FORMATS",
+    "Animation", "ANIMATION_DISPLAYS", "ANIMATION_FORMATS", "GameResult", "GameStat", "GAME_OUTCOMES", "START_RATING",
     "Agency", "AgencyEarning", "AgencyMember", "AgencySettlement", "HostApplication", "HOST_APPLICATION_STATUSES",
     "MediaUpload", "MEDIA_KINDS", "MusicTrack", "RedPacket", "RedPacketClaim", "RoomMessage", "Call", "CALL_KINDS", "CALL_STATUSES", "MESSAGE_KINDS",
     "Couple", "DailyCheckIn", "Event", "EVENT_METRICS", "EVENT_USER_METRICS", "LeaderboardAward",

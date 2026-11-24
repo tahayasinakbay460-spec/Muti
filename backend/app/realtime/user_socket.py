@@ -8,7 +8,7 @@ uygulama açık olduğu sürece açıktır. Özel mesaj gibi "nerede olursan ol 
 ulaşması gereken" olaylar buradan gelir.
 
 İstemci bu hatta `ping` gönderir (birkaç dakikada bir); sunucu bununla kişiyi "çevrimiçi" sayar.
-Bir de birebir aramada (mesh) tarayıcılar arası bağlantı mesajı `call:signal` gönderilir.
+Hızlı oyun olayları (`play:*`, bkz. realtime/play.py) da bu hattan gelir. Bir de birebir aramada (mesh) tarayıcılar arası bağlantı mesajı `call:signal` gönderilir.
 Asıl işlemler (mesaj gönderme, aramayı açma) REST ile yapılır.
 """
 import json
@@ -21,6 +21,7 @@ from app.core.errors import AppError
 from app.core.security import decode_access_token
 from app.models import User
 from app.realtime import events
+from app.realtime.play import handle as handle_play, play as play_manager
 from app.realtime.hub import user_hub
 from app.realtime.state import room_state
 from app.services import call_service
@@ -48,6 +49,8 @@ async def user_socket(websocket: WebSocket, token: str = "") -> None:
     await room_state.touch_presence(user_id)
     # Bağlantı kurulurken onlarca küçük mesaj gider; sınır yalnızca kötüye kullanımı keser.
     signal_limiter = RateLimiter(limit=300, period=10)
+    # Oyun hamlesi: saniyede birkaç taneden fazlası anlamsız (sınır kötüye kullanımı keser)
+    play_limiter = RateLimiter(limit=40, period=10)
     try:
         while True:
             raw = await websocket.receive_text()
@@ -59,6 +62,11 @@ async def user_socket(websocket: WebSocket, token: str = "") -> None:
             except (ValueError, AttributeError):
                 message, event = {}, None
             if event == events.PING:
+                continue
+            if event in events.PLAY_EVENTS:
+                if play_limiter.allow():
+                    payload = message.get("payload")
+                    await handle_play(user_id, event, payload if isinstance(payload, dict) else {})
                 continue
             if event == events.CALL_SIGNAL and signal_limiter.allow():
                 try:
@@ -73,3 +81,4 @@ async def user_socket(websocket: WebSocket, token: str = "") -> None:
         pass
     finally:
         user_hub.remove(user_id, websocket)
+        play_manager.on_disconnect(user_id)
