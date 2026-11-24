@@ -9,6 +9,8 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
+**2026-11-24 — (commit'lenmedi) Animasyon sistemi: hediye ve giriş animasyonları panelden yönetiliyor (Lottie + SVGA 2.x + isteğe bağlı mp3).** Panel → Animasyonlar: yükle, önizle, ses ekle, hediyeye / giriş efektine bağla. 15 başlangıç animasyonu LottieFiles'tan ücretsiz (Lottie Simple License), hediyelere ve giriş efektlerine bağlı. Odada ve canlı yayında ortak oynatıcı `js/fx/`. 172 backend testi (%95) + 46 frontend testi geçiyor, tarayıcıda denendi. Sırada: oyunlar (eşleşme, rakip arama); güvenlik en sona.
+
 **2026-11-23 (2) — (commit'lenmedi) Aramada/canlıda görüntünün kendiliğinden durması düzeltildi (`voice/playback.js`).** **2026-11-23 — (commit'lenmedi) Canlı yayın ve aramalar küçültülebiliyor; oda/yayın/arama için sağ altta kare mini pencere.** Tarayıcıda denenmesi bekleniyor.
 
 **2026-11-10 (8) — CANLIDA (commit `8b90812`): coin bayileri, gelir oranları, tam ekran canlı yayın, sesli/görüntülü arama düzeltmeleri.** Kullanıcı sunucuda yedek → `git pull` → `docker compose up -d --build` yaptı, telefonlarda denedi: "her şey çok güzel çalışıyor". GitHub CI'daki tek kırmızı, süreye bağlı eski bir testti (`test_leaving_on_purpose_frees_seat_at_once`, bekleme 3 sn → 10 sn); düzeltme ve `start.bat` (önbelleksiz `dev_server.py`) commit `65d2b54` ile gitti, CI yeşil. Sırada: geliştirmeye ara, kod okuma dersleri.
@@ -157,6 +159,31 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 ---
 
 # Kayıtlar
+
+## 2026-11-24 — Animasyon sistemi (panelden yönetilen Lottie / SVGA)
+
+**Amaç:** Kullanıcı hediye/giriş animasyonlarının kod yazmadan, panelden ve veritabanından yönetilmesini istedi ("modern standartta"). Kararlar: biçim Lottie + SVGA, başlangıç içeriği 4 örnek + panelden yükleme, ses var. Plan `PLAN.md`.
+
+**Backend:**
+- Yeni tablo `animations` (`models/animation.py`: biçim, dosya/ses anahtarı, gösterim `fullscreen`/`banner`, süre, en-boy, boyut, aktif). `gifts.animation_id` ve `store_items.animation_id` (giriş efekti), `lazy="selectin"` ilişki; pasif animasyon istemciye gitmez. Migration `86a8b55ea97d`.
+- `animation_service`: biçim içerikten tanınır. Lottie denetimi (alanlar, süre 0,2-10 sn, en-boy ≤ 4096, **expression = JavaScript reddedilir**, dış adresten görsel reddedilir); SVGA 2.x denetimi (zlib + elle protobuf okuma: fps/kare/en-boy, açılınca en fazla 40 MB = zip bombası koruması; 1.x zip reddedilir); mp3 sihirli bayt, ≤ 600 KB; dosya ≤ 3 MB.
+- Panel uçları (`catalog.manage`; silme `recent_auth`): `GET/POST /admin/animations`, `PATCH /admin/animations/{id}`, `PUT .../file`, `PUT/DELETE .../sound`, `DELETE /admin/animations/{id}` (bağlar boşalır, dosyalar silinir), `GET/PATCH /admin/catalog/entry-effects`, hediye PATCH'ine `animation_id` (null = kaldır). Hepsi `audit` + personel işlem kaydı.
+- Herkese açık `GET /media/animations/{ad}`: yalnızca kayıtlı dosya, bir yıl `immutable` önbellek (dosya değişince adı değişir), `nosniff`, CORS `*`.
+- `GiftOut.animation`, `EntryEffect.animation` → `gift:sent` ve `room:user_joined` olaylarında da gider.
+- Başlangıç animasyonları `app/assets/animations/` (aşağıdaki ek). `ensure_starter_animations` açılışta yalnızca hiç animasyon yoksa ve personel daha önce animasyon silmediyse ekler (canlıda da gelir).
+
+**Frontend:**
+- `js/fx/queue.js` (saf sıra mantığı: öncelik büyük > giriş > orta, kendi hediyen öne geçer, sıra 20'yi aşınca en düşük öncelikli en eski atılır) + `js/fx/player.js` (oynatıcı kütüphaneleri ilk gerekince indirilir: `lottie_light` 5.12.2 cdnjs — expression çalıştırmaz, `svgaplayerweb` 2.3.2 jsdelivr; Lottie verisi bellekte saklanır, oda açılınca boşta önceden indirilir; açılamazsa CSS animasyonuna düşer; sekme gizliyken oynatmaz; `prefers-reduced-motion`; ses yalnızca ayar açıksa).
+- Oda: büyük CSS hediyesi ve tam ekran CSS girişi de aynı sıraya alındı (eskiden ayrı kuyruklar üst üste biniyordu). Canlı yayın: animasyonlu hediye ve giriş efekti.
+- Ayarlar → Animasyonlar: "Hediye ve giriş animasyonları" ve "Animasyon sesi" anahtarları (cihazda).
+- Panel → Animasyonlar (`js/admin/animations.js`): yüklemeden önce önizleme, kartlarda dönen önizleme, ses ekle/kaldır, dosya değiştir, sil (iki dokunuş), hediye ve giriş efekti bağlama tabloları. Panel sayfaları artık temizlik fonksiyonu döndürebiliyor.
+
+**Doğrulama:** `pytest` 172/172, kapsam %95, ruff temiz; yeni `tests/test_animations.py` (5: güvensiz/bozuk dosyalar, Lottie+SVGA+ses yükleme ve değiştirme, yetki, başlangıç animasyonlarının odaya gitmesi, bağlama/silme/CSS'e dönüş). `node --test` 46/46 (yeni `fx-queue.test.js`). Geçici veritabanıyla tarayıcıda: panelde liste/önizleme/bağlama, odada Taç (tam ekran) ve Kalp (şerit) animasyonu, konsol hatası yok. SVGA: yükleme, yerel ve sunucudaki dosyanın çözülmesi denendi; gerçek bir SVGA dosyasıyla görüntü denenmedi (elde yoktu). Hata düzeltmesi denemede çıktı: `.room > *` kuralı animasyon katmanını ekran dışına itiyordu → `position: absolute !important`.
+- Yerel `backend/app.db`: `gifts` ve `store_items`'a `animation_id` elle eklendi (yedek `backend/app.db.bak`); `animations` tablosunu açılışta `create_all` kurar.
+
+**Ek (aynı gün):** Kullanıcı elle çizdiğim 4 animasyonu "CSS gibi, göze hoş değil" buldu → silindi (`generate.py` dahil). LottieFiles'ın herkese açık arama servisinden (GraphQL) hediyelere uyan ~110 aday indirilip bizim denetimimizden geçirildi (11'i expression/süre yüzünden elendi), galeride gözle bakılıp en iyi 15'i seçildi: Gül, Kahve, Pasta, Zar, Taç (2), Spor araba, Havai fişek (Yat), Yakut (Şato), Roket (2), Ejderha, Gezegen, Kıvılcım, Elmas (bağsız). Kaynak adresleri `backend/app/assets/animations/CREDITS.md`. Odada spor araba, taç ve pasta denendi. Not: ücretsiz Lottie'lerin çoğu düz (flat) çizim; TopTop seviyesinde gerçekçi 3D hediye için ücretli SVGA paketi ya da tasarımcı gerekir.
+
+**Açık kalanlar:** Gerçekçi 3D hediyeler (ücretli SVGA / şeffaf video). Gerçek SVGA dosyasıyla deneme. Mağazada giriş efekti önizlemesi hâlâ CSS (animasyonu göstermiyor). Dosyalar sunucu diskinde (`MEDIA_DIR`); çok sunucuda nesne deposu gerekir. VAP / şeffaf MP4 biçimi yok.
 
 ## 2026-11-23 (7) — Aile kaldırıldı, VIP 2.0 (seviye puanla yükselir, ayrıcalıklar), oda teması yeniden
 

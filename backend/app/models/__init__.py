@@ -4,6 +4,7 @@ Bütün tablo sınıfları burada toplanır.
 Yeni bir model dosyası eklersen buraya da import etmelisin; yoksa SQLAlchemy o
 tablodan haberdar olmaz ve tabloyu oluşturmaz.
 """
+from app.models.animation import ANIMATION_DISPLAYS, ANIMATION_FORMATS, Animation
 from app.models.agency import Agency, AgencyEarning, AgencyMember, AgencySettlement
 from app.models.call import CALL_KINDS, CALL_STATUSES, Call
 from app.models.dealer import DEALER_STATUSES, CoinDealer, DealerStockOrder
@@ -23,6 +24,7 @@ from app.models.store import STORE_DURATIONS, STORE_ITEM_KINDS, StoreItem, UserI
 from app.models.user import Follow, RefreshToken, User
 
 __all__ = [
+    "Animation", "ANIMATION_DISPLAYS", "ANIMATION_FORMATS",
     "Agency", "AgencyEarning", "AgencyMember", "AgencySettlement", "HostApplication", "HOST_APPLICATION_STATUSES",
     "MediaUpload", "MEDIA_KINDS", "MusicTrack", "RedPacket", "RedPacketClaim", "RoomMessage", "Call", "CALL_KINDS", "CALL_STATUSES", "MESSAGE_KINDS",
     "Couple", "DailyCheckIn", "Event", "EVENT_METRICS", "EVENT_USER_METRICS", "LeaderboardAward",

@@ -314,6 +314,22 @@ export const api = {
   adminGifts: () => request('/admin/catalog/gifts'),
   adminUpdateGift: (id, changes) => request(`/admin/catalog/gifts/${id}`, { method: 'PATCH', body: changes }),
   adminPackages: () => request('/admin/catalog/packages'),
+  adminEntryEffects: () => request('/admin/catalog/entry-effects'),
+  adminUpdateEntryEffect: (id, animationId) => request(`/admin/catalog/entry-effects/${id}`, { method: 'PATCH', body: { animation_id: animationId } }),
+  // Animasyonlar: gövde dosyanın kendisi (Lottie JSON / SVGA / mp3); biçimi sunucu içerikten tanır
+  adminAnimations: () => request('/admin/animations'),
+  adminCreateAnimation: (file, name, display) => request(`/admin/animations?name=${encodeURIComponent(name)}&display=${display}`, {
+    method: 'POST', rawBody: file, headers: { 'Content-Type': file.type || 'application/octet-stream' },
+  }),
+  adminUpdateAnimation: (id, changes) => request(`/admin/animations/${id}`, { method: 'PATCH', body: changes }),
+  adminReplaceAnimationFile: (id, file) => request(`/admin/animations/${id}/file`, {
+    method: 'PUT', rawBody: file, headers: { 'Content-Type': file.type || 'application/octet-stream' },
+  }),
+  adminSetAnimationSound: (id, file) => request(`/admin/animations/${id}/sound`, {
+    method: 'PUT', rawBody: file, headers: { 'Content-Type': 'audio/mpeg' },
+  }),
+  adminRemoveAnimationSound: (id) => request(`/admin/animations/${id}/sound`, { method: 'DELETE' }),
+  adminDeleteAnimation: (id) => request(`/admin/animations/${id}`, { method: 'DELETE' }),
   adminUpdatePackage: (id, changes) => request(`/admin/catalog/packages/${id}`, { method: 'PATCH', body: changes }),
   adminGrantVip: (id, level, days) => request(`/admin/users/${id}/vip`, { method: 'POST', body: { level, days } }),
   adminBroadcast: (text) => request('/admin/broadcast', { method: 'POST', body: { text } }),

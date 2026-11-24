@@ -17,6 +17,7 @@ import { openLiveTools, openLiveMembersSheet, openLiveGuestsSheet, openPkSheet }
 import { onInbox } from '../inbox.js';
 import { mountRedPackets, openRedPacketSheet } from '../red-packets.js';
 import { openWheelSheet } from '../wheel.js';
+import { createFxPlayer, preloadAnimations, FX_PRIORITY } from '../fx/player.js';
 
 const MAX_CHAT_LINES = 40;
 const END_REASONS = {
@@ -85,6 +86,7 @@ export async function renderLive(root, { params }) {
       <div class="live-overlay" id="live-overlay" hidden></div>
       <button class="btn btn-sm btn-glass live-unmute" id="unmute" hidden>🔊 Sesi aç</button>
       <div class="live-gift-stage" id="gift-stage"></div>
+      <div class="fx-stage" id="fx-stage"></div>
 
       <div class="live-bottom">
         <div class="live-chat" id="chat"></div>
@@ -102,6 +104,9 @@ export async function renderLive(root, { params }) {
   const overlayEl = root.querySelector('#live-overlay');
   const chatEl = root.querySelector('#chat');
   const giftStageEl = root.querySelector('#gift-stage');
+  // Panelden bağlanan hediye / giriş animasyonları (bkz. js/fx/player.js)
+  const fx = createFxPlayer(root.querySelector('#fx-stage'));
+  preloadAnimations(gifts.map((g) => g.animation));
   const unmuteBtn = root.querySelector('#unmute');
 
   // ─── SOHBET ────────────────────────────────────────────────────────────────
@@ -126,6 +131,26 @@ export async function renderLive(root, { params }) {
     el.innerHTML = `<i>${gift.emoji}</i><span><b>${esc(sender.display_name)}</b><small>${esc(gift.name)} x${quantity}</small></span>`;
     giftStageEl.append(el);
     setTimeout(() => el.remove(), 3200);
+    if (gift.animation) {
+      fx.enqueue({
+        priority: gift.price * quantity >= 1000 ? FX_PRIORITY.big : FX_PRIORITY.medium,
+        mine: sender.id === me.id,
+        animation: gift.animation,
+        caption: `<b>${esc(sender.display_name)}</b> → <b>${esc(receiver.display_name)}</b> ${gift.emoji} ${esc(gift.name)} x${quantity}`,
+      });
+    }
+  }
+
+  // Giriş efektine animasyon bağlıysa yayında da oynar (CSS şeridi yayında yok, yalnızca sohbet satırı)
+  function onUserJoined({ user }) {
+    addLine(`<span class="live-join">${esc(user.display_name)} yayına katıldı</span>`);
+    const animation = user.entry_effect?.animation;
+    if (animation) {
+      fx.enqueue({
+        priority: FX_PRIORITY.entry, mine: user.id === me.id, animation,
+        caption: `<span class="fx-entry">${avatarImg(user, 'avatar-sm')}<b>${userName(user)}</b> geldi!</span>`,
+      });
+    }
   }
 
   function sendGiftSheet() {
@@ -471,7 +496,7 @@ export async function renderLive(root, { params }) {
     })
     .on('chat:message', addMessage)
     .on('gift:sent', showGift)
-    .on('room:user_joined', ({ user }) => addLine(`<span class="live-join">${esc(user.display_name)} yayına katıldı</span>`))
+    .on('room:user_joined', onUserJoined)
     .on('room:listener_count', ({ listener_count: count }) => {
       root.querySelector('#viewer-count').textContent = formatCount(count);
     })
@@ -527,6 +552,7 @@ export async function renderLive(root, { params }) {
 
   return () => {
     disposed = true;
+    fx.destroy();
     music.dispose();
     redPackets.dispose();
     stopInvites();

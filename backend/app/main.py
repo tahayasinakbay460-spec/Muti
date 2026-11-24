@@ -33,7 +33,7 @@ from app import jobs, models  # noqa: F401  (tablolar SQLAlchemy'ye tanıtılsı
 from app.demo import seed
 from app.realtime import room_socket, user_socket
 from app.realtime.state import room_state
-from app.services import admin_service, auth_service, call_service, catalog_service
+from app.services import admin_service, animation_service, auth_service, call_service, catalog_service
 from app.routers import (
     activities, admin, agency, auth, calls, content, conversations, dealers, diagnostics, economy, engagement, hosts,
     fun, media, moments, music, rooms, social, store, users,
@@ -74,6 +74,7 @@ async def lifespan(_app: FastAPI):
     async with SessionLocal() as db:
         await catalog_service.ensure_starter_catalog(db)
         await catalog_service.ensure_extra_items(db)
+        await animation_service.ensure_starter_animations(db)
         await db.commit()
         await auth_service.ensure_admin_account(db)
         await admin_service.load_bans(db)

@@ -13,6 +13,7 @@ import { openShareSheet } from '../share-sheet.js';
 import { openToolGrid, roomToolItems } from './live-tools.js';
 import { mountRedPackets, openRedPacketSheet } from '../red-packets.js';
 import { openWheelSheet } from '../wheel.js';
+import { createFxPlayer, preloadAnimations, FX_PRIORITY } from '../fx/player.js';
 
 const MAX_CHAT_LINES = 60;
 const DICE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
@@ -160,12 +161,16 @@ export async function renderRoom(root, { params }) {
       </form>
 
       <div class="gift-stage" id="gift-stage"></div>
+      <div class="fx-stage" id="fx-stage"></div>
     </div>`;
 
   const seatsEl = root.querySelector('#seats');
   const chatEl = root.querySelector('#chat');
   const giftFeedEl = root.querySelector('#gift-feed');
   const giftStageEl = root.querySelector('#gift-stage');
+  // Tam ekran / şerit animasyonları (Lottie, SVGA, büyük CSS) tek sırada oynar, üst üste binmez
+  const fx = createFxPlayer(root.querySelector('#fx-stage'));
+  preloadAnimations(gifts.map((g) => g.animation));
   const micBtn = root.querySelector('#mic-btn');
   // Oda içi etkinlikler (PK, birlikte izleme, karaoke, iki kişilik oyunlar); aşağıda bağlanır
   let activities = null;
@@ -279,10 +284,6 @@ export async function renderRoom(root, { params }) {
   // ─── HEDİYE ────────────────────────────────────────────────────────────────
   // Aynı kişi aynı hediyeyi aynı kişiye art arda gönderirse tek satırda "kombo" olarak sayılır
   let combo = null;
-  // Büyük (tam ekran) animasyonlar üst üste binmesin diye sıraya alınır
-  const bigGiftQueue = [];
-  let isPlayingBigGift = false;
-
   function showGift({ sender, receiver, gift, quantity, lucky_win: luckyWin = 0, lucky_multiplier: luckyMultiplier = 0 }) {
     addSystemLine(`<b>${esc(sender.display_name)}</b>, <b>${esc(receiver.display_name)}</b> kişisine ${gift.emoji} ${esc(gift.name)} x${quantity} gönderdi`);
     if (luckyWin) {
@@ -292,9 +293,18 @@ export async function renderRoom(root, { params }) {
 
     const total = gift.price * quantity;
     addToGiftFeed({ sender, receiver, gift, quantity });
-    if (total >= GIFT_BIG_FROM) {
-      bigGiftQueue.push({ sender, receiver, gift, quantity });
-      playNextBigGift();
+    const item = { sender, receiver, gift, quantity };
+    if (gift.animation) {
+      // Panelden animasyon bağlanmış hediye: dosya oynar, açılamazsa boyuna göre CSS
+      fx.enqueue({
+        priority: total >= GIFT_BIG_FROM ? FX_PRIORITY.big : FX_PRIORITY.medium,
+        mine: sender.id === me.id,
+        animation: gift.animation,
+        caption: giftCaption(item),
+        css: () => (total >= GIFT_BIG_FROM ? drawBigGift(item) : (playMediumGift(item), 0)),
+      });
+    } else if (total >= GIFT_BIG_FROM) {
+      fx.enqueue({ priority: FX_PRIORITY.big, mine: sender.id === me.id, css: () => drawBigGift(item) });
     } else if (total >= GIFT_MEDIUM_FROM) {
       playMediumGift({ sender, receiver, gift, quantity });
     } else {
@@ -344,11 +354,11 @@ export async function renderRoom(root, { params }) {
     setTimeout(() => burst.remove(), 2400);
   }
 
-  // Büyük hediye: tam ekran parıltı, konfeti ve üstten kayan duyuru şeridi
-  function playNextBigGift() {
-    if (isPlayingBigGift || !bigGiftQueue.length) return;
-    isPlayingBigGift = true;
-    const { sender, receiver, gift, quantity } = bigGiftQueue.shift();
+  const giftCaption = ({ sender, receiver, gift, quantity }) =>
+    `<b>${esc(sender.display_name)}</b> → <b>${esc(receiver.display_name)}</b> ${gift.emoji} ${esc(gift.name)} x${quantity}`;
+
+  // Büyük hediye (CSS): tam ekran parıltı, konfeti ve üstten kayan duyuru şeridi. Süresini döner.
+  function drawBigGift({ sender, receiver, gift, quantity }) {
 
     const confetti = Array.from({ length: 28 }, () => {
       const color = CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)];
@@ -362,11 +372,8 @@ export async function renderRoom(root, { params }) {
       <div class="gift-banner">🎉 <b>${esc(sender.display_name)}</b> → <b>${esc(receiver.display_name)}</b> ${esc(gift.name)} x${quantity}</div>
       <i class="gift-fullscreen-emoji">${gift.emoji}</i>`;
     giftStageEl.appendChild(show);
-    setTimeout(() => {
-      show.remove();
-      isPlayingBigGift = false;
-      playNextBigGift();
-    }, 3400);
+    setTimeout(() => show.remove(), 3400);
+    return 3400;
   }
 
   // Şanslı hediyede büyük çarpan: odadaki herkese üstten kayan altın duyuru
@@ -403,11 +410,33 @@ export async function renderRoom(root, { params }) {
     }, ENTRY_EFFECT_MS);
   }
 
+  // Tam ekran CSS giriş (entry-full-*): hediyelerle aynı sırada oynar ki üst üste binmesin
+  function drawFullEntry(user) {
+    const effect = user.entry_effect;
+    const el = document.createElement('div');
+    el.className = `entry-full ${esc(effect.style)}`;
+    el.innerHTML = `<i class="entry-full-emoji">${effect.emoji}</i><span class="entry-full-name">${framedAvatar(user, 'avatar-md')}<b>${userName(user)}</b> geldi!</span>`;
+    root.querySelector('.room').appendChild(el);
+    setTimeout(() => el.remove(), ENTRY_EFFECT_MS);
+    return ENTRY_EFFECT_MS;
+  }
+
   function onUserJoined({ user }) {
     // VIP 3+: odaya girişte herkese duyurulur
     if (user.vip_level >= 3) addSystemLine(`<span class="vip-join">👑 VIP ${user.vip_level} <b>${userName(user)}</b> odaya giriş yaptı!</span>`);
     else addSystemLine(`<b>${esc(user.display_name)}</b> odaya katıldı 👋`);
-    if (user.entry_effect) {
+    const effect = user.entry_effect;
+    if (!effect) return;
+    if (effect.animation || effect.style.startsWith('entry-full-')) {
+      fx.enqueue({
+        priority: FX_PRIORITY.entry,
+        mine: user.id === me.id,
+        animation: effect.animation,
+        caption: `<span class="fx-entry">${framedAvatar(user, 'avatar-sm')}<b>${userName(user)}</b> geldi!</span>`,
+        // Dosya açılamazsa: tam ekran CSS ya da bildiğimiz şerit
+        css: () => (effect.style.startsWith('entry-full-') ? drawFullEntry(user) : (entryQueue.push(user), playNextEntry(), 0)),
+      });
+    } else {
       entryQueue.push(user);
       playNextEntry();
     }
@@ -1267,6 +1296,7 @@ export async function renderRoom(root, { params }) {
 
   return () => {
     isDisposed = true;
+    fx.destroy();
     clearInterval(chestTimer);
     activities.dispose();
     music.dispose();

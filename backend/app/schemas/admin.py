@@ -240,6 +240,7 @@ class CatalogGiftOut(BaseModel):
     price: int
     is_lucky: bool
     is_active: bool
+    animation_id: int | None = None
 
 
 class CatalogGiftUpdate(BaseModel):
@@ -247,6 +248,22 @@ class CatalogGiftUpdate(BaseModel):
     price: int | None = Field(default=None, ge=1, le=10_000_000)
     is_lucky: bool | None = None
     is_active: bool | None = None
+    # null gönderilirse animasyon kaldırılır (CSS animasyonuna döner); hiç gönderilmezse dokunulmaz.
+    animation_id: int | None = None
+
+
+class CatalogEntryEffectOut(BaseModel):
+    """Mağazadaki giriş efektleri (panelde animasyon bağlamak için)."""
+    id: int
+    name: str
+    emoji: str
+    style: str
+    is_active: bool
+    animation_id: int | None = None
+
+
+class CatalogEntryEffectUpdate(BaseModel):
+    animation_id: int | None = None
 
 
 class CatalogPackageOut(BaseModel):

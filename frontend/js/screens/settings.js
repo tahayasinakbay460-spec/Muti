@@ -2,9 +2,11 @@
 import { api } from '../api.js';
 import { APP_NAME } from '../config.js';
 import { esc, icon, avatarImg, openSheet, toast } from '../ui.js';
+import { getFxSettings, setFxSettings } from '../fx/player.js';
 
 export async function renderSettings(root) {
   const me = await api.getMe();
+  const fx = getFxSettings();
 
   root.innerHTML = `
     <header class="topbar">
@@ -26,6 +28,14 @@ export async function renderSettings(root) {
       <button data-setting="blocked">${icon('users', 20)} Engellenen kişiler</button>
     </div>
 
+    <h2 class="settings-title">Animasyonlar</h2>
+    <div class="menu-list settings-list">
+      <label class="settings-toggle">${icon('gift', 20)} <span>Hediye ve giriş animasyonları<small>Kapalıyken yalnızca sohbet satırı görünür</small></span>
+        <input type="checkbox" data-fx="enabled" ${fx.enabled ? 'checked' : ''} /></label>
+      <label class="settings-toggle">${icon('play', 20)} <span>Animasyon sesi</span>
+        <input type="checkbox" data-fx="sound" ${fx.sound ? 'checked' : ''} /></label>
+    </div>
+
     <h2 class="settings-title">Destek</h2>
     <div class="menu-list settings-list">
       <a href="legal.html#terms" target="_blank" rel="noopener">${icon('check', 20)} Kullanım koşulları</a>
@@ -37,6 +47,12 @@ export async function renderSettings(root) {
       <button data-setting="delete" class="is-danger">${icon('close', 20)} Hesabı sil</button>
     </div>
     <p class="settings-version">${esc(APP_NAME)} • Beta sürümü</p>`;
+
+  // Cihazda saklanır (bkz. js/fx/player.js); odaya girilen bir sonraki animasyonda geçerli
+  root.addEventListener('change', (event) => {
+    const key = event.target.dataset.fx;
+    if (key) setFxSettings({ [key]: event.target.checked });
+  });
 
   root.addEventListener('click', async (event) => {
     const setting = event.target.closest('[data-setting]')?.dataset.setting;

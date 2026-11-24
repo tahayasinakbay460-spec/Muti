@@ -8,8 +8,8 @@ tekrar alınırsa aynı satırın süresi uzatılır.
 """
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, BigIntPk, utcnow
 
@@ -37,6 +37,16 @@ class StoreItem(Base):
     vip_level_required: Mapped[int] = mapped_column(Integer, default=0)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Giriş efektine panelden bağlanan animasyon (Lottie/SVGA). Boşsa `style` CSS'i oynar.
+    animation_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("animations.id", ondelete="SET NULL"), nullable=True, default=None,
+    )
+    animation_asset = relationship("Animation", lazy="selectin")
+
+    @property
+    def animation(self):
+        asset = self.animation_asset
+        return asset if asset is not None and asset.is_active else None
 
 
 class UserItem(Base):

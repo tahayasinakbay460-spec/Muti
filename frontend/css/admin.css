@@ -172,3 +172,23 @@ textarea.input { height: 90px; padding: 10px 12px; resize: vertical; width: 100%
 .tier-row .input-inline { width: 78px; }
 .tier-row select.input { flex: 1; min-width: 160px; }
 .field-label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+
+/* ─── Animasyonlar sayfası ─── */
+.anim-upload-grid { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
+.anim-upload-fields { display: grid; gap: 10px; max-width: 460px; }
+.anim-upload-fields .btn { justify-self: start; cursor: pointer; }
+.anim-preview { aspect-ratio: 1; border-radius: 14px; overflow: hidden; display: grid; place-items: center; color: var(--muted); text-align: center;
+  background: repeating-conic-gradient(rgba(255,255,255,0.04) 0 25%, transparent 0 50%) 0 0 / 20px 20px, var(--surface-2); }
+.anim-preview svg, .anim-preview canvas { width: 100% !important; height: 100% !important; }
+.anim-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin: 16px 0; }
+.anim-card { display: grid; gap: 8px; }
+.anim-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.anim-row select { flex: 1; }
+.anim-row label.btn { cursor: pointer; }
+.anim-check { display: flex; gap: 4px; align-items: center; font-size: 12px; }
+.anim-meta { color: var(--muted); font-size: 11px; line-height: 1.5; }
+.anim-sound { display: flex; gap: 6px; align-items: center; }
+.anim-sound audio { height: 30px; flex: 1; min-width: 0; }
+.anim-sound label.btn { cursor: pointer; }
+.anim-hint { color: var(--muted); font-size: 12px; line-height: 1.5; margin-top: 8px; }
+.fx-preview-error { color: #ff8a9b; }

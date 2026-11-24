@@ -80,7 +80,11 @@ def test_entry_effect_and_bubble_travel_with_user_in_room(client):
 
     with client.websocket_connect(f"/ws/rooms/107340?token={token}") as socket:
         joined = receive_until(socket, "room:user_joined")["user"]
-        assert joined["entry_effect"] == {"name": "Roket", "style": "entry-rocket", "emoji": "🚀"}
+        effect = joined["entry_effect"]
+        assert {k: effect[k] for k in ("name", "style", "emoji")} == {"name": "Roket", "style": "entry-rocket", "emoji": "🚀"}
+        # Başlangıç animasyonu "Roket" bu efekte bağlı: herkes aynı Lottie dosyasını oynatır
+        assert effect["animation"]["format"] == "lottie"
+        assert effect["animation"]["url"].startswith("/api/v1/media/animations/")
         socket.send_json({"event": "chat:message", "payload": {"text": "Selam"}})
         assert receive_until(socket, "chat:message")["user"]["chat_bubble"] == "bubble-pink"
 

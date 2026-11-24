@@ -9,12 +9,15 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.animation import AnimationRef
+
 
 class EntryEffect(BaseModel):
     """Odaya girişte herkese gösterilen efekt."""
     name: str
     style: str
     emoji: str
+    animation: AnimationRef | None = None
 
 
 class UserOut(BaseModel):

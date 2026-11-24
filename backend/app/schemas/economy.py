@@ -5,6 +5,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.animation import AnimationRef
+
 from app.schemas.store import StoreItemBrief
 from app.schemas.user import UserOut
 
@@ -18,6 +20,8 @@ class GiftOut(BaseModel):
     emoji: str
     price: int
     is_lucky: bool
+    # Panelden bağlanmış animasyon; yoksa istemci CSS animasyonunu oynatır.
+    animation: AnimationRef | None = None
 
 
 class GiftSendRequest(BaseModel):

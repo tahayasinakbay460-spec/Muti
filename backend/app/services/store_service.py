@@ -15,6 +15,7 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.core.logs import audit
 from app.core.timefmt import as_utc
 from app.models import StoreItem, User, UserItem
+from app.schemas.animation import AnimationRef
 from app.schemas.store import OwnedItemOut, StoreItemOut, StorePurchaseResult
 from app.schemas.user import EntryEffect
 from app.services import wallet_service
@@ -38,7 +39,11 @@ async def equipped_cosmetics(db: AsyncSession, user_ids: list[int]) -> dict[int,
     for user_id, item in rows:
         cosmetics = result.setdefault(user_id, {})
         if item.kind in ("entry_effect", "badge"):
-            cosmetics[item.kind] = EntryEffect(name=item.name, style=item.style, emoji=item.emoji)
+            animation = item.animation if item.kind == "entry_effect" else None
+            cosmetics[item.kind] = EntryEffect(
+                name=item.name, style=item.style, emoji=item.emoji,
+                animation=AnimationRef.model_validate(animation) if animation else None,
+            )
         else:
             # Diğer türlerin adı UserOut'taki alan adıyla aynı (frame, chat_bubble, name_color, ...).
             cosmetics[item.kind] = item.style

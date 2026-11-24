@@ -8,18 +8,20 @@ Her uç iki şey ister (bkz. core/deps.py Staff):
 """
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from app.core.deps import CurrentStaff, CurrentUser, DbSession, Staff, require_recent_auth
 from app.core.errors import ForbiddenError
 from app.core.ratelimit import limit_auth_attempts
+from app.core.uploads import read_limited_body
 from app.schemas.admin import (
     AdminConversationOut, AdminMessageOut, AdminReportOut, AdminRoomOut, AdminStats, AdminTransactionOut, AdminUserOut,
     AgencyCreateRequest, AgencyOut, AgencySettlementOut, AgencySettleRequest, BalanceAdjustRequest, BalanceAdjustResult, BanRequest, BroadcastRequest,
-    BroadcastResult, CatalogGiftOut, CatalogGiftUpdate, CatalogPackageOut, CatalogPackageUpdate, FinanceSummary,
+    BroadcastResult, CatalogEntryEffectOut, CatalogEntryEffectUpdate, CatalogGiftOut, CatalogGiftUpdate, CatalogPackageOut, CatalogPackageUpdate, FinanceSummary,
     GrantVipRequest, ReportResolveRequest, StaffActionOut, StaffMemberOut, StaffRoleUpdate, StaffSessionOut,
     StaffSessionRequest,
 )
+from app.schemas.animation import AnimationAdminOut, AnimationDisplay, AnimationUpdate
 from app.schemas.dealer import (
     DealerAdminDetail, DealerAdminOut, DealerCreateRequest, DealerStockRequest, DealerUpdateRequest,
 )
@@ -28,7 +30,7 @@ from app.schemas.engagement import AdminEventOut, EventWrite
 from app.schemas.host import HostApplicationAdminOut, HostReviewRequest, HostRevokeRequest
 from app.routers.economy import IdempotencyKey
 from app.services import (
-    admin_service, agency_service, dealer_service, event_service, host_service, revenue_service, staff_service,
+    admin_service, agency_service, animation_service, dealer_service, event_service, host_service, revenue_service, staff_service,
 )
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -180,6 +182,70 @@ async def list_catalog_gifts(_staff: Staff("catalog.manage"), db: DbSession):
 @router.patch("/catalog/gifts/{gift_id}", response_model=CatalogGiftOut)
 async def update_gift(gift_id: int, data: CatalogGiftUpdate, staff: Staff("catalog.manage", recent_auth=True), db: DbSession):
     return await admin_service.update_gift(db, staff.user.id, gift_id, data)
+
+
+@router.get("/catalog/entry-effects", response_model=list[CatalogEntryEffectOut])
+async def list_entry_effects(_staff: Staff("catalog.manage"), db: DbSession):
+    return await admin_service.list_entry_effects(db)
+
+
+@router.patch("/catalog/entry-effects/{item_id}", response_model=CatalogEntryEffectOut)
+async def update_entry_effect(
+    item_id: int, data: CatalogEntryEffectUpdate, staff: Staff("catalog.manage"), db: DbSession,
+):
+    return await admin_service.update_entry_effect(db, staff.user.id, item_id, data)
+
+
+# ── Animasyonlar (Lottie / SVGA + isteğe bağlı mp3) ───────────────────────────
+# Yüklemeler form değil: gövde dosyanın kendisidir (bkz. core/uploads.py). Biçim içerikten tanınır.
+
+async def _animation_body(request: Request) -> bytes:
+    return await read_limited_body(
+        request, animation_service.MAX_FILE_BYTES, "Animasyon dosyası en fazla 3 MB olabilir.", "invalid_animation",
+    )
+
+
+@router.get("/animations", response_model=list[AnimationAdminOut])
+async def list_animations(_staff: Staff("catalog.manage"), db: DbSession):
+    return await animation_service.list_animations(db)
+
+
+@router.post("/animations", response_model=AnimationAdminOut, status_code=status.HTTP_201_CREATED)
+async def create_animation(
+    request: Request, staff: Staff("catalog.manage"), db: DbSession,
+    name: Annotated[str, Query(min_length=1, max_length=60)],
+    display: Annotated[AnimationDisplay, Query()] = "fullscreen",
+):
+    return await animation_service.create(db, staff.user, name, display, await _animation_body(request))
+
+
+@router.patch("/animations/{animation_id}", response_model=AnimationAdminOut)
+async def update_animation(animation_id: int, data: AnimationUpdate, staff: Staff("catalog.manage"), db: DbSession):
+    return await animation_service.update(db, staff.user, animation_id, data)
+
+
+@router.put("/animations/{animation_id}/file", response_model=AnimationAdminOut)
+async def replace_animation_file(animation_id: int, request: Request, staff: Staff("catalog.manage"), db: DbSession):
+    return await animation_service.replace_file(db, staff.user, animation_id, await _animation_body(request))
+
+
+@router.put("/animations/{animation_id}/sound", response_model=AnimationAdminOut)
+async def set_animation_sound(animation_id: int, request: Request, staff: Staff("catalog.manage"), db: DbSession):
+    data = await read_limited_body(
+        request, animation_service.MAX_SOUND_BYTES, "Ses dosyası en fazla 600 KB olabilir.", "invalid_animation",
+    )
+    return await animation_service.set_sound(db, staff.user, animation_id, data)
+
+
+@router.delete("/animations/{animation_id}/sound", response_model=AnimationAdminOut)
+async def remove_animation_sound(animation_id: int, staff: Staff("catalog.manage"), db: DbSession):
+    return await animation_service.set_sound(db, staff.user, animation_id, None)
+
+
+@router.delete("/animations/{animation_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_animation(animation_id: int, staff: Staff("catalog.manage", recent_auth=True), db: DbSession):
+    await animation_service.delete(db, staff.user, animation_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/catalog/packages", response_model=list[CatalogPackageOut])

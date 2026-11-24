@@ -5,7 +5,7 @@ transactions (para hareketleri defteri).
 from datetime import datetime
 
 from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, BigIntPk, utcnow
 
@@ -22,6 +22,19 @@ class Gift(Base):
     # (bkz. gift_service.draw_lucky_win). Alıcının payı normal hediyeden düşüktür.
     is_lucky: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Panelden bağlanan animasyon (bkz. models/animation.py). Boşsa istemci CSS animasyonu oynatır.
+    animation_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("animations.id", ondelete="SET NULL"), nullable=True, default=None,
+    )
+    # lazy="selectin": hediyeler sorgulanınca animasyonları da AYNI ANDA tek ek sorguyla gelir.
+    # (async'te "gerekince sonradan yükle" çalışmaz; erişince hata verirdi.)
+    animation_asset = relationship("Animation", lazy="selectin")
+
+    @property
+    def animation(self):
+        """İstemciye gidecek animasyon: yalnızca bağlı ve aktifse."""
+        asset = self.animation_asset
+        return asset if asset is not None and asset.is_active else None
 
 
 class CoinPackage(Base):

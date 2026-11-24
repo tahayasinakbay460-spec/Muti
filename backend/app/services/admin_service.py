@@ -28,12 +28,12 @@ from app.realtime.hub import room_hub, user_hub
 from app.realtime.state import room_state
 from app.schemas.admin import (
     AdminConversationOut, AdminMessageOut, AdminReportOut, AdminRoomOut, AdminStats, AdminTransactionOut, AdminUserOut,
-    AgencyOut, BalanceAdjustResult, BroadcastResult, CatalogGiftOut, CatalogGiftUpdate, CatalogPackageOut, CatalogPackageUpdate,
+    AgencyOut, BalanceAdjustResult, BroadcastResult, CatalogEntryEffectOut, CatalogEntryEffectUpdate, CatalogGiftOut, CatalogGiftUpdate, CatalogPackageOut, CatalogPackageUpdate,
     DailyPoint, FinanceSummary, TopUser,
 )
 from app.schemas.economy import TransactionOut
 from app.services import (
-    agency_service, auth_service, leaderboard_service, live_service, moderation_service, notification_service,
+    agency_service, animation_service, auth_service, leaderboard_service, live_service, moderation_service, notification_service,
     staff_service, user_service, vip_service, wallet_service,
 )
 
@@ -450,7 +450,8 @@ async def room_messages(db: AsyncSession, admin_id: int, room_id: int, before_id
 # ── Katalog: hediyeler ve coin paketleri ──────────────────────────────────────
 
 def _gift_out(g: Gift) -> CatalogGiftOut:
-    return CatalogGiftOut(id=g.id, name=g.name, emoji=g.emoji, price=g.price, is_lucky=g.is_lucky, is_active=g.is_active)
+    return CatalogGiftOut(id=g.id, name=g.name, emoji=g.emoji, price=g.price, is_lucky=g.is_lucky, is_active=g.is_active,
+                          animation_id=g.animation_id)
 
 
 async def list_catalog_gifts(db: AsyncSession) -> list[CatalogGiftOut]:
@@ -462,12 +463,48 @@ async def update_gift(db: AsyncSession, admin_id: int, gift_id: int, data: Catal
     if gift is None:
         raise NotFoundError("Hediye bulunamadı.")
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
+    # animation_id null olabilir (= animasyonu kaldır); bu yüzden "gönderildi mi" diye ayrıca bakılır.
+    if "animation_id" in data.model_fields_set:
+        await animation_service.ensure_exists(db, data.animation_id)
+        changes["animation_id"] = data.animation_id
     for field_name, value in changes.items():
         setattr(gift, field_name, value)
     await db.commit()
+    if "animation_id" in changes:
+        # İlişki nesnesi eski animasyonu tutuyor olabilir; yeniden okunur.
+        await db.refresh(gift, ["animation_asset"])
     audit("gift_updated", gift_id=gift_id, changes=changes)
     await staff_service.record(db, admin_id, "gift_updated", "gift", gift_id, f"{gift.name}: {changes}")
     return _gift_out(gift)
+
+
+def _entry_effect_out(item: StoreItem) -> CatalogEntryEffectOut:
+    return CatalogEntryEffectOut(id=item.id, name=item.name, emoji=item.emoji, style=item.style,
+                                 is_active=item.is_active, animation_id=item.animation_id)
+
+
+async def list_entry_effects(db: AsyncSession) -> list[CatalogEntryEffectOut]:
+    """Satıştaki ve ödül olan bütün giriş efektleri (VIP seviye eşyaları dahil)."""
+    items = await db.scalars(
+        select(StoreItem).where(StoreItem.kind == "entry_effect").order_by(StoreItem.sort_order, StoreItem.id)
+    )
+    return [_entry_effect_out(item) for item in items]
+
+
+async def update_entry_effect(
+    db: AsyncSession, admin_id: int, item_id: int, data: CatalogEntryEffectUpdate,
+) -> CatalogEntryEffectOut:
+    item = await db.get(StoreItem, item_id)
+    if item is None or item.kind != "entry_effect":
+        raise NotFoundError("Giriş efekti bulunamadı.")
+    await animation_service.ensure_exists(db, data.animation_id)
+    item.animation_id = data.animation_id
+    await db.commit()
+    await db.refresh(item, ["animation_asset"])
+    audit("entry_effect_updated", item_id=item_id, animation_id=data.animation_id)
+    await staff_service.record(db, admin_id, "entry_effect_updated", "store_item", item_id,
+                               f"{item.name}: animasyon {data.animation_id}")
+    return _entry_effect_out(item)
 
 
 def _package_out(p: CoinPackage) -> CatalogPackageOut:

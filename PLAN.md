@@ -1,65 +1,73 @@
-# Plan: VIP 2.0 (seviyeyle açılan ayrıcalıklar), oda teması, aileyi kaldırma, animasyonlar
+# Plan: Animasyon sistemi (panelden yönetilen hediye / giriş animasyonları)
 
-> **Durum (2026-11-23):** Kullanıcı kararı: VIP önce satın alınır, sonra seviye yükselir (karma model: üyelik + VIP puanı). 2, 2c, 2d ve 3 yapıldı (`GECMIS.md` 2026-11-23 (7)). Kalan: 4. Animasyonlar.
-> Önceki plan (etkinlik 2.0, mağaza, kırmızı zarf, çark, şifreli oda) yapıldı: `GECMIS.md` 2026-11-23 (6).
+> **Durum (2026-11-24): YAPILDI** (`GECMIS.md` 2026-11-24). Onaylandı: Lottie + SVGA, başlangıç içeriği ikimiz (4 örnek benden + panelden yükleme), ses var. Önceki plan (VIP 2.0) bitti, kaydı `GECMIS.md` 2026-11-23 (7).
+> Sonraki iş: oyunlar (eşleşme, rakip arama).
 
-## 1. Araştırma: rakiplerde VIP nasıl işliyor?
+## Bugün ne var?
+- Hediye animasyonu odada CSS: küçük hediye "patlama", büyük hediye (fiyat × adet eşiği) tam ekran emoji + konfeti. Canlı yayında ayrı, daha basit kod.
+- Giriş efekti: `StoreItem.style` = CSS sınıf adı (`entry-rocket`, `entry-full-*`). Yeni efekt = kod değişikliği.
+- Panelde hediye adı/fiyat değişiyor ama animasyon seçilemiyor.
 
-| Uygulama | Ne buldum | Kaynak güvenilirliği |
-|---|---|---|
-| **Xena** | Mağaza sayfası VIP'i tek paket olarak anlatıyor: kişisel rozet, 3D avatar çerçevesi, özel (premium) odalara giriş, birden çok koltuk, özel hediyeler, özel hesap ID'si. | Resmi (App Store / Google Play) |
-| Xena | VIP kademeli ve tekrarlayan: alt seviyeler rozet, küçük giriş animasyonu, renkli isim; üst seviyeler eşik coinle (ör. VIP 4 ≈ 500.000, VIP 8 ≈ 5.000.000 coin), üst kademede yayıncı görünürlüğü artışı. | Resmi değil (reklam amaçlı rehber siteler) |
-| **SoulChill** | SVIP puanı coin yüklemeyle birikir, seviye **her ay yeniden hesaplanır**; her seviye madalya, çerçeve, giriş efekti ekler. | Uygulamanın kendi blogu |
-| **Laho** | VIP: Gümüş / Altın / Elmas. Ayrıca herkesin **Zenginlik seviyesi** (hediye gönderdikçe, ücretli mesaj/aramayla artar) ve **Çekicilik seviyesi** (sana harcandıkça artar) var. | Uygulamanın kendi sitesi |
-| **Bigo Live** | VIP harcamaya göre kendiliğinden yükselir; üst kademe SVIP'te atılmama / susturulmama / banlanmama korumaları. | Resmi değil |
-| **OurClub** | Zenginlik seviyesiyle renkli isim; **hareketli oda arka planı temaları**. | Mağaza sayfası |
-| **Dana** | Premium VIP: **GIF avatar, GIF oda kapağı, GIF oda arka planı**. | Mağaza sayfası |
-| **Hawk** | **Kendi oda arka planını yükleme** özelliği. | Mağaza sayfası |
-| **SUGO** | Oda arka planı, kaplamalar ve giriş animasyonları host seviyesine, VIP kademesine ya da toplam hediyeye bağlı. | Uygulamanın kendi blogu |
+## Hedef
+Yeni animasyon eklemek/değiştirmek **kod yazmadan, panelden**: dosya yüklenir → önizlenir → bir hediyeye ya da giriş efektine bağlanır → odadaki herkes yeni animasyonu görür. Dosyası olmayan hediye bugünkü CSS animasyonuyla devam eder (hiçbir şey bozulmaz).
 
-**Ortak kalıp:**
-1. İki ayrı eksen var: **(a) para yükledikçe/harcadıkça artan seviye** (kalıcı, düşmez: zenginlik) ve **(b) VIP / SVIP** (dönemlik; ay sonunda yeniden hesaplanır, düşebilir).
-2. Ayrıcalıklar merdiven gibi açılır: önce görünüş (rozet, renkli isim, çerçeve), sonra oda gücü (tema, kendi arka planı, hareketli arka plan), en üstte statü ve koruma (özel ID, atılmama, gizli ziyaret).
-3. "VIP aldım, sonra ne olacak?" sorusunun cevabı: **bir sonraki seviyede ne açılacağı her zaman görünür** (ilerleme çubuğu + kilitli ayrıcalıklar listesi). İnsanı harcatmaya iten şey bu.
+## Biçim: Lottie (öneri)
+Sektörde üç biçim var: **Lottie** (JSON, vektör; web + iOS + Android resmî oynatıcı), **SVGA** (TopTop/Yalla gibi Çin kökenli uygulamalar), **VAP / şeffaf MP4** (çok ağır efektler). Lottie seçilir çünkü:
+- Mobil uygulamaya geçince aynı dosya aynen çalışır (lottie-ios / lottie-android).
+- Küçük (çoğu 50-500 KB), her ekranda net.
+- Ücretsiz ve ticari kullanıma açık hazır animasyon çok (LottieFiles "Lottie Simple License"); After Effects ile kendimiz de üretebiliriz.
+- Oynatıcı (`lottie-web`, cdnjs) yalnızca animasyon gerektiğinde yüklenir.
+İleride SVGA/MP4 eklemek = `format` alanına yeni değer + oynatıcıya bir dal (sözleşme hazır).
 
-**Bizde bugün:** VIP 3 kademe (Gümüş/Altın/Elmas), coinle 30 gün satın alınıyor, eşya + günlük coin veriyor. Seviyeyle açılan oda yetkisi yok, "sonraki seviye" hedefi yok, tema herkese satılıyor.
+## 1. Backend
+**Tablo `animations`** (`models/animation.py`):
+`id, name, format ("lottie"), file_key, sound_key (isteğe bağlı mp3), display ("fullscreen" | "banner"), duration_ms, size_bytes, is_active, created_by, created_at, updated_at`.
+- `Gift.animation_id` ve `StoreItem.animation_id` (giriş efekti) → nullable FK, silinirse NULL.
+- Migration.
 
-## 2. Öneri: Muti VIP 2.0
+**Dosya saklama:** `media_storage` içine `animations/<içerik hash'i>.json` ve `.mp3`. Adres içerikten üretildiği için dosya değişince adres de değişir → sunucu `Cache-Control: public, max-age=31536000, immutable` verebilir (modern "hash'li dosya adı" yöntemi; eski/yeni karışmaz).
 
-### a) VIP nasıl yükselir? — iki seçenek (karar senin)
-- **Seçenek A, SoulChill tipi (önerim):** her coin yüklemesi VIP puanı verir (1 coin = 1 puan). Seviye **son 30 günün** puanına göre belirlenir; her ay başı yeniden hesaplanır. Eşiği tutturamayan bir seviye düşer (bir anda sıfırlanmaz). Kullanıcı "VIP satın almaz", **yükleyerek** VIP olur.
-- **Seçenek B:** bugünkü gibi aylık VIP paketi satın alınır (abonelik), kademe paketin fiyatına göre.
+**Yükleme denetimi** (`animation_service`):
+- En fazla 2 MB JSON, ses en fazla 500 KB (mp3 sihirli bayt).
+- JSON gerçekten Lottie mi: `v, fr, ip, op, w, h, layers` alanları; süre = (op-ip)/fr, en fazla 10 sn.
+- **Dış adrese giden görsel yasak:** `assets[].u` http(s) ise reddedilir (yalnızca dosyanın içine gömülü base64 görseller). Böylece animasyon, izleyenin tarayıcısını yabancı bir sunucuya istek atmaya zorlayamaz.
+- Ad, gösterim tipi ve süre panelden düzenlenir.
 
-Her iki seçenekte de ayrıca **Zenginlik seviyesi** (Lv 1-50, harcanan coinle, hiç düşmez) olur; profilde ve sohbette görünür.
+**Panel uçları** (yetki `catalog.manage`, değiştirenlerde `recent_auth`, hepsi `audit(...)` + `staff_service.record`):
+- `GET /admin/animations`, `POST /admin/animations` (multipart: dosya + ses + ad + gösterim), `PATCH /admin/animations/{id}` (ad, gösterim, aktif, dosya değiştir), `DELETE /admin/animations/{id}` (bağlı hediye/eşya varsa önce uyarır; bağlar NULL'a düşer).
+- `PATCH /admin/catalog/gifts/{id}` ve mağaza eşyası güncellemesine `animation_id`.
+- Herkese açık: `GET /media/animations/{ad}`.
 
-### b) Seviye merdiveni (örnek, sayılar ayarlanabilir)
-| VIP | 30 günde yükleme | Açılanlar |
-|---|---|---|
-| 1 | 1.000 | VIP rozeti, renkli isim, her gün 30 coin |
-| 2 | 5.000 | Giriş efekti, sohbet balonu, **hazır oda temaları (3)** |
-| 3 | 20.000 | **Bütün hazır temalar + hareketli temalar**, odaya girişte duyuru |
-| 4 | 50.000 | **Kendi oda arka planını yükleme** (fotoğraf; şikâyet + panel denetimi), 3D çerçeve |
-| 5 | 120.000 | Yöneticiler tarafından atılmama (oda sahibi yine atabilir), gizli profil ziyareti |
-| 6 | 300.000 | **Hareketli (GIF) oda arka planı ve avatar**, tam ekran giriş efekti |
-| 7 | 800.000 | **Özel ID**, VIP'e özel hediyeler, susturulmama koruması, öncelikli destek |
+**İstemciye giden veri:** `GiftOut.animation` ve `UserOut.entry_effect.animation` = `{url, sound_url, display, duration_ms}` (yoksa `null`). `gift:sent` olayında da gelir → oda ekstra istek atmaz.
 
-### c) Oda teması (düzeltilmiş hali)
-- "Tema" artık bulanık fotoğrafın üstüne renk değil, **odanın tam arka planı**: hazır sahneler (ör. galaksi, gece şehri, sahil, neon kulüp), bazıları hareketli.
-- Kim ne kullanır: hazır temalar VIP 2+, hareketli olanlar VIP 3+, kendi fotoğrafını yükleme VIP 4+, GIF VIP 6+.
-- Tema odaya aittir (oda ayarlarından seçilir); yetkiyi oda sahibinin VIP seviyesi belirler. Mağazadaki "oda teması" satışı kalkar.
+## 2. Frontend
+**Ortak oynatıcı `js/fx/player.js`** (oda + canlı yayın aynı kodu kullanır, iki kopya kalkar):
+- Tek sıra, öncelikli: büyük hediye > giriş efekti > küçük hediye. Sıra 20'yi aşarsa en düşük öncelikliler atılır (yoğun odada animasyon dakikalarca birikmesin).
+- Kendi gönderdiğin hediye sıranın önüne geçer.
+- Lottie dosyası ilk kez gerektiğinde indirilir, bellekte saklanır; oda açılınca hediye panelindeki animasyonlar boşta önceden indirilir.
+- Dosya inmezse / bozuksa CSS animasyonuna düşer (oda asla boş kalmaz).
+- `prefers-reduced-motion` ve Ayarlar'da yeni "Hediye animasyonları" + "Animasyon sesi" anahtarları (cihazda saklanır).
+- Ses yalnızca kullanıcı sesi açıksa; tarayıcı izin vermezse sessiz oynar.
+- Sekme arka plandayken oynatılmaz (sıra birikmez).
 
-### d) "Sonra ne olacak?" ekranı
-VIP sayfasında: şu anki seviye, bir sonraki seviyeye ilerleme çubuğu ("VIP 4 için 12.000 coin daha"), her seviyenin açtıkları, kilitli olanlar kilit simgesiyle. Ay sonunda seviye koruma uyarısı.
+**Panel sayfası "Animasyonlar"** (`admin/main.js`):
+- Kart ızgarası: canlı önizleme (Lottie oynar), ad, süre, boyut, kaç hediye/eşyada kullanıldığı.
+- "Yeni animasyon": dosya seç → yüklemeden **önce** önizle → ad + gösterim (tam ekran / şerit) + isteğe bağlı ses → kaydet.
+- Katalog → Hediyeler ve mağaza giriş efektlerinde "Animasyon" açılır listesi (önizlemeli).
 
-## 3. Aileyi kaldırma
-Ajans sistemi zaten var; aile kafa karıştırıyor. Kaldırılacaklar: aile ekranları ve uçları, aile sohbeti, sıralamadaki "Aileler" sekmesi, etkinlikteki "aile" türü, isim yanındaki aile rozeti, örnek veri. Tablolar migration'la silinir.
-**Dikkat:** canlıdaki aile verisi (varsa) kalıcı olarak gider.
+## 3. Başlangıç içeriği
+Hazır dosya yok. Seçenekler (karar senin):
+- **a)** Basit 4 animasyonu kendim JSON olarak üretirim (yükselen kalpler, yıldız patlaması, dönen taç, roket) — telif sorunu yok, gösterişi orta.
+- **b)** Sen LottieFiles'tan beğendiklerini indirip panelden yüklersin (lisansı "Lottie Simple License" olanlar ticari kullanımda serbest).
+- Öneri: a + b birlikte; örnek veriye (a) bağlanır, sen istediğini (b) ile değiştirirsin.
 
-## 4. Animasyonlar (ayrı çalışma)
-Hediye ve giriş animasyonları bugün CSS ile. Rakipler tam ekran, sesli, yüksek kaliteli animasyon kullanıyor (çoğu SVGA ya da Lottie dosyası). Ayrı bir planla: hangi biçim (Lottie önerim: web ve mobilde aynı dosya çalışır), animasyon dosyalarını kim üretecek / nereden alınacak, büyük hediyeler için tam ekran oynatıcı, sıraya alma (aynı anda çok hediye).
+## 4. Doğrulama
+- Testler: yükleme denetimi (Lottie değil, çok büyük, dış adresli görsel, 10 sn üstü), yetki (moderatör yükleyemez), bağlama/silme, `gift:sent` içinde animasyon, audit kaydı. Kapsam %90 üstü.
+- `node --test`: oynatıcı sırası (öncelik, sıra sınırı, CSS'e düşme).
+- Tarayıcıda: panelden yükle → hediyeye bağla → iki hesapla odada gönder → animasyon görünür.
+- ruff, migration, CI yeşil.
 
-## Karar bekleyenler
-1. VIP nasıl yükselsin: **A (yükledikçe, aylık hesap)** mı, **B (aylık paket satın alma)** mı?
-2. Merdivendeki sayılar ve açılanlar uygun mu? (Değiştirmek istediğin seviye/ayrıcalık)
-3. Aile kaldırılsın mı (canlıdaki aile verisi silinir)?
-4. Sıra: önce aile kaldırma + VIP 2.0 + tema; animasyonlar sonra mı?
+## Kararlar (2026-11-24)
+1. Biçim: **Lottie + SVGA** (SVGA 1.x zip ve 2.x sıkıştırılmış protobuf; web oynatıcı `svgaplayerweb`). VAP/MP4 sonra.
+2. İçerik: 4 örnek animasyonu ben üretirim + kullanıcı LottieFiles/SVGA dosyalarını panelden yükler.
+3. Ses: evet, isteğe bağlı mp3; kullanıcı ayarlardan kapatır.

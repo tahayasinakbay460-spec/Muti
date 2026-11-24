@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.core.deps import CurrentUser, DbSession
 from app.core.uploads import read_limited_body
 from app.schemas.media import MediaOut
-from app.services import media_service
+from app.services import animation_service, media_service
 
 router = APIRouter(prefix="/media", tags=["media"])
 
@@ -42,4 +42,19 @@ async def get_image(name: str, db: DbSession):
         "Cache-Control": "public, max-age=31536000, immutable",
         # Tarayıcı dosyayı bildirdiğimiz türden başka bir şey sanıp çalıştırmasın
         "X-Content-Type-Options": "nosniff",
+    })
+
+
+@router.get("/animations/{name}")
+async def get_animation_file(name: str, db: DbSession):
+    """
+    Hediye / giriş animasyonu ya da sesi (bkz. services/animation_service.py). Herkese açık: oynatıcı
+    dosyayı başlıksız indirir. Dosya değişince adı da değiştiği için bir yıl önbellekte kalabilir.
+    """
+    path, media_type = await animation_service.public_file(db, name)
+    return FileResponse(path, media_type=media_type, headers={
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+        # Oynatıcılar dosyayı fetch/XHR ile indirir; panel ayrı adreste (admin.<alan adı>) çalışır.
+        "Access-Control-Allow-Origin": "*",
     })

@@ -5,6 +5,7 @@ import { api, newIdempotencyKey, setStaffAuthHandler } from '../api.js';
 import { esc, formatCoins, formatCount } from '../ui.js';
 import { APP_URL, DEFAULT_AVATAR_URL } from '../config.js';
 import { REASONS } from '../screens/report.js';
+import { animationsPage } from './animations.js';
 
 const appEl = document.getElementById('admin-app');
 
@@ -18,6 +19,7 @@ const PAGES = [
   { id: 'rooms', label: 'Odalar', icon: '🎙️', perm: 'rooms.manage' },
   { id: 'reports', label: 'Şikâyetler', icon: '🚩', perm: 'reports.manage' },
   { id: 'catalog', label: 'Hediye & Paketler', icon: '🎁', perm: 'catalog.manage' },
+  { id: 'animations', label: 'Animasyonlar', icon: '✨', perm: 'catalog.manage' },
   { id: 'events', label: 'Etkinlikler', icon: '🏆', perm: 'events.manage' },
   { id: 'agencies', label: 'Ajanslar', icon: '🏢', perm: 'agencies.manage' },
   { id: 'settlements', label: 'Ajans Komisyonu', icon: '💸', perm: 'agencies.settle' },
@@ -41,6 +43,10 @@ const STAFF_ACTION_LABELS = {
   event_created: 'Etkinlik açıldı', event_updated: 'Etkinlik düzenlendi', event_deleted: 'Etkinlik silindi',
   dealer_created: 'Bayi tanımlandı', dealer_updated: 'Bayi güncellendi', dealer_stock_loaded: 'Bayiye stok yüklendi',
   live_camera_stopped: 'Kameralı yayın kapatıldı',
+  animation_created: 'Animasyon yüklendi', animation_updated: 'Animasyon düzenlendi',
+  animation_file_replaced: 'Animasyon dosyası değişti', animation_sound_set: 'Animasyona ses eklendi',
+  animation_sound_removed: 'Animasyon sesi kaldırıldı', animation_deleted: 'Animasyon silindi',
+  entry_effect_updated: 'Giriş efekti animasyonu değişti',
 };
 
 // Para defterindeki işlem türlerinin Türkçe adları
@@ -1138,7 +1144,10 @@ const RENDERERS = {
   rooms: roomsPage, reports: reportsPage, catalog: catalogPage, events: eventsPage, agencies: agenciesPage, broadcast: broadcastPage,
   settlements: settlementsPage, hosts: hostsPage, revenue: revenuePage, dealers: dealersPage,
   staff: staffPage, activity: activityPage,
+  animations: (main) => animationsPage(main, { toast, confirmTap }),
 };
+// Sayfa ayrılırken çalışacak temizlik (ör. dönen önizlemeleri durdurmak)
+let pageCleanup = null;
 
 // ─── Çerçeve: oturum, menü, sayfa değiştirme, giriş ────────────────────────────
 let me = null;
@@ -1192,9 +1201,13 @@ async function navigate(pageId, options = {}) {
   const main = document.getElementById('page');
   main.onclick = null;
   main.onsubmit = null;
+  main.onchange = null;
+  pageCleanup?.();
+  pageCleanup = null;
   main.innerHTML = '<p class="empty">Yükleniyor...</p>';
   try {
-    await RENDERERS[page.id](main, options);
+    const cleanup = await RENDERERS[page.id](main, options);
+    if (typeof cleanup === 'function') pageCleanup = cleanup;
   } catch (error) {
     main.innerHTML = `<div class="card empty">${esc(error.message)}</div>`;
   }
