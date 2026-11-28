@@ -76,6 +76,13 @@ class VoiceProvider(ABC):
         Odadan ayrı bir kanaldır ("call-<id>"); iki taraf da konuşabilir ve görüntü gönderebilir.
         """
 
+    @abstractmethod
+    async def match_join_info(self, match_id: str, user_id: int, display_name: str) -> VoiceJoinInfo:
+        """
+        Hızlı oyun maçında iki oyuncunun sesli sohbeti ("match-<maç id>"). Aramadaki gibi iki taraf da
+        konuşur; görüntü yok. Maç bitip oyuncular ayrılınca kanal kendiliğinden boşalır.
+        """
+
     async def live_join_info(self, room_id: int, user_id: int, is_streamer: bool) -> VoiceJoinInfo:
         """
         Kameralı canlı yayının ses + görüntü kanalı ("live-<oda id>"). Sesli odaların kanalından

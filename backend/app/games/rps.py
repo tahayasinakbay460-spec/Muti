@@ -26,7 +26,7 @@ class RockPaperScissors(GameEngine):
     def to_move(self, state: dict) -> list[int]:
         return [i for i, choice in enumerate(state["choices"]) if choice is None]
 
-    def apply(self, state: dict, seat: int, move) -> Outcome:
+    def apply(self, state: dict, seat: int, move, rng: random.Random | None = None) -> Outcome:
         if move not in CHOICES:
             raise InvalidMove("invalid_move", "Geçersiz seçim.")
         if state["choices"][seat] is not None:

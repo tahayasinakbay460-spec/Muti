@@ -28,7 +28,7 @@ class Outcome:
     """Hamleden sonra oyun bitti mi? Bittiyse kazanan (sıra numarası; berabere = None) ve sebep."""
     finished: bool = False
     winner: int | None = None
-    reason: str | None = None        # "win" | "draw" | "forfeit"
+    reason: str | None = None        # "win" | "draw" | "forfeit" | "mars" (tavla)
 
 
 CONTINUE = Outcome()
@@ -47,12 +47,18 @@ class GameEngine:
         """Şu an hamle yapması beklenen oyuncuların sırası (aynı anda seçilen oyunlarda birden çok)."""
         raise NotImplementedError
 
-    def apply(self, state: dict, seat: int, move) -> Outcome:
-        """Hamleyi uygular (state'i değiştirir). Kurala aykırıysa InvalidMove; durum değişmez."""
+    def apply(self, state: dict, seat: int, move, rng: random.Random | None = None) -> Outcome:
+        """
+        Hamleyi uygular (state'i değiştirir). Kurala aykırıysa InvalidMove; durum değişmez.
+        `rng`: şans gereken oyunlarda (zar) sunucunun rastgele sayı üreteci; istemci zara karışamaz.
+        """
         raise NotImplementedError
 
     def on_timeout(self, state: dict) -> Outcome:
-        """Süre doldu: varsayılan olarak sırası gelip oynamayan hükmen kaybeder."""
+        """
+        Süre doldu: varsayılan olarak sırası gelip oynamayan hükmen kaybeder. Motor oyunu bitirmeden
+        durumu ilerletip CONTINUE da dönebilir; o zaman maç sürer ve yeni süre başlar.
+        """
         late = self.to_move(state)
         if self.players == 2 and len(late) == 1:
             return Outcome(True, 1 - late[0], "forfeit")
@@ -61,6 +67,10 @@ class GameEngine:
     def view(self, state: dict, seat: int | None) -> dict:
         """Oyuncuya (seat) ya da izleyiciye (None) gösterilecek durum. Gizli bilgi burada saklanır."""
         return dict(state)
+
+    def bot_pace(self, state: dict) -> float:
+        """Botun düşünme süresinin çarpanı (1 = normal). Oyun, hamlenin türüne göre hızlandırabilir."""
+        return 1.0
 
     def bot_move(self, state: dict, seat: int, rng: random.Random):
         raise NotImplementedError

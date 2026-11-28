@@ -20,7 +20,7 @@ const GAMES = [
   { id: 'rps', name: 'Taş Kağıt Makas', emoji: '✂️', quick: true, tag: 'Hızlı oyna' },
   { id: 'ludo', name: 'Ludo', emoji: '🏁' },
   { id: 'okey', name: '101 Okey', emoji: '🀄' },
-  { id: 'backgammon', name: 'Tavla', emoji: '🎲' },
+  { id: 'backgammon', name: 'Tavla', emoji: '🎲', quick: true, tag: 'Hızlı oyna' },
   { id: 'domino', name: 'Domino', emoji: '🁣' },
   { id: 'uno', name: 'UNO', emoji: '🃏' },
   { id: 'chess', name: 'Satranç', emoji: '♟️' },

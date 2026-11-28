@@ -46,7 +46,7 @@ class Connect4(GameEngine):
     def to_move(self, state: dict) -> list[int]:
         return [state["turn"]]
 
-    def apply(self, state: dict, seat: int, move) -> Outcome:
+    def apply(self, state: dict, seat: int, move, rng: random.Random | None = None) -> Outcome:
         if seat != state["turn"]:
             raise InvalidMove("not_your_turn", "Sıra sende değil.")
         if not isinstance(move, int) or isinstance(move, bool) or not 0 <= move < COLUMNS:

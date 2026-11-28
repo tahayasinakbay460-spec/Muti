@@ -68,6 +68,13 @@ async def user_socket(websocket: WebSocket, token: str = "") -> None:
                     payload = message.get("payload")
                     await handle_play(user_id, event, payload if isinstance(payload, dict) else {})
                 continue
+            if event == events.PLAY_VOICE_SIGNAL:
+                if signal_limiter.allow():
+                    try:
+                        await play_manager.voice_signal(user_id, events.PlaySignalIn.model_validate(message.get("payload")))
+                    except ValidationError:
+                        pass
+                continue
             if event == events.CALL_SIGNAL and signal_limiter.allow():
                 try:
                     await call_service.relay_signal(user_id, events.CallSignalIn.model_validate(message.get("payload")))

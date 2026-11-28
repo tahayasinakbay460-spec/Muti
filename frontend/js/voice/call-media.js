@@ -51,7 +51,10 @@ class AgoraCallMedia {
     })));
     this.client.on('user-published', async (user, mediaType) => {
       await this.client.subscribe(user, mediaType);
-      if (mediaType === 'audio') user.audioTrack.play();
+      if (mediaType === 'audio') {
+        user.audioTrack.play();
+        if (this.speakerOff) user.audioTrack.setVolume(0);
+      }
       if (mediaType === 'video') {
         user.videoTrack.play(this.remoteEl, { fit: 'cover' });
         this.onRemoteVideo(true);
@@ -90,6 +93,12 @@ class AgoraCallMedia {
   async setMicEnabled(enabled) { await this.mic?.setEnabled(enabled); }
 
   async setCameraEnabled(enabled) { await this.camera?.setEnabled(enabled); }
+
+  // Hoparlör: karşı tarafın sesini aç/kapat (kendi mikrofonumuza dokunmaz)
+  setSpeakerEnabled(enabled) {
+    this.speakerOff = !enabled;
+    this.client?.remoteUsers.forEach((user) => user.audioTrack?.setVolume(enabled ? 100 : 0));
+  }
 
   close() {
     this.closed = true;
@@ -139,6 +148,7 @@ class MeshCallMedia {
         this.remoteEl.replaceChildren(element);
       }
       element.srcObject = remote;
+      element.muted = Boolean(this.speakerOff);
       element.play().catch(() => runOnNextTap(() => element.play().catch(() => {})));
       if (track.kind === 'video') this.onRemoteVideo(true);
     };
@@ -177,6 +187,12 @@ class MeshCallMedia {
   async setMicEnabled(enabled) { this.stream?.getAudioTracks().forEach((t) => { t.enabled = enabled; }); }
 
   async setCameraEnabled(enabled) { this.stream?.getVideoTracks().forEach((t) => { t.enabled = enabled; }); }
+
+  setSpeakerEnabled(enabled) {
+    this.speakerOff = !enabled;
+    const element = this.remoteEl.querySelector('video');
+    if (element) element.muted = !enabled;
+  }
 
   close() {
     this.unsubscribe?.();

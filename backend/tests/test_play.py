@@ -18,7 +18,6 @@ def fast_play(client):
     """Testte beklemeler kısa; her test temiz bir eşleşme yöneticisiyle başlar ve biter."""
     def configure():
         play.reset()
-        play.bot_after = 0.3
         play.bot_think = (0.01, 0.02)
     client.portal.call(configure)
     yield
@@ -177,12 +176,13 @@ def test_two_players_are_matched_and_play(client):
     assert client.get(f"{API}/games/nope/leaderboard", headers=b).status_code == 404
 
 
-def test_bot_joins_when_nobody_comes_and_rating_stays(client):
+def test_bot_mode_starts_at_once_and_rating_stays(client):
     guest = new_guest(client)
     with client.websocket_connect(f"/ws/me?token={token_of(guest)}") as socket:
         wait_until_registered(socket)
-        socket.send_json({"event": "play:queue", "payload": {"game": "connect4"}})
-        receive_until(socket, "play:queued")
+        socket.send_json({"event": "play:queue", "payload": {"game": "connect4", "mode": "nope"}})
+        assert receive_until(socket, "play:error")["code"] == "invalid_mode"
+        socket.send_json({"event": "play:queue", "payload": {"game": "connect4", "mode": "bot"}})
         final = play_until_finished(socket, first_free_column)
         assert any(p.get("is_bot") and p["display_name"] == "Muti Bot" for p in final["players"])
         change = final["ratings"][str(me(client, guest)["id"])]
@@ -199,7 +199,6 @@ def test_cancel_resume_leave_and_timeout(client):
         receive_until(sa, "play:idle")
         sa.send_json({"event": "play:queue", "payload": {"game": "nope"}})
         assert receive_until(sa, "play:error")["code"] == "invalid_game"
-        client.portal.call(lambda: setattr(play, "bot_after", 60))
         sa.send_json({"event": "play:queue", "payload": {"game": "connect4"}})
         receive_until(sa, "play:queued")
         sa.send_json({"event": "play:resume", "payload": {}})
@@ -234,3 +233,108 @@ def test_cancel_resume_leave_and_timeout(client):
             assert final["status"] == "finished" and final["reason"] == "forfeit"
             late = started["to_move"][0]
             assert final["winner"] == 1 - late
+
+
+def test_voice_chat_between_two_players(client):
+    """Maçta sesli sohbet: biri katılınca diğerine davet, ikisi katılınca bağlantı bilgisi; sinyal taşınır."""
+    a, b = new_guest(client), new_guest(client)
+    with client.websocket_connect(f"/ws/me?token={token_of(a)}") as sa, \
+            client.websocket_connect(f"/ws/me?token={token_of(b)}") as sb:
+        wait_until_registered(sa)
+        wait_until_registered(sb)
+        sa.send_json({"event": "play:voice_join", "payload": {}})
+        assert receive_until(sa, "play:error")["code"] == "no_match"
+        sa.send_json({"event": "play:queue", "payload": {"game": "connect4"}})
+        sb.send_json({"event": "play:queue", "payload": {"game": "connect4"}})
+        receive_until(sa, "play:state")
+        receive_until(sb, "play:state")
+
+        sa.send_json({"event": "play:voice_join", "payload": {}})
+        mine = receive_until(sa, "play:voice")
+        invite = receive_until(sb, "play:voice")
+        assert mine["ready"] is False and mine["info"]["provider"] and "info" not in invite
+        assert invite["joined"] == [me(client, a)["id"]]
+        # Davet edilen yokken sinyal karşıya gitmez; katılınca ikisi de hazır
+        sb.send_json({"event": "play:voice_join", "payload": {}})
+        ready_a, ready_b = receive_until(sa, "play:voice"), receive_until(sb, "play:voice")
+        assert ready_a["ready"] and ready_b["ready"] and ready_a["initiator"] != ready_b["initiator"]
+        assert ready_b["info"]["provider"] == ready_a["info"]["provider"]
+        candidate = {"candidate": "candidate:1 1 udp 1 10.0.0.1 9 typ host", "sdpMid": "0", "sdpMLineIndex": 0}
+        sa.send_json({"event": "play:voice_signal", "payload": {"candidate": candidate}})
+        relayed = receive_until(sb, "play:voice_signal")
+        assert relayed["candidate"]["candidate"] == candidate["candidate"] and relayed["from"] == me(client, a)["id"]
+        # Biri çıkınca diğerine haber gider
+        sb.send_json({"event": "play:voice_leave", "payload": {}})
+        left = receive_until(sa, "play:voice")
+        assert left["ready"] is False and left["joined"] == [me(client, a)["id"]]
+        sa.send_json({"event": "play:leave", "payload": {}})
+        receive_until(sa, "play:state")
+
+
+def test_no_voice_chat_against_bot(client):
+    guest = new_guest(client)
+    with client.websocket_connect(f"/ws/me?token={token_of(guest)}") as socket:
+        wait_until_registered(socket)
+        socket.send_json({"event": "play:queue", "payload": {"game": "connect4", "mode": "bot"}})
+        match = receive_until(socket, "play:state")
+        bot = next(p for p in match["players"] if p.get("is_bot"))
+        assert bot["level"] == "normal"            # yeni oyuncu (1000 puan) orta bota denk gelir
+        socket.send_json({"event": "play:voice_join", "payload": {}})
+        assert receive_until(socket, "play:error")["code"] == "voice_bot"
+        socket.send_json({"event": "play:leave", "payload": {}})
+
+
+def test_human_mode_waits_without_bot(client):
+    """Oyuncu arayan kişiye bot gelmez: kimse yoksa sırada bekler."""
+    import time
+
+    guest = new_guest(client)
+    with client.websocket_connect(f"/ws/me?token={token_of(guest)}") as socket:
+        wait_until_registered(socket)
+        socket.send_json({"event": "play:queue", "payload": {"game": "connect4", "mode": "human"}})
+        assert receive_until(socket, "play:queued") == {"game": "connect4"}
+        time.sleep(0.6)                    # birkaç eşleştirme turu geçer
+        socket.send_json({"event": "play:resume", "payload": {}})
+        assert receive_until(socket, "play:queued")["game"] == "connect4"     # hâlâ sırada, maç yok
+        socket.send_json({"event": "play:cancel", "payload": {}})
+        receive_until(socket, "play:cancelled")
+
+
+def test_match_chat_between_players(client):
+    """Maç içi mesaj: iki oyuncuya da gider, maç durumunda saklanır; boş/uzun mesaj ve bota mesaj reddedilir."""
+    a, b = new_guest(client), new_guest(client)
+    with client.websocket_connect(f"/ws/me?token={token_of(a)}") as sa, \
+            client.websocket_connect(f"/ws/me?token={token_of(b)}") as sb:
+        wait_until_registered(sa)
+        wait_until_registered(sb)
+        sa.send_json({"event": "play:chat", "payload": {"text": "selam"}})
+        assert receive_until(sa, "play:error")["code"] == "no_match"
+        sa.send_json({"event": "play:queue", "payload": {"game": "connect4"}})
+        sb.send_json({"event": "play:queue", "payload": {"game": "connect4"}})
+        receive_until(sa, "play:state")
+        receive_until(sb, "play:state")
+        sa.send_json({"event": "play:chat", "payload": {"text": "  İyi oyunlar 👋 "}})
+        got_a, got_b = receive_until(sa, "play:chat"), receive_until(sb, "play:chat")
+        assert got_a == got_b and got_b["message"]["text"] == "İyi oyunlar 👋"
+        assert got_b["message"]["from"] == me(client, a)["id"]
+        for bad in ("   ", "x" * 121, None):
+            sb.send_json({"event": "play:chat", "payload": {"text": bad}})
+            assert receive_until(sb, "play:error")["code"] == "invalid_text"
+        # Uygulamaya dönen mesajları da görür
+        sb.send_json({"event": "play:resume", "payload": {}})
+        assert receive_until(sb, "play:state")["chat"][0]["text"] == "İyi oyunlar 👋"
+        # Engelleyince yazışılamaz
+        assert client.put(f"{API}/users/{me(client, a)['id']}/block", headers=b).status_code == 200
+        sa.send_json({"event": "play:chat", "payload": {"text": "naber"}})
+        assert receive_until(sa, "play:error")["code"] == "blocked"
+        sa.send_json({"event": "play:leave", "payload": {}})
+        receive_until(sa, "play:state")
+
+    guest = new_guest(client)
+    with client.websocket_connect(f"/ws/me?token={token_of(guest)}") as socket:
+        wait_until_registered(socket)
+        socket.send_json({"event": "play:queue", "payload": {"game": "connect4", "mode": "bot"}})
+        receive_until(socket, "play:state")
+        socket.send_json({"event": "play:chat", "payload": {"text": "selam bot"}})
+        assert receive_until(socket, "play:error")["code"] == "chat_bot"
+        socket.send_json({"event": "play:leave", "payload": {}})

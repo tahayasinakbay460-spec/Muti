@@ -57,17 +57,23 @@ CALL_ENDED = "call:ended"                      # { call_id, status, reason, bill
 CALL_SIGNAL = "call:signal"
 
 # Hızlı oyun (kişiye özel /ws/me üzerinden; bkz. realtime/play.py)
-PLAY_QUEUE = "play:queue"                      # istemci → { game }: rakip aramaya başla
+PLAY_QUEUE = "play:queue"                      # istemci → { game, mode: human|bot }: oyuncu ara / botla oyna
 PLAY_CANCEL = "play:cancel"                    # istemci → {}: aramayı bırak
 PLAY_MOVE = "play:move"                        # istemci → { move }: hamle (oyuna göre: sütun, seçim...)
 PLAY_LEAVE = "play:leave"                      # istemci → {}: maçı bırak (hükmen yenilgi)
 PLAY_RESUME = "play:resume"                    # istemci → {}: "neredeydim?" (uygulamaya dönünce)
-PLAY_QUEUED = "play:queued"                    # sunucu → { game, bot_after }: sıradasın
+PLAY_QUEUED = "play:queued"                    # sunucu → { game }: sıradasın (oyuncu aranıyor)
 PLAY_STATE = "play:state"                      # sunucu → maçın tamamı (başladı / hamle / bitti)
 PLAY_CANCELLED = "play:cancelled"              # sunucu → {}: arama bırakıldı
 PLAY_IDLE = "play:idle"                        # sunucu → {}: ne sıradasın ne maçta
 PLAY_ERROR = "play:error"                      # sunucu → { code, detail }: geçersiz hamle vb.
-PLAY_EVENTS = (PLAY_QUEUE, PLAY_CANCEL, PLAY_MOVE, PLAY_LEAVE, PLAY_RESUME)
+PLAY_VOICE_JOIN = "play:voice_join"            # istemci → {}: maçta sesli sohbete katıl (mikrofon)
+PLAY_VOICE_LEAVE = "play:voice_leave"          # istemci → {}: sesli sohbetten çık
+PLAY_VOICE = "play:voice"                      # sunucu → { joined, ready, info?, initiator }: sesli sohbet durumu
+PLAY_VOICE_SIGNAL = "play:voice_signal"        # iki yönlü (yalnızca mesh): tarayıcılar arası bağlantı mesajı
+PLAY_CHAT = "play:chat"                        # istemci → { text } / sunucu → { match_id, message }: maç içi mesaj
+PLAY_EVENTS = (PLAY_QUEUE, PLAY_CANCEL, PLAY_MOVE, PLAY_LEAVE, PLAY_RESUME, PLAY_VOICE_JOIN, PLAY_VOICE_LEAVE,
+               PLAY_CHAT)
 
 # ── WebSocket kapanış kodları ─────────────────────────────────────────────────
 # 4000-4999 arası uygulamalara ayrılmıştır. İstemci koda bakıp ne yapacağına karar verir.
@@ -124,6 +130,12 @@ class IceCandidate(BaseModel):
     sdpMid: str | None = Field(default=None, max_length=32)
     sdpMLineIndex: int | None = Field(default=None, ge=0, le=16)
     usernameFragment: str | None = Field(default=None, max_length=64)
+
+
+class PlaySignalIn(BaseModel):
+    """Maç sesli sohbetinde (mesh) karşı tarafa taşınacak bağlantı mesajı: teklif/cevap ya da ağ adayı."""
+    description: SessionDescription | None = None
+    candidate: IceCandidate | None = None
 
 
 class CallSignalIn(BaseModel):

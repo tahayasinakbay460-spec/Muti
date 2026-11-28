@@ -140,6 +140,11 @@ class AgoraVoiceProvider(VoiceProvider):
         token = build_rtc_token(self.app_id, self.app_certificate, channel, user_id, True, can_publish_video=True)
         return VoiceJoinInfo(provider=self.name, can_publish=True, app_id=self.app_id, channel=channel, token=token)
 
+    async def match_join_info(self, match_id: str, user_id: int, display_name: str) -> VoiceJoinInfo:
+        channel = f"match-{match_id}"
+        token = build_rtc_token(self.app_id, self.app_certificate, channel, user_id, True)
+        return VoiceJoinInfo(provider=self.name, can_publish=True, app_id=self.app_id, channel=channel, token=token)
+
     async def live_join_info(self, room_id: int, user_id: int, is_streamer: bool) -> VoiceJoinInfo:
         channel = agora_live_channel_name(room_id)
         # Yayıncı ses + görüntü gönderir, izleyici yalnızca alır (token'ında gönderme izni yok).

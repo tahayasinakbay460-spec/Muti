@@ -1,6 +1,7 @@
 // Oyun tahtalarının çizimi (yalnızca HTML üretir; kurallar sunucuda). Hızlı oyun ekranı kullanır;
 // oda masaları ileride buna geçecek. Yeni oyun = buraya bir çizim fonksiyonu + GAME_VIEWS kaydı.
 import { esc } from '../ui.js';
+import { backgammonView } from './backgammon.js';
 
 export const RPS_OPTIONS = [
   { id: 'rock', emoji: '✊', label: 'Taş' },
@@ -56,4 +57,5 @@ function rps(match, { canMove }) {
 export const GAME_VIEWS = {
   connect4: { render: connect4, icon: '🔴', hint: 'Yatay, dikey ya da çapraz dört taşını yan yana getir.' },
   rps: { render: rps, icon: '✂️', hint: 'Aynı anda seçersiniz; üç turdan ikisini alan kazanır.' },
+  backgammon: backgammonView,
 };

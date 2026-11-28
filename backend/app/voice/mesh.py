@@ -31,6 +31,10 @@ class MeshVoiceProvider(VoiceProvider):
         # Aramada sinyal oda kanalı yerine kişiye özel kanaldan (/ws/me, `call:signal`) taşınır.
         return VoiceJoinInfo(provider=self.name, can_publish=True, ice_servers=ice_servers_for(user_id))
 
+    async def match_join_info(self, match_id: str, user_id: int, display_name: str) -> VoiceJoinInfo:
+        # Sinyal kişiye özel kanaldan (`play:voice_signal`) taşınır, bkz. realtime/play.py
+        return VoiceJoinInfo(provider=self.name, can_publish=True, ice_servers=ice_servers_for(user_id))
+
     async def live_join_info(self, room_id: int, user_id: int, is_streamer: bool) -> VoiceJoinInfo:
         # Yayıncının tarayıcısı ses + görüntüyü her izleyiciye ayrı gönderir (sinyal: oda kanalında `live:signal`).
         # Telefonun yükleme hızı sınırlı olduğu için izleyici sayısı sınırlı (LIVE_MESH_MAX_VIEWERS).
