@@ -9,6 +9,28 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
+**2026-12-02 (2) — (commit'lenmedi) Okey: örnek resmin düzeni birebir, mor tema.** Kullanıcı ilk sürümü beğenmedi: "seri ve çift için ayrı tabaka, perler alt alta; taşlar güzel boyutta; perin en sağdaki taşını tutunca bütün per gelsin; yandan alınan taş görünmüyor; arayüz örnekteki gibi, yalnızca tema rengi farklı". Yapıldı: SERİ panosu (perler alt alta, taşlar sayı sütunlarına hizalı merdiven), dar ÇİFT panosu (üç şerit, çiftler alt alta), aradaki bilgi sütunu (Tek el, Yardımlı, gösterge, deste), kenarda dikey oyuncu şeritleri, yuvaların yanında geçiş okları, beyaz taş + gri kabartma, dikey Seri/Çift Diz, Muti moru. Per bütün halinde sürüklenir (`placeGroupInRack`, testli), yandan alınan taşın kaybolması düzeldi. 219 backend + 51 frontend testi; tarayıcıda telefon yatay/dik ve tablette oynandı.
+
+**2026-12-02 — (commit'lenmedi) 101 Okey ekranı baştan: gerçek 101 salonu görünümü.** Kullanıcı eski okey ekranını beğenmedi, örnek resim verdi (`ornek_resim.webp`, 101 Okey Plus). Masa artık PixiJS (tavla gibi): lacivert desenli zemin, ortada ızgaralı per alanı, sağda gösterge + deste, yan sütunlarda oyuncular ve atılan taşlar, altta tam genişlikte ahşap ıstaka, köşelerde Seri Diz / Çift Diz. Gösterge kendiliğinden gösteriliyor (tuş yok), coin/satın al yok, oyuncuya dokununca profil, avatar çevresinde süre halkası, sıra sesi ve tik tak, mesaj balonu, 4 kişilik masada mikrofon (Agora'da grup halinde). 219 backend + 50 frontend testi geçiyor; tarayıcıda (telefon yatay, telefon dik → çevrilmiş, tablet) bota karşı oynandı, iki oyuncuyla mesaj/mikrofon denendi. İleriki aşamalar (okeyi odalara bağlamak, ekonomi) `PLAN.md`'de.
+
+**2026-12-01 — (commit'lenmedi) 101 Okey eklendi + tavla düzeltmeleri.** 101 Okey: 4 kişilik masa, gerçek kurallar ve cezalı puanlama, bot, eksik koltuğa bot (2-3 kişi 25 sn bekleyince), çıkanın yerine bot, hep yatay masa ve ıstaka. Tavla: "Tamam" kalktı (son hamlede sıra geçer), toleranslı bırakma, yatayda isimler üstte, turuncu geri al. Bütün oyunlarda tek bekleyene 30 sn'de bir "Botlarla oynamak ister misin?". 214 backend + 46 frontend testi geçiyor. Telefonda denenmesi bekleniyor.
+
+**2026-11-28 (7) — CANLIDA (commit `103ff02`): tavla (PixiJS tahta, yatay kip, sesler), oyuncuyla/botla oyna, maçta sesli sohbet ve mesajlaşma.** Yayın öncesi kontroller: 201 backend + 46 frontend testi, ruff, pip-audit (açık yok), `alembic check` (şema değişikliği yok). Sunucuda yedek `deploy/backups/muti-2026-11-28_1604.sql.gz` → `git pull` → `docker compose up -d --build`; uygulama production kipinde açıldı, site/API/yeni JS/ses dosyaları 200, canlı sayfada modüller ve PixiJS hatasız yüklendi. GitHub CI sonucu bu bilgisayardan okunamadı (`gh` yok). md dosyaları her zamanki gibi commit dışı. Canlıda giriş yapıp oynanmadı (canlı hesaplara parola girmiyorum): kullanıcı telefonda deneyecek.
+
+**2026-11-28 (6) — (commit'lenmedi) Tavlada yatay kip + maç içi mesajlaşma.** Maçta "📱 Yan çevir": Android'de tam ekran + ekran kilidi, olmazsa (iPhone) oyun ekranı CSS ile 90° çevrilir, tahta geniş ve pullar büyük. İki oyuncu 💬 ile yazışır (hazır cümleler + yazı), gelen mesaj kartın altında balon ve rozet. Sesli sohbet zaten vardı.
+
+**2026-11-28 (5) — (commit'lenmedi) Hızlı oyunda "Oyuncuyla oyna / Botla oyna" seçimi + büyük renkli onay pencereleri.** Oyuncu arayana artık bot gelmiyor (bekler, istersen "Beklemeden botla oyna"); botla oyna beklemeden başlar. Maçtayken geri tuşu ve Pes et büyük yeşil/kırmızı tuşlu onay penceresi açar.
+
+**2026-11-28 (4) — (commit'lenmedi) Tavla: ahşap sesler, maçta sesli sohbet, bot zorluğu, kapalı kapıda zarsız geçiş.** Pul/zar sesleri Kenney "Impact Sounds" ahşap vuruşları + tek zar düşüşleri (CC0). İki insan oyuncu maçta mikrofonla konuşabiliyor (bütün hızlı oyunlarda; Agora / mesh, aramadaki kodla). Bot kolay/orta/zor, oyuncunun puanına göre seçiliyor. Zar `random.SystemRandom` (işletim sisteminin şifreleme kalitesindeki kaynağı). Hamlesiz atış da yuvarlanıp soluyor; hiçbir zarla oynanamıyorsa zar attırılmadan sıra geçiyor.
+
+**2026-11-28 (3) — (commit'lenmedi) Tavla tahtası PixiJS'e (WebGL) taşındı + gerçek kayıt sesler.** Tahta artık kalıcı bir canvas: pullar sprite, ekran saniyede ~60 kez çizilir, hamleler kayarak (ara duraklardan geçerek) gider, pullar hiç solmaz. Dokular kodla çiziliyor (damarlı ceviz, keçe, halkalı fildişi/abanoz pul, oyuk noktalı zar). Sesler Kenney "Casino Audio" (CC0) — `frontend/assets/sounds/backgammon/`. Tarayıcıda bota karşı denendi, konsol hatası yok.
+
+**2026-11-28 (2) — (commit'lenmedi) Tavla: akıcı sürükleme, gerçekçi pullar, zar/pul sesi, süre dolunca otomatik oynama.** Sürüklenen pul parmağı geriden izliyordu (pulun geçiş efekti kopyaya da geçiyordu), düzeldi. Pullar SVG ile kenarlı, oyuklu, dokulu. Sesler Web Audio ile üretiliyor (dosya yok), 🔊 tuşu var. Süre dolunca hükmen yenilgi yerine tur otomatik oynanıyor; üst üste 3 kez olursa hükmen. Bot pulları hızlı oynuyor.
+
+**2026-11-28 — (commit'lenmedi) Tavla gerçekçi tahta + bütün kurallar + sürükle-bırak.** Ahşap çerçeve, yeşil keçe, fildişi/abanoz pullar, noktalı ve yuvarlanarak gelen zarlar (hepsi CSS ile çizildi, resim yok). Başlangıç zarı, geri al / Tamam, tek sürüklemede iki zar, yardımlı / yardımsız kip, çift zarda iki zar (her hamlede yarısı solar). Testler ve tarayıcıda bota karşı oyun geçti.
+
+**2026-11-24 (3) — (commit'lenmedi) Tavla eklendi (hızlı oyun, Türk tavlası tek el, mars).** Ana sayfadaki Tavla kartı `#/play/backgammon`. Zarı sunucu atar, zorunlu hamle kuralları sunucuda, bot var. 187 backend + 46 frontend testi geçiyor; tarayıcıda bota karşı oynandı. 1. aşama (eşleşme) commit `66746a4` (push edilmedi).
+
 **2026-11-24 (2) — (commit'lenmedi) Hızlı oyun 1. aşama: eşleşme + bot + istatistik/Elo (Dört Bağla, Taş-Kağıt-Makas).** Ana sayfadaki kartlar `#/play/:oyun` ekranına gider: lobi → rakip aranıyor → maç → sonuç. 12 sn'de rakip çıkmazsa Muti Bot. Oyunlar ücretsiz (kullanıcı kararı). 180 backend (%95) + 46 frontend testi geçiyor; tarayıcıda bota karşı ve iki hesap birbirine karşı denendi. Sırada: Ludo (PLAN.md 2. aşama).
 
 **2026-11-24 — (commit'lenmedi) Animasyon sistemi: hediye ve giriş animasyonları panelden yönetiliyor (Lottie + SVGA 2.x + isteğe bağlı mp3).** Panel → Animasyonlar: yükle, önizle, ses ekle, hediyeye / giriş efektine bağla. 15 başlangıç animasyonu LottieFiles'tan ücretsiz (Lottie Simple License), hediyelere ve giriş efektlerine bağlı. Odada ve canlı yayında ortak oynatıcı `js/fx/`. 172 backend testi (%95) + 46 frontend testi geçiyor, tarayıcıda denendi. Sırada: oyunlar (eşleşme, rakip arama); güvenlik en sona.
@@ -161,6 +183,203 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 ---
 
 # Kayıtlar
+
+## 2026-12-04 (3) — Okey: işlek taş, sürükleyerek per/çift indirme, masada küçülme; Tavla: örnek düzen, hep yatay, ayarlar paneli, profil
+
+**Amaç:** Kullanıcı iki örnek resim verdi (`101_okey_resim.jpg`, `tavla_ornek.webp`). Okeyde işlek taşlar görünsün; çift işlenebilsin (sürükleyip masaya bırakarak çift/per indirme); taş masaya gelince küçülsün. Tavla arayüzü üst üste biniyordu: hep yatay olsun (çevirme tuşu kalksın), ses / yardımlı / şikâyet / oyundan çık bir ayarlar paneline taşınsın, oyuncuya dokununca profil ve arkadaşlık isteği. Ayrıca CI'nin PostgreSQL adımı 24 Kasım'dan beri kırmızıydı.
+
+**Ne yapıldı:**
+- Okey: işlek taş (yerdeki bir pere işlenebilen, okey olmayan taş) ıstakada kırmızı hedefle işaretlenir (`paintIslek`, yardımlı/yardımsız ikisinde de; atılırsa +101). Masaya (SERİ/ÇİFT panosu) bırakma hedefi: tek taş → uygun pere işlenir; per/çift (en sağ taşından sürüklenen grup) → açmışsa yeni per/çift olarak indirilir (`onLayDown`, sunucuda `open` tek grupla). Sürüklenen taş masanın üstüne gelince masadaki boyuna yumuşakça küçülür, ıstakaya dönünce büyür. Çift Diz solda, Seri Diz sağda (101 Plus düzeni). Sürüklenen perin rozeti boş yerde kalmıyor.
+- Okey hatası: tavla için yazılan yatay düzen kuralı (`.play-arena` absolute, üstte 28 px) okey masasını da aşağı itiyordu → `.is-own` için geri alındı.
+- Tavla: `forceLandscape` (hep yatay, çevirme tuşu yok). Yeni düzen: tahta ortada tam yükseklikte, iki yanda dikey oyuncu kartları, durum tek satır üstte, Muti moru zemin. Tahta açık ahşap (keçe yerine), haneler krem/turuncu-kahve, koyu pullar siyah. Ekranda yalnızca ⚙️ Ayarlar + yol + Geri al; Ayarlar paneli: oyun sesi, yardımlı, rakibi şikâyet et (bot değilse), oyundan çık (pes etme sorusu `askResign`, play.js).
+- Okey puanı 101 Plus'taki gibi: grup başına rozet yerine "Sen" kartının sağında tek mavi toplam rozeti (perlerin toplamı) + çift varsa mor "N çift" rozeti; açma sınırına gelince yeşil. Tavlada 💬 Mesaj ve 🎤 Sesli sohbet kendi kartımın altında (botla oynarken soluk; dokununca "oyuncuyla oynarken açılır").
+- Tavla son düzen: tahta sol tarafın tamamını kaplar (tam yükseklik, genişliğe göre uzar; motor her orana uyar, en fazla 2,1 kat). Sağ sütun: üstte rakip kartı, altta benim kartım, ortada Geri al + Ayarlar, yol sayısı, Mesaj + Sesli sohbet.
+- Ortak profil paneli `js/games/player-sheet.js` (okey ve tavla/diğer hızlı oyunlar): oyuncu kartına dokun → profil, "Arkadaşlık isteği gönder" (= takip; karşılıklı takip = arkadaş).
+- CI: `remove_families` migration'ının geri alması tabloları ters sırayla kuruyordu (PostgreSQL yabancı anahtarda durur) → düzeltildi, push'landı (kullanıcı onayıyla), CI yeşil.
+
+**Doğrulama:** 220 backend testi (yeni: çiftle açan tek çift indirir ve seriye işler), kapsam %94,6, ruff temiz; 52 frontend testi. Playwright: okey işlek işaretleri, masada küçülme, telefon dik/yatay; tavla 844×390, 390×844 (çevrilmiş), 1280×800, ayarlar paneli, pes etme sorusu, profil paneli. Konsol hatası yok.
+
+**Açık kalanlar:** İnsan rakiple tavla profil/şikâyet akışı ekranda denenmedi (botla denendi; bot için profil yerine kısa bilgi çıkar). Gerçek telefonda denenmedi. Bu kısım commit'lenmedi.
+
+## 2026-12-04 (2) — Okey: lobide Yardımlı/Katlamalı, ters okey taşı, Muti moru taş arkası, akıcı sürükleme
+
+**Amaç:** Kullanıcı: lobide (oyuncuyla / botla oyna ekranı) yardımlı ve katlamalı seçilsin; okey taşı hep ters dursun, önünü açmaya gerek yok; taş arkası Muti temasına uygun olsun; telefonda tarayıcı kayıp sayfa çıkmasın; sürükleme tavladaki kadar akıcı olsun.
+
+**Ne yapıldı:**
+- `play.js` genel lobi ayarı düzeni: oyun görünümü `lobbyOptions` verir (ad, açıklama, get/set, `server`); lobide açma/kapama anahtarı olarak çizilir, seçim cihazda saklanır; `server: true` olanlar `play:queue` ile `options` olarak gider (sunucu bunu zaten destekliyordu: aynı kuralı seçenlerle eşleşme). Okeyde: Yardımlı (yalnızca cihaz), Katlamalı (masa kuralı).
+- Taş arkası Muti moru degrade + ortada "M" amblemi (deste, rakibin çektiği taş). Okey taşı her yerde (ıstaka, per, yığın) bu arka yüzle görünür, altın yıldız kaldırıldı; sonuç kartında mor "M".
+- Sürükleme: taş tutulduğu noktadan takip eder, 120 ms'de yumuşakça kalkar/büyür, gölgesi uzaklaşır; konumu her karede bir kez yazılır; bırakınca 170 ms kavissiz oturur (kavis yalnızca desteden gelen uçuşlarda); sürüklenen taş botun hamlesiyle gelen yeniden çizimde alta düşmüyordu → hep en üstte.
+- Telefon tarayıcısı: `html { overscroll-behavior: none }` (aşağı çekince yenileme kapalı), oyun açıkken sayfa kaymaz (`overflow: hidden`, `touch-action: none`).
+
+**Doğrulama:** 52 frontend testi; Playwright: lobi (390×844), katlamalı masa açıldı (kırmızı "Katlamalı" etiketi), sürükleme ortasında ekran görüntüsü. Konsol hatası yok.
+
+**Açık kalanlar:** Gerçek telefonda denenmedi. Commit yok.
+
+## 2026-12-04 — Okey: iki yarılı SERİ panosu, ıstakada seri sırası, sade sürükleme
+
+**Amaç:** Kullanıcı: "seri tabakasını ikiye böl, birinci kısım dolunca ikinciye dizilsin, hücre sayısı yetsin; 7-9-8 dizince de kabul ediliyor, 7-8-9 ya da 9-8-7 olmalı; sürüklerken çerçeveler görünmesin, daha akıcı olsun".
+
+**Ne yapıldı:**
+- SERİ panosu iki yarı (`L.seriGrid`): her yarıda 16 sütun, ızgaranın hücresi yerdeki taşın boyu; perler önce sol yarıya alt alta, dolunca sağ yarıya. İkisi de dolarsa satırlar sıklaşır, taşlar küçülür. Ortada ayırıcı çizgi.
+- `okey-rules.js` `analyzeInRack`: ıstakada seri taşları sırayla durmalı (artan ya da azalan; okey bulunduğu yerin sayısı). 7-9-8 artık per sayılmaz, değer rozeti ve "Aç" için seçilmez. `orderGroup`: Seri Diz önerilen perleri sıralı dizer. Testli.
+- Sürüklerken hedef çerçevesi/vurgusu kaldırıldı; yerine oturma animasyonu 320 → 240 ms.
+
+**Doğrulama:** 52 frontend testi; Playwright 844×390 (iki yarı, perler alt alta), per sürükleme ve yandan alma yeniden denendi, konsol hatası yok.
+
+**Açık kalanlar:** Sunucu (`okey101.analyze`) taş sırasına bakmıyor; sıra kuralını istemci uyguluyor (açılan taşlar sunucuda zaten sıralı gösteriliyor). Commit yok.
+
+## 2026-12-02 (2) — Okey: örnek düzen birebir + mor tema, per sürükleme, yan taş düzeltmesi
+
+**Amaç:** Kullanıcı ilk sürümü "berbat" buldu. İstekler: (1) seriler ve çiftler ayrı panoda, alt alta dizilsin (örnek resimde büyük SERİ panosu + dar ÇİFT panosu); (2) taş boyutları güzel dursun; (3) perin en sağdaki taşı sürüklenince bütün per gitsin; (4) yandan alınan taş görünmüyor; (5) arayüz örnekteki gibi olsun, yalnızca tema/buton rengi farklı; (6) ortadaki kısım daha iyi dursun.
+
+**Ne yapıldı:**
+- `okeyLayout` baştan: üst şerit, kenarlarda dikey oyuncu şeritleri (isim yukarıdan aşağı), yanlarında atılan taş yuvaları + geçiş okları, ortada SERİ panosu, bilgi sütunu (Tek el, Yardımlı, gösterge, deste), dar ÇİFT panosu; tam genişlikte ıstaka; köşelerde dikey Seri Diz / Çift Diz.
+- `meldPlacement`: her per kendi satırında, taşlar sayı sütununa hizalı (13 sayı + taşma = 16 sütun; 7-8-9'un 7'si 5-6-7-8'in 7'sinin altında). Kaç sütun kullanılacağı taşları en büyük gösteren seçeneğe göre (az perde büyük taş). Çiftler üç şeritte alt alta.
+- Dokular: Muti moru zemin ve panolar, beyaz taş yüzü + gri kabartma yuvarlak, krem taş arkası (mor amblem).
+- Per bütün halinde taşıma: geçerli grubun en sağdaki taşı tutulunca grup birlikte kayar; bırakınca `placeGroupInRack` (aradaki taşları aynı sırada boşluğa iter, yer yoksa dokunmaz). Atma/işlemeye bırakılırsa yalnızca o taş gider.
+- Yandan sürükleyerek alınan taş: yığındaki asıl taş gizleniyordu ve hiç geri açılmıyordu → `hiddenId` ile yönetiliyor, bırakınca taş hemen yuvasında görünür.
+- Per değeri rozeti ilk taşın sol alt köşesine (üstteki kart kapatıyordu); okey uyarıları küçük ve ıstakanın üstünde; sonuç kartında küçük taş yazıları düzeldi.
+
+**Doğrulama:** 51 frontend testi (yeni: per bütün halinde taşınır), 219 backend testi önceki turda. Playwright: 844×390 (alt alta perler, merdiven düzeni, ceza), 390×844 çevrilmiş ekran, 1280×800 tablet; per sürükleme (8-9-10 → 27-28-29 birlikte), yandan sürükleyerek alma (taş bırakılan yuvada). Konsolda hata yok.
+
+**Açık kalanlar:** Gerçek telefonda denenmedi. Commit / canlı yok.
+
+## 2026-12-02 — 101 Okey ekranı baştan (gerçek 101 hissiyatı)
+
+**Amaç:** Kullanıcı: "okey hiç olmamış, 101 hissiyatı istiyorum, frontend'de tam yap". Referans `ornek_resim.webp` (101 Okey Plus ekranı; logo/görsel kopyalanmadı, düzen alındı). İstekler: gösterge göster tuşu olmasın, satın al ve coin olmasın, oyuncu profili, mikrofon ve sohbet. Odalara bağlama ve ekonomi ileriki aşama (`PLAN.md`).
+
+**Ne yapıldı:**
+- Yarım kalan PixiJS masa motoru (`okey-board.js`, `okey-textures.js`) `okey.js`'e bağlandı; `okey.js` baştan yazıldı (masa canvas'ta, üstünde HTML katı). Kurallar `okey-rules.js`'ten (testli).
+- Düzen (`okeyLayout`): üst şerit (çık, ses, sohbet, mikrofon, pes et; ortada karşı oyuncu), ortada lacivert ızgaralı per alanı ve sağında gösterge + deste (kalan sayı), iki yanda dikey oyuncu kartı + atılan taş yuvaları, altta tam genişlikte açık renk ahşap ıstaka, köşelerde Seri Diz / Çift Diz. Dokular kodla (`paintTable` şam deseni, krem taş arkası).
+- Taşlar kayarak gider (desteden ıstakaya, ıstakadan yığına, rakibin çektiği/attığı); desteden/yandan sürükleyip istediği yuvaya bırakma; taşa dokun → hedefe dokun da çalışır. Yardımlı/Yardımsız düğmesi (grup çizgileri, per değerleri, işlenebilir per parlaması).
+- Gösterge: elinde aynısı olan ilk turunda kendiliğinden gösteriyor (`autoShow`), tuş kalktı.
+- Oyuncu kartı: avatar çevresinde süre halkası (son 5 sn kırmızı, sallanır), taş sayısı, açtı/çift, ceza, mikrofon rozeti, mesaj balonu; dokununca profil paneli (ülke, seviye, VIP, takip et, profili aç). Coin gösterilmiyor.
+- Sesler: sıra gelince iki notalı zil, süre azalırken tik tak (`sound.js` `playTurn`, `playTick`).
+- Mikrofon 4 kişilik masada: backend `play.py` grup kipi (Agora/LiveKit'te katılan hemen kanala girer; mesh yalnızca iki kişi). Masada iki insan varsa mesh'te de ikili sohbet. `play-voice.js` kimlerin bağlı olduğunu (`joined`) tutuyor. Mesaj artık kartta balon.
+- El sonunda herkesin eli sonuç kartında küçük taşlarla.
+
+**Doğrulama:** 219 backend testi (yeni: `test_group_voice_on_four_player_table`; okey masa testinde ikili sohbet), ruff temiz, 50 frontend testi. Tarayıcı (Playwright, headless Chromium; Chrome eklentisi bağlı değildi): 844×390 bota karşı çek/seç/at turları, botların açtığı perler masada, ceza uyarısı; 390×844 dik ekranda (CSS ile çevrilmiş) dokunma eşleşmesi ve oynama; 1280×800 tablet; iki misafir aynı masada mesaj balonu + mikrofon daveti. Konsolda hata yok (yalnızca favicon 404).
+
+**Açık kalanlar:** Gerçek telefonda denenmedi. 4 gerçek oyuncu + Agora grup sesi canlıda denenmedi (testte mesh). Profil paneli takip etme tarayıcıda denenmedi. Commit / canlı yok (kullanıcı kararı).
+
+## 2026-12-01 — 101 Okey (4 kişilik masa, eksik koltuğa bot) + tavla düzeltmeleri + "botlarla oyna" sorusu
+
+**Amaç:** Kullanıcı: tavlada "Tamam" kalksın (son hamlede sıra kendiliğinden geçsin, geri al tur içinde çalışsın), sürükleme daha toleranslı olsun, yan çevirde isimler üstte karşı karşıya dursun, geri al renkli olsun; her oyunda rakip yoksa yarım dakika sonra "botlarla oynamak ister misin?" sorulsun; asıl iş gerçek kurallı, mobil görünümlü **101 Okey**, 4 kişilik masada eksik kişiler için çözüm bana bırakıldı.
+
+**Ne yapıldı:**
+- Tavla: motorda `confirm` aşaması kalktı (`backgammon.py`), son zar oynanınca `_end_turn`; süre dolunca da tur bitirilir. Tahtada `dropTarget`: pulun ve parmağın altındaki hane geçerli değilse pula en yakın geçerli hane seçilir (1,5 hane genişliğine kadar; dikeyde daha hoşgörülü), sürüklerken parlayan hane de buna göre. Yatay düzen: üstte tek sıra (geri · ben · durum · rakip · ses · pes et), tahta tam boy, iki yanında tuşlar; geri al turuncu, büyük.
+- 101 Okey motoru `app/games/okey101.py` (kurallar pagat.com'daki anlatıma göre): 106 taş, gösterge/okey/sahte okey, 21-22 taş, 1 yalnızca küçük (12-13-1 yok), 101 ile açma ya da 5 çift (karışmaz), açınca aynı turda işleme, yan taş yalnızca o turda kullanılırsa (kullanılamazsa "geri bırak"), atılan okey yandan alınmaz, okey atma ve işlek taş atma +101, gösterge -101, puanlama (bitiren -101, çift ×2, okeyle ×2, elden -202 / 404, açmayan 202, en çok 404, eldeki okey 101), deste bitince yalnızca eldeki okey cezası. Tek el, en düşük puan kazanır. Bot: en iyi per dizilimini arar (`best_partition`, adım sınırlı), açar/işler, en işe yaramaz taşı atar. "Seri diz / Çift diz" önerisi aynı aramadan gelir.
+- Masa (`realtime/play.py`): `play:queued` artık masada toplananları gönderir; dört kişilik oyunda en az iki kişi 25 sn bekleyince masa onlarla açılır, boş koltuklara bot oturur; tek kişiye istemci 30 sn'de bir "Botlarla oynamak ister misin?" sorar (bütün oyunlarda). Masadan çıkan ya da üst üste 3 tur süresi dolan oyuncunun yerine bot geçer (giden yenilmiş yazılır, maç diğerleri için sürer). Sesli sohbet yalnızca iki kişilik maçta; mesajlaşma 4 kişide de var.
+- Ekran `frontend/js/games/okey.js` + CSS: hep yatay (iPhone'da 90° çevrilir), yeşil çuha masa, rakipler üst/sol/sağ (taş sayısı, açtı/çift, ceza), yığınlar köşelerde, deste + gösterge, yerdeki perler, ahşap ıstaka (2×15, dizilim cihazda saklanır), canlı per toplamı ("Per 78/101 · Çift 0/5"), sürükle-bırak (dizme, atma, işleme), sonuçta puan tablosu. Ana sayfadaki 101 Okey kartı `#/play/okey101`.
+
+**Doğrulama:** 214 backend testi (yeni `tests/test_okey101.py` 13 test: per/okey kuralları, açma, yan taş, cezalar, puan tablosu, elden, deste sonu, bot oyunları bitiriyor ve taş sayısı korunuyor, iki insan + iki bot masası, çıkanın yerine bot) — kapsam %94; okey/play testleri 3 kez tekrar edildi; 46 frontend testi, ruff temiz. Tarayıcıda ayrı bir deneme sunucusunda (8100, geçici veritabanı; 8000'de EVA çalışıyordu) 844×390 telefon boyunda: bota karşı masa açıldı, bot gösterge gösterdi ve açtı, Seri diz (78), desteden çekme, taşı sürükleyip atma çalıştı, konsol hatası yok. Tavla yatay düzeni görüntülendi.
+
+**Açık kalanlar:** Gerçek telefonda denenmedi (özellikle iPhone'da çevrilmiş ekranda sürükleme). 4 gerçek oyuncuyla masa denenmedi (test iki insanla). Tavlada toleranslı bırakma tarayıcı aracıyla denenemedi (PixiJS sentetik sürüklemeyi almadı); kod testi yok. Okeyde tek el oynanıyor (çok elli maç yok); bot orta seviye, deste çoğu elde bitiyor. Commit / canlı yok (kullanıcı kararı).
+
+## 2026-11-28 (7) — Canlıya alma (commit `103ff02`)
+
+**Amaç:** Kullanıcı bugünkü bütün işlerin (tavla, oyuncuyla/botla oyna, maçta sesli sohbet ve mesajlaşma, yatay kip) sunucuya alınmasını istedi ("her şeyi yap").
+
+**Ne yapıldı:** Yerelde son kontroller → commit `103ff02` (md dosyaları ve `.claude/` hariç, Claude izi yok) → `git push`. Sunucuda (`/root/Muti`) önce `deploy/backup.sh` ile yedek (`deploy/backups/muti-2026-11-28_1604.sql.gz`), sonra `git pull --ff-only` ve `cd deploy && docker compose up -d --build`. Yalnızca uygulama konteyneri yeniden kuruldu; veritabanı ve Caddy çalışmaya devam etti.
+
+**Doğrulama:** 201 backend + 46 frontend testi, ruff, pip-audit (açık yok), geçici veritabanında `alembic upgrade head` + `alembic check` (şema değişikliği yok). Canlıda uygulama production kipinde açıldı (`demo_mode=False, showcase_data=True`); site, API, yeni JS dosyaları ve ses dosyaları 200; canlı sayfada yeni modüller ve PixiJS 8.9.2 hatasız yüklendi, konsol hatası yok.
+
+**Açık kalanlar:** GitHub CI sonucu bu bilgisayardan okunamadı (`gh` yok), kullanıcı Actions sekmesinden bakacak. Canlıda giriş yapılıp oynanmadı; kullanıcı telefonda tavla (bot, ses, sürükleme, yan çevir) ve iki hesapla mesajlaşma + sesli sohbeti deneyecek (sesli sohbet gerçek iki cihazla ilk kez denenecek). Ses dosyaları canlıda `application/octet-stream` olarak geliyor; tarayıcı çözüyor, sorun değil.
+
+## 2026-11-28 (6) — Yatay tavla, maç içi mesajlaşma
+
+**Amaç:** Kullanıcı tavlanın yan (yatay) durmasını ve oyunun içinde mesajlaşmayı istedi; sesli sohbetin olup olmadığını sordu (vardı).
+
+**Ne yapıldı:**
+- Yatay kip (`js/screens/play.js`, yalnızca `view.landscape` olan oyunlarda = tavla): başlıkta "📱 Yan çevir" tuşu, tercih `muti_play_landscape`. Önce `requestFullscreen` + `screen.orientation.lock('landscape')` denenir (Android). Ekran gerçekten yataysa düzen tam ekran: solda oyuncular, durum, mesaj/ses tuşları, Pes et; sağda 1.5:1 tahta. Ekran dikey kalırsa (iPhone) `.play-screen.is-rotated` ile 90° çevrilir; paneller (`#overlay-root`) ve uyarılar (`#toast-root`) da çevrilmiş ekranın içine taşınır, çıkınca yerine döner.
+- Tahta (`backgammon-board.js`): `layout(genişlik, yükseklik)` her en/boy oranında çizer, kutu boyu değişince `fit()` yeniden ölçer. CSS ile çevrilmişken PixiJS'in dokunma noktası hesabı (`mapPositionToPoint`) 90° çevrilerek yapılır.
+- Maç içi mesaj: sunucuda `play:chat` (yalnızca iki insan oyuncu, 1-120 karakter, birbirini engelleyenler yazışamaz, son 30 mesaj maç durumunda `chat` olarak saklanır, maç bitince de birkaç dakika yazışılabilir). Ekranda "💬 Mesaj" tuşu (okunmamış rozeti), panelde mesaj listesi + 8 hazır cümle + yazı alanı; gelen mesaj gönderenin kartının altında 4 sn balon.
+
+**Doğrulama:** backend testleri (mesaj iki oyuncuya gider, saklanır, boş/uzun/engelli/bota mesaj reddedilir), ruff, frontend testleri + `node --check`. Tarayıcıda: gerçek yatay kipte tahta + zar + sürükleme; çevrilmiş kipte (pencere dikey gibi davrandırılarak) dokunarak seçme ve doğru haneye oynama; iki hesapla hazır cümle → karşıda balon + rozet. Konsol hatası yok.
+
+**Açık kalanlar:** iPhone ve Android'de gerçek cihazla denenmedi. Çevrilmiş kipte telefonun klavyesi (mesaj yazarken) dik açılır; hazır cümleler bu durumda daha rahat.
+
+## 2026-11-28 (5) — Oyuncuyla / botla oyna seçimi, onay pencereleri
+
+**Amaç:** Kullanıcı zorluk seçimi istemedi (otomatik kalsın); lobide "oyuncuyla mı botla mı" seçimi, oyuncu gelmezse beklemeye devam; maçtayken sol üstteki geri tuşunun doğrudan çıkarmasını ve "Emin misin? Tekrar dokun" yazısını beğenmedi, büyük renkli tuşlar istedi. Eşleştirmenin nasıl çalıştığını sordu.
+
+**Ne yapıldı:**
+- Sunucu (`realtime/play.py`): `play:queue {game, mode}`; `mode="bot"` sıraya girmeden bota karşı maçı başlatır, `mode="human"` sırada bekler, bot hiç gelmez (`BOT_AFTER_SECONDS` / `bot_after` kaldırıldı). Geçersiz mod `invalid_mode`.
+- Ekran (`js/screens/play.js`): lobide iki büyük renkli kart (👥 Oyuncuyla oyna / 🤖 Botla oyna); arama ekranında "Oyuncu aranıyor…", süre, "Beklemeden botla oyna" ve Vazgeç; "Tekrar oyna" son seçilen türle başlar. Maçtayken geri tuşu ve Pes et `openSheet` ile büyük yeşil "devam" / kırmızı "pes et" tuşlu onay paneli açar. Sonuç kartındaki tuşlar büyütüldü.
+
+**Doğrulama:** backend testleri (bot modu hemen başlar, geçersiz mod, oyuncu modunda bot gelmeden bekleme), ruff, frontend testleri + `node --check`. Tarayıcıda: lobi, oyuncu arama, beklemeden botla oyna, geri tuşu onayı ("Oyuna devam et"), Pes et onayı → hükmen sonuç. Konsol hatası yok.
+
+**Açık kalanlar:** yok.
+
+## 2026-11-28 (4) — Tavla: ahşap sesler, maçta sesli sohbet, bot zorluğu, zar düzeltmeleri
+
+**Amaç:** Kullanıcı çip seslerini tavla gibi bulmadı; zarın rastgeleliğini ve hangi kütüphanenin kullanıldığını sordu; maçta mikrofon/hoparlörle konuşmak istedi; hamlesi olmayan atışta da zarın dönmesini (sonra soluk kalmasını), hiç ihtimal yoksa hiç döndürülmemesini istedi; botun zorluğunu sordu.
+
+**Ne yapıldı:**
+- Ses: Kenney "Impact Sounds" (CC0) ahşap vuruşları (`impactWood_light/medium/heavy`) pul koyma, toplama, kırma için; zar için "Casino Audio"dan tek zar düşüşleri, iki zar ayrı ayrı + tahtada hafif tıkırtı. Çip kayıtları silindi. Lisanslar `assets/sounds/backgammon/LICENSE-Kenney-*.txt`.
+- Zar: maç yöneticisinin rastgele kaynağı `random.SystemRandom()` (os.urandom; tohumsuz, tahmin edilemez). Önceden `random.Random(secrets.randbits(64))` (Mersenne Twister).
+- Hamlesiz atış: istemci `last.passed` zarlarını önce yuvarlar, sonra soldurur. Hiçbir zar değeriyle tek hamle yoksa (`can_move_at_all`, ör. kırık pul + altı kapı kapalı) sunucu zar attırmadan sırayı geçirir (`state.blocked`), ekranda uyarı.
+- Bot zorluğu (`Backgammon.BOT_LEVELS`): kolay = büyük rastgelelik + %25 rastgele hamle; orta = eski bot; zor = açık pulun 36 atıştan kaç atışla kırılacağını sayan (`_shots`), blok ve ev kapılarını ödüllendiren puanlama, rastgelelik yok. Seçim oyuncunun o oyundaki puanına göre (`bot_level_for`: <950 kolay, <1150 orta, üstü zor); kartta "BOT · Orta".
+- Maçta sesli sohbet (bütün hızlı oyunlarda, yalnızca iki insan oyuncu): `play:voice_join` / `play:voice_leave` / `play:voice` / `play:voice_signal`; sağlayıcıya `match_join_info` (Agora / LiveKit kanalı `match-<id>`, mesh'te sinyali sunucu iki oyuncu arasında taşır). Biri katılınca diğerinde "Rakip konuşmak istiyor · Katıl" parlar, ikisi katılınca bağlanır. Ekranda mikrofon aç/kapa, hoparlör (karşı tarafın sesi) aç/kapa, kapat. Ses bağlantısı aramadaki `voice/call-media.js` (yeni `setSpeakerEnabled`). İstemci modülü `js/play-voice.js`.
+
+**Doğrulama:** backend testleri (sesli sohbet akışı + sinyal taşıma, bota karşı yok, üç sağlayıcının maç kanalı, kapalı kapıda geçiş, bot seviyeleri ve atış sayımı), ruff, frontend testleri + `node --check`. Tarayıcıda iki hesapla (127.0.0.1 ve localhost) eşleşme → davet → vazgeç; bota karşı tavlada "BOT · Orta". Konsol hatası yok.
+
+**Açık kalanlar:** Gerçek ses bağlantısı (mikrofon izni + Agora) iki cihazla denenmedi; otomatik tarayıcı izin penceresine dokunamıyor. Telefonda sesin kulaklıktan mı hoparlörden mi çıkacağını web sayfası seçemiyor. Kullanıcı isterse zorluğu kendisi de seçebilir (şimdilik otomatik).
+
+## 2026-11-28 (3) — Tavla: PixiJS tahta, gerçek sesler
+
+**Amaç:** Kullanıcı sesleri indirmemi, pulları daha gerçekçi yapmamı, kayarken pulların solmamasını ve tahtanın PixiJS ile (mobil oyunlar gibi akıcı) çizilmesini istedi.
+
+**Ne yapıldı:**
+- `js/games/backgammon-board.js` (yeni): PixiJS 8.9.2 (jsDelivr'dan ilk açılışta yüklenir) ile tahta motoru. 30 pul sprite'ı bir kez kurulur; her yeni durumda pullar eski konumlarıyla eşleştirilir (sunucunun hamle listesine göre, yoksa en yakın pul) ve kayarak gider; aynı pulun art arda hamleleri ara duraklardan geçen tek yolculuk. Kalkan pul büyür, gölgesi uzaklaşır. Sürükle-bırak ve dokun-dokun; pul parmağın biraz üstünde durur. Yardımlı kipte oynanabilir pullarda altın halka, hedef hanelerde parlayan üçgen ve pulun ineceği yerde beyaz halka. Zarlar atanın yarısına yuvarlanarak, sekerek ve yüz değiştirerek gelir; çift zarda yarım örtü. Pullar hiçbir durumda saydamlaşmaz.
+- `js/games/backgammon-textures.js` (yeni): bütün dokular canvas'ta, ekranın piksel yoğunluğunda: dalgalı damarlı ve budaklı ceviz çerçeve, keçe gürültüsü, kakma çizgili haneler, pirinç menteşeler, oyulmuş toplama kanalı, eğimli kenarlı + iki oyuk halkalı + parlamalı pul (fildişi kemik lekeli, abanoz ahşap damarlı), yumuşak gölge, oyuk noktalı zar.
+- `js/games/backgammon.js` sadeleşti: tahtayı yerleştirir (canvas her çizimde silinmez, yeni yerine taşınır), tuşlar, zar at tuşu (HTML, tahtanın üstünde), durum yazısı. Eski HTML/CSS tahta ve ilgili CSS silindi.
+- Ses: Kenney "Casino Audio" paketinden (CC0, lisans dosyası yanında) zar atma, çip koyma, çarpışma, yığma kayıtları `frontend/assets/sounds/backgammon/`. `sound.js` kayıtları bir kez çözer, her çalışta rastgele biri + hafif hız farkı; tarayıcı .ogg çözemezse (eski iPhone) kodla üretilen sese düşer.
+
+**Doğrulama:** frontend testleri (46) + bütün JS dosyalarında `node --check`; backend değişmedi (son tam koşu 194 test). Tarayıcıda bota karşı: başlangıç zarı, zar atma animasyonu, sürükleme, kurala aykırı bırakmada geri dönme + uyarı, dokunarak oynama, geri al, Tamam, botun turu, süre dolunca otomatik oynama; ses dosyaları tarayıcıda çözüldü. Konsol hatası yok. Ses kulakla dinlenmedi (araç ses duyamıyor).
+
+**Açık kalanlar:** PixiJS CDN'den geliyor (internet yoksa tahta yerine "Tekrar dene" çıkar); istenirse `frontend/vendor/` altına konabilir. Telefonda gerçek cihazla denenmedi. Görsel kalite daha da artırılmak istenirse tasarımcı / Blender çizimi pul ve zar resimleri doku yerine konabilir (motor aynı kalır).
+
+## 2026-11-28 (2) — Tavla: akıcılık, gerçekçi pullar, ses, otomatik oynama
+
+**Amaç:** Kullanıcı "Kaybettin (hükmen)" ekranının ne olduğunu sordu (süre dolmuştu), sürüklemeyi yavaş/akıcı değil buldu, pulları yavan buldu, zar ve pul sesi istedi; Google Play'deki tavlalar kadar akıcı olmasını istiyor.
+
+**Ne yapıldı:**
+- Sürükleme: kopya pul `.bg-checker`'ın `transition: transform 0.15s` kuralını taşıyordu, her harekette 150 ms geriden geliyordu → `.bg-ghost` geçişsiz, `translate3d` + `requestAnimationFrame` (saniyede ~60 kare), pahalı `filter: drop-shadow` yerine `box-shadow`. Hamle kayması mesafeye göre 150-340 ms.
+- Pullar: `css/app.css` içinde `--ck-light` / `--ck-dark` SVG'leri (eğimli kenar, iki oyuk halka, iç çanak, feTurbulence ile kemik / ahşap dokusu, parlama). Bir kez çizilir, bütün pullar aynı resmi kullanır.
+- Ses: `js/games/sound.js` (Web Audio ile üretilen tık + tok; zar takırtısı, pul koyma, kırma, toplama). İlk dokunuşta açılır (tarayıcı kuralı). Aç/kapa `muti_game_sound`.
+- Süre: `backgammon.on_timeout` artık turu oyuncunun yerine oynuyor (zar sunucuda `SystemRandom`, hamleler bot mantığıyla), `last.auto` ile ekranda uyarı. `idle` sayacı oyuncu kendisi oynayınca sıfırlanır; `MAX_IDLE_TURNS = 3` turda hükmen.
+- Bot hızı: `GameEngine.bot_pace` (varsayılan 1); tavlada ilk pulda normal düşünür, sonrakiler 0.35 katı → bütün tur birkaç saniye.
+
+**Doğrulama:** tavla + oyun testleri (24), tam backend testi, ruff, frontend testleri. Tarayıcıda bota karşı: yeni pullar, sürükleme, yanlış bırakmada geri dönme, Tamam, botun hızlı turu; konsol hatası yok. Ses tarayıcı aracıyla duyulamadığı için kulakla denenmedi.
+
+**Açık kalanlar:** Play Store tavlaları gibi tam oyun motoru hissi için tahtanın Canvas/WebGL'e (PixiJS) taşınması ve tasarımcı / Blender çizimi görseller kullanıcıya önerildi, karar bekliyor. Gerçek kayıt sesler (CC0, ör. Kenney ses paketi) indirme onayı bekliyor.
+
+## 2026-11-28 — Tavla: gerçekçi tahta, bütün kurallar, sürükle-bırak
+
+**Amaç:** Kullanıcı tavlayı "oyuncak gibi" buldu: gerçekçi görünüm, gerçek zarlar, bütün kurallar (geri alma, mars...), pulu sürükleyerek oynama, yardımlı (gidilecek yer parlar) / yardımsız (hiçbir şey parlamaz) kip istedi. Sonradan: çift gelince 4 değil 2 zar görünsün, her hamlede zarın yarısı solsun.
+
+**Ne yapıldı:**
+- Motor (`games/backgammon.py`): yeni aşamalar `opening` (iki oyuncu birer zar atar, eşitse tekrar, büyük atan iki zarı yeniden atıp başlar), `confirm` (zarlar bitince "Tamam" beklenir). `undo` bu turun hamlelerini tek tek geri alır (kırma da geri gelir); geçmiş `history` istemciye gitmez. `reach`: bir pulun tek sürüklemede gidebileceği bütün yerler (iki zarı birden kullanan yollar dahil; ara durakta kırmayan yol seçilir). Süre dolduğunda yalnızca onay eksikse hükmen yenilgi yerine onaylanmış sayılır (`on_timeout`). `turn_no` her yeni turda artar.
+- Maç yöneticisi (`realtime/play.py`): `on_timeout` oyunu bitirmezse maç sürer, yeni süre başlar; `turn_no` değişince süre baştan başlar (başlangıç zarından sonra ilk turun süresi eksik kalıyordu, tarayıcı denemesinde yakalandı).
+- Ekran (`js/games/backgammon.js`, `css/app.css`): ahşap damarı ve keçe dokusu SVG gürültü filtresiyle, haneler krem/bordo, pullar halkalı fildişi/abanoz, 5'ten fazla pul üst üste biner (container query), bar menteşeli, toplanan pullar yan yatmış dilim. Zar noktalı küp; atılınca yuvarlanır, yüzü değişerek durur; zarlar atanın yarısında durur. Çift zar: iki zar, oynanan her hamlede birinci zarın yarısı, sonra tamamı, sonra ikinci zar solar. Pointer olaylarıyla sürükle-bırak (fare + dokunmatik), bırakılan pul sunucu cevabına kadar yerinde durur, kurala aykırıysa geri kayar. Rakibin hamlesi kayarak gelir, kırılan pul bara uçar. Yardım anahtarı tarayıcıda hatırlanır (`muti_bg_assist`). `play.js`'e `attach` / `afterRender` / `onError` kancaları eklendi (diğer oyunlar etkilenmez).
+- Görseller internetten alınmadı: telif sorunu olmasın, her ekranda keskin dursun diye hepsi kodla çizildi.
+
+**Doğrulama:** backend testleri (tavla 12 test: başlangıç zarı, geri al/onay, iki zarlık sürükleme, yolda kırmama, süre dolunca onay, yönetici akışı), ruff temiz, frontend testleri. Tarayıcıda bota karşı: başlangıç zarı, zar atma, sürükleme, geri al, yardımsız kipte yanlış yere bırakınca geri dönme ve uyarı, Tamam → bot oynadı; çift zarın yarım solması çizim denemesiyle görüldü.
+
+**Açık kalanlar:** çok elli maç (3 / 5 el, mars = 2 sayı) yok, maç tek el. Ses efekti (zar, pul) yok. Telefonda dokunmatik sürükleme gerçek cihazda denenmedi.
+
+## 2026-11-24 (3) — Tavla
+
+**Amaç:** Kullanıcı Ludo yerine önce tavlayı istedi. Kararlarım: Türk tavlası, tek el, mars = rakip hiç pul toplayamadan bitirmek, katlama zarı yok (ileride "5'e maç" + katlama eklenebilir).
+
+**Backend `app/games/backgammon.py`:** 24 hane (pozitif = sıra 0, negatif = sıra 1), bar, toplanan. Sıra: `"roll"` (zarı sunucu atar, motorlara `apply(..., rng)` parametresi eklendi) → tek tek pul hamlesi `{"from": hane | "bar", "to": hane | "off"}`. Giriş, kapı (2+ pul), kırma, toplama (tam zar ya da daha uzakta pul yoksa büyük zar). **Zorunlu hamle:** bütün azami hamle dizileri hesaplanır (aynı ilk hamleyle aynı yere varan yollar bir kez), hamle bunlardan birinin başı olmalı; yalnızca bir zar oynanabiliyorsa büyüğü. Oynanacak hamle yoksa sıra kendiliğinden geçer (`last.passed`). `view`: kalan yol (pip), sırası gelene `legal` hamleler. Bot: bütün dizileri basit puanla (yol farkı, kırma, kapı, açık pul cezası) değerlendirip en iyisini adım adım oynar. Süre: 60 sn / el.
+
+**Frontend:** `js/games/backgammon.js` — kişi kendi evini sağ altta görür (sıra 1 için tahta aynalanır), ahşap tahta, üçgen haneler, pul yığınları (5'ten fazlası sayıyla), bar, sağda toplama yerleri, ortada zar (kullanılan soluk) / "Zar at" düğmesi; dokun: pul → parlayan hedef; son hamle iniş animasyonu, zar dönme animasyonu; "oynanacak hamle yok" bildirimi; sonuçta "MARS!". Oyun ekranına `view.handle` / `view.statusText` kancaları eklendi. Ana sayfada Tavla "Hızlı oyna".
+
+**Doğrulama:** `pytest` 187/187 (`backgammon.py` %98), ruff temiz; yeni `tests/test_backgammon.py` (7: başlangıç + zar, kırma + bardan giriş zorunlu, kapalı giriş + kendiliğinden pas, iki zar zorunlu + büyük zar kuralı, toplama + mars, geçersiz hamleler, bot-bot tam oyun pul sayısı korunur). Tarayıcıda (ayrı port 8100, geçici veritabanı) bota karşı ~10 el: kırılma, bardan giriş, pas; tahtada pul sayısı 15/15; pes et → hükmen sonuç.
+
+**Açık kalanlar:** İki insan arası tavla tarayıcıda denenmedi (eşleşme altyapısı TKM'de denendi, aynı kod). Zar görseli Unicode karakter (sonra çizim). 5'e maç / katlama zarı. Ludo.
 
 ## 2026-11-24 (2) — Hızlı oyun: eşleşme, bot, istatistik (1. aşama)
 

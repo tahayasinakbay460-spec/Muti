@@ -10,7 +10,8 @@
 //
 // NEDEN AYRI MOTOR? Oyun ekranı (play.js) her durumda kendi HTML'ini yeniden kurar. Tahta ise kalıcı bir
 // <canvas>'tır: her çizimde yeni yerine taşınır (silinmez), pullar kaybolup yeniden çıkmaz, kayarak gider.
-import { toast } from '../ui.js';
+import { esc, openSheet, toast } from '../ui.js';
+import { openReportSheet } from '../screens/report.js';
 import { createBoard, laneCenter } from './backgammon-board.js';
 import { soundOn, toggleSound, unlock } from './sound.js';
 
@@ -39,19 +40,20 @@ function render(match, { canMove }) {
   // Yan tuşlar: dikte tahtanın altında bir sıra, yatayda tahtanın iki yanında (boş kalan yerde)
   return `
     <div class="bg-table">
-      <div class="bg-side is-left">
-        <button class="bg-assist ${assist ? 'is-on' : ''}" data-bg-assist aria-pressed="${assist}">
-          <span class="bg-switch"><i></i></span>${assist ? 'Yardımlı' : 'Yardımsız'}</button>
-        <button class="bg-sound" data-bg-sound aria-label="Ses ${soundOn() ? 'açık' : 'kapalı'}">${soundOn() ? '🔊' : '🔇'}</button>
-        <span class="bg-pips">Yol <b>${s.pips[me]}</b> · <b>${s.pips[1 - me]}</b></span>
-      </div>
       <div class="bg-stage" id="bg-stage">
         ${board ? '' : '<div class="bg-loading">Tahta hazırlanıyor…</div>'}
         ${roll ? `<button class="bg-roll" data-bg-roll style="left:${lane.x}%;top:${lane.y}%">
           <span class="bg-roll-dice"><i></i><i></i></span>Zar at</button>` : ''}
       </div>
+      <!-- Sağ sütun: üstte rakip kartı, altta benim kartım (play.js çizer); ortada bu tuşlar,
+           altlarında mesaj + sesli sohbet. Sol taraf tamamen tahtanın. -->
       <div class="bg-side is-right">
-        <button class="bg-undo ${undo ? 'is-ready' : ''}" data-bg-undo ${undo ? '' : 'disabled'}><span>↶</span>Geri al</button>
+        <div class="bg-tools">
+          <button class="bg-undo ${undo ? 'is-ready' : ''}" data-bg-undo ${undo ? '' : 'disabled'}><span>↶</span>Geri al</button>
+          <!-- Ses, yardımlı/yardımsız, şikâyet ve oyundan çık bu panelde (ekranda yer kalsın diye) -->
+          <button class="bg-settings" data-bg-settings aria-label="Ayarlar"><span>⚙️</span>Ayarlar</button>
+        </div>
+        <span class="bg-pips">Yol <b>${s.pips[me]}</b> · <b>${s.pips[1 - me]}</b></span>
       </div>
     </div>`;
 }
@@ -111,6 +113,10 @@ function handle(event, match, { send, rerender }) {
     ensureBoard();
     return true;
   }
+  if (event.target.closest('[data-bg-settings]')) {
+    openSettings(match, rerender);
+    return true;
+  }
   if (event.target.closest('[data-bg-sound]')) {
     toggleSound();
     rerender();
@@ -134,8 +140,8 @@ function handle(event, match, { send, rerender }) {
   return false;
 }
 
-function attach(root, { getMatch, send }) {
-  ctx = { getMatch, send };
+function attach(root, { getMatch, send, resign }) {
+  ctx = { getMatch, send, resign };
   // Ses ilk dokunuşta açılır (tarayıcı kuralı)
   const wake = () => unlock();
   root.addEventListener('pointerdown', wake);
@@ -147,6 +153,49 @@ function attach(root, { getMatch, send }) {
     board = null;
     boardLoading = null;
   };
+}
+
+// ── Ayarlar paneli ──────────────────────────────────────────────────────────
+// Oyun sesi, yardımlı/yardımsız, rakibi şikâyet et, oyundan çık. Anahtarlar panel açıkken değişir,
+// tahta da hemen yeni ayarla çizilir (rerender).
+function openSettings(match, rerender) {
+  const rival = match.players[1 - match.me];
+  const html = () => `
+    <h2 class="sheet-title">Ayarlar</h2>
+    <div class="bg-settings-list">
+      <button class="bg-setting" data-set="sound" role="switch" aria-checked="${soundOn()}">
+        <span><b>Oyun sesi</b><small>Zar, pul ve sıra sesleri</small></span><i class="${soundOn() ? 'is-on' : ''}"></i></button>
+      <button class="bg-setting" data-set="assist" role="switch" aria-checked="${assist}">
+        <span><b>Yardımlı</b><small>Oynanabilir pullar ve gidebileceği yerler parlar</small></span><i class="${assist ? 'is-on' : ''}"></i></button>
+      ${rival && !rival.is_bot ? `<button class="bg-setting is-action" data-set="report">
+        <span><b>Şikâyet et</b><small>${esc(rival.display_name)} kurallara uymuyorsa bildir</small></span><em>›</em></button>` : ''}
+      <button class="bg-setting is-danger" data-set="leave">
+        <span><b>Oyundan çık</b><small>Maçı pes etmiş sayılırsın</small></span><em>›</em></button>
+    </div>`;
+  const sheet = openSheet(html(), { className: 'sheet-dark bg-settings-sheet' });
+  sheet.el.addEventListener('click', (event) => {
+    const what = event.target.closest('[data-set]')?.dataset.set;
+    if (!what) return;
+    unlock();
+    if (what === 'sound') toggleSound();
+    if (what === 'assist') {
+      assist = !assist;
+      saveAssist();
+    }
+    if (what === 'report') {
+      sheet.close();
+      openReportSheet('user', rival.id, rival.display_name);
+      return;
+    }
+    if (what === 'leave') {
+      sheet.close();
+      ctx?.resign?.();
+      return;
+    }
+    // Anahtar değişti: paneli ve tahtayı yeniden çiz
+    sheet.el.querySelector('.bg-settings-list').outerHTML = html().split('</h2>')[1];
+    rerender();
+  });
 }
 
 // Oyun ekranı yatay kipe geçti / çıktı (play.js söyler)
@@ -180,6 +229,6 @@ function statusText(match) {
 }
 
 export const backgammonView = {
-  render, handle, attach, afterRender, onError, statusText, setLandscape, landscape: true, icon: '🎲',
+  render, handle, attach, afterRender, onError, statusText, setLandscape, landscape: true, forceLandscape: true, icon: '🎲',
   hint: 'Pullarını evine getirip topla; 15 pulu ilk toplayan kazanır. Rakip hiç pul toplayamadan biterse mars (çift sayı)!',
 };

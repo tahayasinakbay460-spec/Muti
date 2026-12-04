@@ -123,7 +123,7 @@ export function paintBoard(L) {
   roundRect(g, 0, 0, L.W, L.H, L.f * 1.1);
   g.save();
   g.clip();
-  wood(g, 0, 0, L.W, L.H, { base: '#5a2d13', dark: '#3a1a08', light: '#764021', seed: 7 });
+  wood(g, 0, 0, L.W, L.H, { base: '#7a4422', dark: '#4e2810', light: '#9a5a2e', seed: 7 });
   g.restore();
   // Çerçeve kenar parlaması
   roundRect(g, 1, 1, L.W - 2, L.H - 2, L.f);
@@ -133,14 +133,13 @@ export function paintBoard(L) {
 
   for (const field of [L.left, L.right]) {
     const { x, y, w, h } = field;
-    // Keçe
-    const felt = g.createRadialGradient(x + w / 2, y + h / 2, h * 0.1, x + w / 2, y + h / 2, h * 0.75);
-    felt.addColorStop(0, '#2f7150');
-    felt.addColorStop(0.7, '#1f523a');
-    felt.addColorStop(1, '#143826');
-    g.fillStyle = felt;
+    // Oyun alanı: açık renk ahşap (örnek resim: tavla_ornek.webp), dikey damarlı, ortası hafif aydınlık
+    wood(g, x, y, w, h, { base: '#e2bf8c', dark: '#cfa269', light: '#f0d6a8', vertical: true, seed: 11 + Math.round(x) });
+    const glowFelt = g.createRadialGradient(x + w / 2, y + h / 2, h * 0.1, x + w / 2, y + h / 2, h * 0.8);
+    glowFelt.addColorStop(0, 'rgba(255, 240, 210, 0.25)');
+    glowFelt.addColorStop(1, 'rgba(90, 50, 15, 0.22)');
+    g.fillStyle = glowFelt;
     g.fillRect(x, y, w, h);
-    grain(g, x, y, w, h, 22, seeded(3));
     // Haneler
     for (let col = 0; col < 6; col++) {
       for (const top of [true, false]) {
@@ -156,13 +155,13 @@ export function paintBoard(L) {
         g.closePath();
         const grad = g.createLinearGradient(0, baseY, 0, tipY);
         if (cream) {
-          grad.addColorStop(0, '#f4e7c8'); grad.addColorStop(0.75, '#e3cf9f'); grad.addColorStop(1, '#cfb27a');
+          grad.addColorStop(0, '#fbf0da'); grad.addColorStop(0.75, '#f1dfba'); grad.addColorStop(1, '#e4c999');
         } else {
-          grad.addColorStop(0, '#a8372a'); grad.addColorStop(0.75, '#86261b'); grad.addColorStop(1, '#651910');
+          grad.addColorStop(0, '#b8743c'); grad.addColorStop(0.75, '#a0612d'); grad.addColorStop(1, '#854b1f');
         }
         g.fillStyle = grad;
         g.fill();
-        g.strokeStyle = cream ? 'rgba(120, 85, 35, 0.45)' : 'rgba(40, 6, 2, 0.55)';
+        g.strokeStyle = cream ? 'rgba(150, 105, 50, 0.4)' : 'rgba(70, 35, 10, 0.5)';
         g.lineWidth = 0.8;
         g.stroke();
         // Kakma içi ince açık çizgi
@@ -232,8 +231,8 @@ const CHECKER_STYLE = {
     texture: 'bone', shine: 0.7, outline: 'rgba(90, 62, 25, 0.75)',
   },
   dark: {
-    hi: '#7c3626', mid: '#4a160c', low: '#2a0904', edge: '#0f0201',
-    groove: 'rgba(0, 0, 0, 0.6)', grooveHi: 'rgba(255, 175, 140, 0.28)', dish: ['#3b0f07', '#5a1d10'],
+    hi: '#5a5a5e', mid: '#2a2a2e', low: '#141416', edge: '#030303',
+    groove: 'rgba(0, 0, 0, 0.6)', grooveHi: 'rgba(255, 255, 255, 0.22)', dish: ['#1c1c1f', '#333337'],
     texture: 'wood', shine: 0.38, outline: 'rgba(0, 0, 0, 0.85)',
   },
 };
@@ -357,7 +356,7 @@ export function paintSlice(kind, w, h) {
   if (kind === 'light') {
     grad.addColorStop(0, '#a88b56'); grad.addColorStop(0.35, '#fbf3df'); grad.addColorStop(0.7, '#e5d1a6'); grad.addColorStop(1, '#9c7d47');
   } else {
-    grad.addColorStop(0, '#120302'); grad.addColorStop(0.35, '#6a2a1c'); grad.addColorStop(0.7, '#3d1209'); grad.addColorStop(1, '#0e0201');
+    grad.addColorStop(0, '#050505'); grad.addColorStop(0.35, '#4a4a4e'); grad.addColorStop(0.7, '#26262a'); grad.addColorStop(1, '#050505');
   }
   roundRect(g, 0, 0, w, h, Math.min(h / 2, 3));
   g.fillStyle = grad;

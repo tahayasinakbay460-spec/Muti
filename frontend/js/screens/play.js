@@ -6,6 +6,7 @@ import { onInbox, sendInbox } from '../inbox.js';
 import { esc, icon, avatarImg, toast, goBack, openSheet, closeAllSheets } from '../ui.js';
 import { GAME_VIEWS } from '../games/views.js';
 import { createMatchVoice } from '../play-voice.js';
+import { openPlayerSheet } from '../games/player-sheet.js';
 
 const REASON_TEXT = { forfeit: 'hükmen', win: '', draw: '', mars: 'MARS!', elden: 'ELDEN!', okey: 'okeyle', pairs: 'çiftten' };
 // "Oyuncuyla oyna" seçip tek başına bekleyene bu kadar saniyede bir "botlarla oynamak ister misin?" sorulur
@@ -189,7 +190,8 @@ export async function renderPlay(root, { params }) {
     const won = match.status === 'finished' && match.winner === seat;
     const isMe = seat === match.me;
     return `
-      <div class="play-player ${isMe ? 'is-me' : ''} ${active ? 'is-turn' : ''} ${won ? 'is-winner' : ''} seat-${seat + 1}">
+      <div class="play-player ${isMe ? 'is-me' : ''} ${active ? 'is-turn' : ''} ${won ? 'is-winner' : ''} seat-${seat + 1}"
+        data-player="${seat}" role="button" aria-label="${esc(player.display_name)} profili">
         ${avatarImg(player, 'avatar-md')}
         <b>${esc(isMe ? 'Sen' : player.display_name)}${player.is_bot ? ` <em class="play-bot">BOT${BOT_LEVEL_TEXT[player.level] ? ` · ${BOT_LEVEL_TEXT[player.level]}` : ''}</em>` : ''}</b>
         <span class="play-timer" data-seat="${seat}"><i></i></span>
@@ -246,7 +248,13 @@ export async function renderPlay(root, { params }) {
 
   // Sesli sohbet şeridi: kapalı → "Sesli sohbet", bekliyor, bağlanıyor, açık (mikrofon / hoparlör / kapat)
   function voiceHtml() {
-    if (humanCount() < 2 || match.players.length !== 2) return '';
+    if (match.players.length !== 2) return '';
+    // Bota karşı: tuşlar yine görünür (yer belli olsun), dokununca neden kapalı olduğunu söyler
+    if (humanCount() < 2) {
+      return match.status === 'playing' ? `
+        <button class="play-voice-btn play-chat-btn is-off" data-action="bot-chat">💬 Mesaj</button>
+        <button class="play-voice-btn is-off" data-action="bot-chat">🎤 Sesli sohbet</button>` : '';
+    }
     const chatBtn = `<button class="play-voice-btn play-chat-btn" data-action="chat">💬 Mesaj${unread ? ` <em>${unread}</em>` : ''}</button>`;
     return chatBtn + voiceButtons();
   }
@@ -547,7 +555,18 @@ export async function renderPlay(root, { params }) {
       }
       return;
     }
+    // Oyuncu kartına dokununca profil (arkadaşlık isteği gönderilebilir)
+    const playerCardEl = event.target.closest('[data-player]');
+    if (playerCardEl && match) {
+      const seat = Number(playerCardEl.dataset.player);
+      openPlayerSheet(match.players[seat], { isMe: seat === match.me });
+      return;
+    }
     const action = event.target.closest('[data-action]')?.dataset.action;
+    if (action === 'bot-chat') {
+      toast('Botla mesaj ve sesli sohbet olmaz; oyuncuyla oynarken açılır');
+      return;
+    }
     if (action === 'chat') {
       openChat();
       return;
@@ -585,17 +604,23 @@ export async function renderPlay(root, { params }) {
       match = null;
       renderLobby();
     } else if (action === 'resign') {
-      confirmSheet({
-        icon: '🏳️', title: 'Pes etmek istiyor musun?', text: 'Maç rakibine yazılır.',
-        stay: '💪 Vazgeç, oynamaya devam', leave: 'Pes et',
-        onLeave: () => send('play:leave'),
-      });
+      askResign();
     }
   });
 
   // Sürükle-bırak gibi kendi dokunma dinleyicisi olan oyunlar (tavla)
+  // Pes et / oyundan çık: önce sorar (oyunların kendi ayarlar panelinden de çağrılır)
+  function askResign() {
+    confirmSheet({
+      icon: '🏳️', title: 'Oyundan çıkmak istiyor musun?', text: 'Çıkarsan maçı pes etmiş sayılırsın; maç rakibine yazılır.',
+      stay: '💪 Vazgeç, oynamaya devam', leave: 'Pes et ve çık',
+      onLeave: () => send('play:leave'),
+    });
+  }
+
   const detach = view.attach?.(root, {
     getMatch: () => (phase === 'playing' ? match : null),
+    resign: () => askResign(),
     send: (move) => send('play:move', { move }),
     // Kendi masasını çizen oyunlar mikrofon/sohbet tuşlarını kendisi gösterir
     voice,

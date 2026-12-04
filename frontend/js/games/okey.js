@@ -13,9 +13,9 @@
 // duran taşlar bir GRUP sayılır, araya boşluk konunca grup ayrılır. "Aç" tuşu geçerli grupları yere indirir.
 //
 // GÖSTERGE: Elinde göstergenin aynısı olan oyuncu ilk turunda onu kendiliğinden gösterir (-101); tuş yok.
-import { api } from '../api.js';
-import { esc, avatarImg, toast, openSheet, vipBadge, levelBadge } from '../ui.js';
+import { esc, avatarImg, toast } from '../ui.js';
 import { flagEmoji } from '../countries.js';
+import { openPlayerSheet } from './player-sheet.js';
 import { playChecker, playTick, playTurn, soundOn, toggleSound, unlock } from './sound.js';
 import { createOkeyBoard, okeyLayout } from './okey-board.js';
 import {
@@ -138,9 +138,13 @@ function paint() {
   if (selected !== null && !(s.hand || []).includes(selected)) selected = null;
   const flags = flagsOf(s);
   const { groups } = planOf(s);
+  // İşlek taşlar: elimdeki taşlardan yerdeki herhangi bir pere işlenebilenler (okey hariç: o her yere
+  // gider, ayrıca okeyi atmak zaten cezalı). Yardımlı da yardımsız da gösterilir: atılırsa +101 ceza.
+  const islek = new Set((s.hand || []).filter((id) => !isJoker(id, s.okey)
+    && (s.melds || []).some((meld) => canAttach(meld, id, s.okey))));
   if (board) {
     board.update({
-      match, rack, faceDown: new Set(), selected, assist, groups, flags,
+      match, rack, faceDown: new Set(), selected, assist, groups, flags, islek,
       attachable: (id, meldId) => {
         const meld = s.melds.find((m) => m.id === meldId);
         return Boolean(meld) && canAttach(meld, id, s.okey);
@@ -225,7 +229,7 @@ function paintLayer() {
   let openLabel = 'Aç';
   let note = '';
   if (!opened) {
-    note = `Per <b class="${perTotal >= need.per ? 'is-ok' : ''}">${perTotal}</b>/${need.per} · Çift <b class="${pairs.length >= need.pair ? 'is-ok' : ''}">${pairs.length}</b>/${need.pair}`;
+    note = `Açma: <b>${need.per}</b> · <b>${need.pair}</b> çift`;   // kısa: rozetlerin yanına sığsın
     if (plan?.mode === 'pair') openLabel = 'Çifte git';
   } else {
     openLabel = 'Yere aç';
@@ -260,21 +264,27 @@ function paintLayer() {
     ${flags.canTake ? `<span class="okx-under is-go" style="left:${L.piles[3].x}px;top:${L.piles[3].y + L.th * 0.46 + 4}px">Al</span>` : ''}
     ${flags.canDiscard ? `<span class="okx-under is-drop" style="left:${L.piles[0].x}px;top:${L.piles[0].y + L.th * 0.46 + 4}px">At</span>` : ''}
     <p class="okx-status" style="left:${L.board.x}px;width:${L.W / 2 - pill / 2 - L.board.x - 8}px;top:${L.seats[0].y}px">${statusText(match)}</p>
-    <div class="okx-open" style="right:${L.board.x}px;top:${L.seats[0].y}px;max-width:${L.W / 2 - pill / 2 - L.board.x - 8}px">
+    <!-- Istakadaki perlerin TOPLAM puanı ve çift sayısı: "Sen" kartının hemen sağında (101 Plus'taki gibi).
+         Açma sınırına ulaşınca yeşile döner. Açtıktan sonra gösterilmez (artık açma hesabı yok). -->
+    ${playing && !opened ? `<div class="okx-totals" style="left:${L.W / 2 + pill / 2 + 6}px;top:${L.seats[0].y}px">
+      <span class="okx-total ${perTotal >= need.per ? 'is-ok' : ''}" title="Perlerin toplamı">${perTotal}</span>
+      ${pairs.length ? `<span class="okx-total is-pair ${pairs.length >= need.pair ? 'is-ok' : ''}" title="Çift sayısı">${pairs.length} çift</span>` : ''}
+    </div>` : ''}
+    <div class="okx-open" style="right:${L.board.x}px;top:${L.seats[0].y}px;max-width:${L.W / 2 - pill / 2 - L.board.x - 8 - (playing && !opened ? 110 : 0)}px">
       ${untake ? '<button class="okx-btn is-return" data-ok-untake>Yan taşı geri bırak</button>' : ''}
       ${playing ? `<small class="okx-note">${note}</small>
         <button class="okx-btn is-open ${canOpen ? 'is-ready' : ''}" data-ok-open ${canOpen ? '' : 'disabled'}>${openLabel}</button>` : ''}
     </div>
     ${assist ? `
     <!-- SERİ DİZ / ÇİFT DİZ tuşları: yalnızca "Yardımlı" açıkken görünür (yardımsızda taşlarını kendin dizersin) -->
-    <!-- Sol alt köşedeki tuş. data-ok-sort="runs" → tıklanınca okey.js "seriler" önerisine göre dizer -->
-    <button class="okx-sort is-left" data-ok-sort="runs" style="${sortStyle}">
+    <!-- Sağ alt köşedeki tuş (101 Plus düzeni: Seri sağda). data-ok-sort="runs" → "seriler" önerisine göre dizer -->
+    <button class="okx-sort is-right" data-ok-sort="runs" style="${sortStyle}">
       <!-- Tuşun üstündeki küçük 1-2-3 taş resmi -->
       <span class="okx-sort-tiles"><i class="c0">1</i><i class="c0">2</i><i class="c0">3</i></span>
       <!-- Tuşun yazısı. Büyüklüğü CSS'te: app.css içinde ".okx-sort b" kuralındaki font-size -->
       <b>SERİ<br>DİZ</b></button>
-    <!-- Sağ alt köşedeki tuş. data-ok-sort="pairs" → "çiftler" önerisine göre dizer -->
-    <button class="okx-sort is-right" data-ok-sort="pairs" style="${sortStyle}">
+    <!-- Sol alt köşedeki tuş (Çift solda). data-ok-sort="pairs" → "çiftler" önerisine göre dizer -->
+    <button class="okx-sort is-left" data-ok-sort="pairs" style="${sortStyle}">
       <!-- Tuşun üstündeki küçük 5-5 taş resmi -->
       <span class="okx-sort-tiles"><i class="c2">5</i><i class="c2">5</i></span>
       <!-- Tuşun yazısı (büyüklüğü yine ".okx-sort b" kuralından gelir) -->
@@ -369,6 +379,57 @@ const boardCallbacks = {
     playChecker();
     send({ type: 'attach', tile: id, meld });
   },
+  // Istakadan masaya (SERİ / ÇİFT panosuna) bırakılan taş(lar):
+  //  - tek taş → yerdeki uygun bir pere işlenir (işlemek)
+  //  - per ya da çift (en sağdaki taşından sürüklenen grup) → açtıysan yeni per / yeni çift olarak indirilir
+  //    (çiftle açan yeni çift, seri/takımla açan yeni per indirebilir; ilk açılış "Aç" tuşuyla yapılır)
+  onLayDown(ids, board) {
+    selected = null;
+    const s = match.state;
+    if (!myTurnIn('play')) {
+      toast(myTurnIn('draw') ? 'Önce taş çek ya da yandan al' : 'Sıra sende değil');
+      paint();
+      return;
+    }
+    const opened = s.opened[match.me];
+    if (ids.length === 1) {
+      const id = ids[0];
+      if (!opened) {
+        toast('İşlemek için önce açmalısın');
+        paint();
+        return;
+      }
+      // Bırakılan panodaki perler önce denenir, sonra diğerleri
+      const order = [...(s.melds || [])].sort((a, b) => (a.kind === 'pair') - (b.kind === 'pair'));
+      const meld = order.find((m) => canAttach(m, id, s.okey));
+      if (!meld) {
+        toast('Bu taş yerdeki hiçbir pere işlenmiyor');
+        paint();
+        return;
+      }
+      playChecker();
+      send({ type: 'attach', tile: id, meld: meld.id });
+      return;
+    }
+    if (!opened) {
+      toast('Açmak için "Aç" tuşuna bas (101 ya da 5 çift)');
+      paint();
+      return;
+    }
+    const isPair = ids.length === 2;
+    if (opened === 'pair' && !isPair) {
+      toast('Çiftle açtın: yalnızca çift indirebilirsin');
+      paint();
+      return;
+    }
+    if (opened === 'per' && isPair) {
+      toast('Seri/takımla açtın: çift indiremezsin');
+      paint();
+      return;
+    }
+    playChecker();
+    send({ type: 'open', groups: [ids] });
+  },
   onDraw(slot) {
     if (!myTurnIn('draw')) return;
     pendingSlot = slot;
@@ -391,39 +452,9 @@ const boardCallbacks = {
 };
 
 // Oyuncu kartı: profil kısa paneli (adı, ülkesi, seviyesi, takip et, profili aç)
-async function openProfile(seat) {
-  const player = match?.players[seat];
-  if (!player) return;
-  if (player.is_bot) {
-    toast(`${player.display_name}: Muti botu${BOT_LEVEL_TEXT[player.level] ? ` (${BOT_LEVEL_TEXT[player.level]})` : ''}`);
-    return;
-  }
-  let user = player;
-  try { user = await api.getUser(player.id); } catch { /* elimizdekiyle göster */ }
-  const isMe = seat === match.me;
-  const sheet = openSheet(`
-    <div class="user-sheet okx-profile">
-      ${avatarImg(user, 'avatar-xl')}
-      <h2>${user.country ? `${flagEmoji(user.country)} ` : ''}${esc(user.display_name)}</h2>
-      <div class="profile-badges">${vipBadge(user.vip_level)}${levelBadge(user.level)}</div>
-      ${user.bio ? `<p>${esc(user.bio)}</p>` : ''}
-      ${isMe ? '' : `
-      <div class="user-sheet-actions">
-        <button class="btn btn-soft" data-profile-follow>${user.is_following ? 'Takiptesin' : 'Takip et'}</button>
-        <a class="btn btn-primary" href="#/profile/${user.id}">Profili aç</a>
-      </div>
-      <small class="okx-profile-note">Profile geçsen de maç sürer; geri dönünce kaldığın yerden devam edersin.</small>`}
-    </div>`, { className: 'sheet-dark' });
-  sheet.el.querySelector('[data-profile-follow]')?.addEventListener('click', async (event) => {
-    try {
-      const result = await api.toggleFollow(user.id);
-      const following = result?.is_following ?? !user.is_following;
-      user = { ...user, is_following: following };
-      event.target.textContent = following ? 'Takiptesin' : 'Takip et';
-    } catch (error) {
-      toast(error.message || 'Olmadı, tekrar dene', 'error');
-    }
-  });
+// Oyuncu kartına dokununca profil paneli (ortak: games/player-sheet.js)
+function openProfile(seat) {
+  openPlayerSheet(match?.players[seat], { isMe: seat === match?.me });
 }
 
 function onClick(e) {

@@ -190,6 +190,17 @@ export function paintTileBack(w, h) {
   return c;
 }
 
+// İşlek taş işareti: yerdeki bir pere işlenebilen taşın altındaki yuvarlağı kırmızı hedefe çevirir
+// (101 Plus'taki gibi). Bu taşı atmak +101 cezadır; işaret oyuncuyu uyarır.
+export function paintIslek(s) {
+  const { c, g } = canvas(s, s);
+  const r = s / 2;
+  g.beginPath(); g.arc(r, r, r * 0.96, 0, Math.PI * 2); g.fillStyle = '#e11d48'; g.fill();
+  g.beginPath(); g.arc(r, r, r * 0.66, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
+  g.beginPath(); g.arc(r, r, r * 0.38, 0, Math.PI * 2); g.fillStyle = '#e11d48'; g.fill();
+  return c;
+}
+
 // Yumuşak gölge (taşın altına)
 export function paintShadow(w, h) {
   const pad = w * 0.35;

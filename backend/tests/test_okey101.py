@@ -322,3 +322,22 @@ def test_group_voice_on_four_player_table(client, fast_tables, monkeypatch):
         other = receive_until(sb, "play:voice")
         assert other["joined"] == [me(client, a)["id"]] and "info" not in other
         sa.send_json({"event": "play:leave", "payload": {}})
+
+
+def test_pair_opener_lays_new_pair_and_attaches_to_runs():
+    """Çiftle açan sonra tek bir yeni çift indirebilir (masaya sürükleyip bırakma) ve yerdeki serilere işleyebilir."""
+    pairs = [[t(R, n), t(R, n, 1)] for n in (2, 3, 4, 5, 6)]
+    hand = [*[x for p in pairs for x in p], t(Y, 11), t(Y, 11, 1), t(K, 9), t(K, 1)]
+    state = table([hand, [t(R, 9)], [t(R, 9)], [t(R, 9)]])
+    state["melds"] = [{"id": 99, "owner": 1, "kind": "run", "tiles": [t(K, 6), t(K, 7), t(K, 8)],
+                       "reps": [[K, 6], [K, 7], [K, 8]], "start": 6, "color": K}]
+    engine.apply(state, 0, {"type": "open", "groups": pairs})
+    assert state["opened"][0] == "pair"
+    # Açtıktan sonra tek çift (sürükle-bırak bunu gönderir)
+    engine.apply(state, 0, {"type": "open", "groups": [[t(Y, 11), t(Y, 11, 1)]]})
+    assert sum(m["kind"] == "pair" for m in state["melds"]) == 6
+    # Çiftle açan da yerdeki seriye taş işler (siyah 9 → 6-7-8'in sonuna)
+    engine.apply(state, 0, {"type": "attach", "tile": t(K, 9), "meld": 99})
+    run = next(m for m in state["melds"] if m["id"] == 99)
+    assert run["tiles"][-1] == t(K, 9)
+    assert state["hands"][0] == [t(K, 1)]

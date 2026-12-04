@@ -6,7 +6,7 @@
 // Kural yok: neyin yapılabileceğini görünüm (okey.js) söyler (`flags`), sunucu ayrıca denetler.
 // Motor yalnızca (1) çizer, (2) parmağı dinler, (3) isteği geri çağırmalarla (callbacks) dışarı verir.
 import { COLS, ROWS, isJoker, faceOf } from './okey-rules.js';
-import { RES, paintRack, paintShadow, paintStar, paintTable, paintTileBack, paintTileFace } from './okey-textures.js';
+import { RES, paintIslek, paintRack, paintShadow, paintStar, paintTable, paintTileBack, paintTileFace } from './okey-textures.js';
 import { playChecker } from './sound.js';
 
 const PIXI_URL = 'https://cdn.jsdelivr.net/npm/pixi.js@8.9.2/dist/pixi.min.mjs';
@@ -249,7 +249,7 @@ class OkeyBoard {
     for (let c = 0; c < 4; c++) for (let n = 1; n <= 13; n++) faces[`${c}-${n}`] = make(paintTileFace(L.tw, L.th, { color: c, number: n }));
     faces.fake = make(paintTileFace(L.tw, L.th, { fake: true }));
     this.tex = {
-      faces, back: make(paintTileBack(L.tw, L.th)), shadow: make(paintShadow(L.tw, L.th)), star: make(paintStar(L.tw * 0.36)),
+      faces, back: make(paintTileBack(L.tw, L.th)), shadow: make(paintShadow(L.tw, L.th)), star: make(paintStar(L.tw * 0.36)), islek: make(paintIslek(Math.round(L.tw * 0.4))),
       table: make(paintTable(W, H, L)), rack: make(paintRack(L.rack.w, L.rack.h, L.shelves)),
     };
     this.tableSprite.texture = this.tex.table;
@@ -283,9 +283,13 @@ class OkeyBoard {
     shadow.anchor.set(0.5);
     face.anchor.set(0.5);
     star.anchor.set(0.5);
-    node.addChild(shadow, face, star);
+    // İşlek işareti: taşın alt yuvarlağının üstüne biner (yalnızca ıstakadaki işlenebilir taşlarda görünür)
+    const islek = new Sprite(this.tex.islek);
+    islek.anchor.set(0.5);
+    islek.visible = false;
+    node.addChild(shadow, face, star, islek);
     this.tiles.addChild(node);
-    const item = { id, node, shadow, face, star, x: 0, y: 0, s: 1, faceUp: true, tween: null, flip: null, lift: 0 };
+    const item = { id, node, shadow, face, star, islek, x: 0, y: 0, s: 1, faceUp: true, tween: null, flip: null, lift: 0 };
     this.dress(item);
     return item;
   }
@@ -307,6 +311,10 @@ class OkeyBoard {
     item.shadow.texture = this.tex.shadow;
     item.shadow.setSize(L.tw * 1.7, L.th * 1.5);
     item.shadow.position.set(L.tw * 0.04, L.th * 0.06);
+    item.islek.texture = this.tex.islek;
+    item.islek.setSize(L.tw * 0.4, L.tw * 0.4);
+    // Taş yüzündeki gri yuvarlağın yeri: yüz yüksekliğinin %76'sı (bkz. paintTileFace)
+    item.islek.position.set(0, -L.th / 2 + L.th * 0.93 * 0.76);
     item.star.texture = this.tex.star;
     item.star.setSize(L.tw * 0.36, L.tw * 0.36);
     item.star.position.set(L.tw * 0.3, -L.th * 0.36);
@@ -425,6 +433,8 @@ class OkeyBoard {
       item.node.zIndex = this.isDragged(item) ? 1000 : w.z;
       item.shadow.visible = w.where !== 'meld';
       item.star.visible = false;
+      // İşlek: ıstakadaki, yüzü açık, okey olmayan ve yerdeki bir pere işlenebilen taş
+      item.islek.visible = w.where === 'rack' && item.faceUp && Boolean(model.islek?.has(id));
     }
     // Rakip desteden çekti: ters bir taş desteden onun koltuğuna uçar
     if (newLast && last.action === 'draw' && last.seat !== me) {
@@ -455,13 +465,13 @@ class OkeyBoard {
     // Yeşil = seri/takım, mavi = çift.
     for (const grp of m.groups) {
       if (!grp.kind) continue;                                    // geçerli per değilse puan yok
+      if (this.drag && grp.ids.some((id) => this.isDragged(this.nodes.get(id)))) continue;   // sürüklenen perin rozeti boş yerde kalmasın
       const a = slotCenter(L, grp.slots[0]);                      // grubun ilk taşının ortası
       const b = slotCenter(L, grp.slots[grp.slots.length - 1]);   // son taşının ortası
       const color = grp.kind === 'pair' ? 0x60a5fa : 0x4ade80;
       // Grubun altındaki çizgi: hangi taşların bir arada sayıldığını gösterir
       g.roundRect(a.x - L.tw / 2, a.y + L.th / 2 + 1, b.x - a.x + L.tw, Math.max(3, L.tw * 0.08), 2).fill({ color, alpha: 0.95 });
-      // Puan rozeti: grubun hemen üstünde, ortada (taşın sayısını kapatmaz)
-      if (grp.value) this.badge(String(grp.value), (a.x + b.x) / 2, a.y - L.th / 2 - 1, color);
+      // Puan artık grup başına değil, "Sen" kartının yanında toplam olarak gösteriliyor (okey.js .okx-totals)
     }
     this.drawGlow();
   }
@@ -542,7 +552,18 @@ class OkeyBoard {
     for (const r of this.meldRects) {
       if (x >= r.x - 8 && x <= r.x + r.w + 8 && y >= r.y - 8 && y <= r.y + r.h + 8) return { kind: 'meld', meld: r.id };
     }
+    // Perlerin dışında ama SERİ / ÇİFT panosunun içinde: yeni per/çift indirme ya da uygun pere işleme
+    const inside = (b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+    if (inside(L.seri)) return { kind: 'board', board: 'seri' };
+    if (inside(L.cift)) return { kind: 'board', board: 'cift' };
     return null;
+  }
+
+  // Parmak masanın (SERİ ya da ÇİFT panosu) üstünde mi? Öyleyse sürüklenen taş masadaki boyuna küçülür
+  overTable(x, y) {
+    const L = this.L;
+    const inside = (b) => x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6;
+    return inside(L.seri) || inside(L.cift);
   }
 
   // Bırakılan yer: tam üstü değilse en yakın mantıklı hedef (yığına doğru atılan taş yığına sayılır)
@@ -597,6 +618,7 @@ class OkeyBoard {
     // Konumu ticker yazar (tick → followDrag): her karede bir kez, kalkma payıyla birlikte
     this.drag.px = p.x;
     this.drag.py = p.y;
+    this.drag.onTable = this.drag.source === 'rack' && this.overTable(p.x, p.y);
     this.followDrag();
   }
 
@@ -606,8 +628,12 @@ class OkeyBoard {
     const d = this.drag;
     if (!d || d.px === undefined) return;
     const k = ease(Math.min(1, (d.lift || 0)));
-    const lift = this.L.th * 0.32 * k;
-    const s = 1 + 0.1 * k;
+    // Masanın üstündeyken taş, masadaki taş boyuna yumuşakça küçülür (101 Plus'taki gibi); ıstakaya
+    // dönünce yeniden büyür. sk: 0 = ıstaka boyu, 1 = masa boyu
+    const sk = ease(Math.min(1, d.shrink || 0));
+    const tableScale = this.L.seriGrid.cell / this.L.tw;
+    const lift = this.L.th * 0.32 * k * (1 - sk);
+    const s = (1 + 0.1 * k) * (1 - sk) + tableScale * sk;
     // Tutma payı da kalkarken sıfıra iner: taş sonunda parmağın biraz üstünde durur
     const gx = (d.grabX || 0) * (1 - k);
     const gy = (d.grabY || 0) * (1 - k);
@@ -661,6 +687,7 @@ class OkeyBoard {
     this.drag.item.node.zIndex = 1000;
     this.drag.item.star.visible = false;
     this.drag.lift = 0;
+    this.drawMarks();             // sürüklenen perin çizgisi ve puanı eski yerinden kalksın
     this.drag.grabX = this.drag.item.node.x - press.x;
     this.drag.grabY = this.drag.item.node.y - press.y;
     if (m.selected !== null) this.cb.onSelect(null);
@@ -717,6 +744,8 @@ class OkeyBoard {
         this.cb.onDiscard(item.id);
       } else if (target?.kind === 'meld') {
         this.cb.onAttach(item.id, target.meld);
+      } else if (target?.kind === 'board') {
+        this.cb.onLayDown(drag.group || [item.id], target.board);
       }
       // Yerine (ya da yeni yerine) dönsün; sunucunun cevabı gelince doğru yere kayar
       if (this.model) this.update(this.model);
@@ -739,15 +768,26 @@ class OkeyBoard {
       this.cb.onDiscard(m.selected);
     } else if (hit.kind === 'meld' && m.selected !== null) {
       this.cb.onAttach(m.selected, hit.meld);
+    } else if (hit.kind === 'board' && m.selected !== null) {
+      this.cb.onLayDown([m.selected], hit.board);
     }
   }
 
   // ── Her kare ──────────────────────────────────────────────────────────
   tick(ms) {
     this.time += ms;
-    if (this.drag && this.drag.lift !== undefined && this.drag.lift < 1) {
-      this.drag.lift = Math.min(1, this.drag.lift + ms / 120);
-      this.followDrag();
+    if (this.drag && this.drag.lift !== undefined) {
+      const d = this.drag;
+      let changed = false;
+      if (d.lift < 1) { d.lift = Math.min(1, d.lift + ms / 120); changed = true; }
+      // Küçülme payı hedefe doğru 140 ms'de ilerler (masaya girince 1, çıkınca 0)
+      const want = d.onTable ? 1 : 0;
+      const sh = d.shrink || 0;
+      if (sh !== want) {
+        d.shrink = want > sh ? Math.min(want, sh + ms / 140) : Math.max(want, sh - ms / 140);
+        changed = true;
+      }
+      if (changed) this.followDrag();
     }
     for (const item of this.nodes.values()) {
       if (item.node.alpha < 1) item.node.alpha = Math.min(1, item.node.alpha + ms / 220);
