@@ -13,8 +13,9 @@ AŞAMALAR (`phase`):
   - "roll": Sırası gelen zar atar (`"roll"`).
   - "move": Pullar tek tek oynanır (`{"from": 12 | "bar", "to": 7 | "off"}`). Aynı pulu iki zarla birden
     götürmek de tek hamle olarak gönderilebilir (ör. 6-5 ile 12 → 1); sunucu yolu kendisi bulur.
-  - "confirm": Zarlar bitti; oyuncu "confirm" ile sırayı bırakır. O zamana kadar "undo" ile bu turdaki
-    hamlelerini geri alabilir (gerçek tahtadaki gibi: el pulun üstünden kalkmadan karar değişebilir).
+    Tur sürerken oyuncu "undo" ile bu turdaki hamlelerini geri alabilir (gerçek tahtadaki gibi: el pulun
+    üstünden kalkmadan karar değişebilir). SON hamle oynanınca sıra kendiliğinden karşıya geçer (ayrıca
+    "Tamam" yok; kullanıcı isteği 2026-11-30: onay tuşu oyunu yavaşlatıyordu).
 Çift gelirse dört hamle. Atılan zarla oynanacak hamle yoksa sıra kendiliğinden geçer.
 
 ZORUNLU HAMLE KURALI (sunucu denetler): Oyuncu atılan zarlardan oynayabileceği kadar ÇOK zarı oynamak
@@ -335,13 +336,6 @@ class Backgammon(GameEngine):
             snapshot = state["history"].pop()
             state.update(snapshot, phase="move", plan=None)
             return CONTINUE
-        if state["phase"] == "confirm":
-            if move != "confirm":
-                raise InvalidMove("confirm_first", "Hamlen bitti: onayla ya da geri al.")
-            self._end_turn(state)
-            return CONTINUE
-        if move == "confirm":
-            raise InvalidMove("moves_left", "Oynaman gereken zar var.")
 
         step = self._parse(move)
         path = [step]
@@ -361,7 +355,7 @@ class Backgammon(GameEngine):
             # Mars: rakip hiç pul toplayamadıysa çift sayı
             return Outcome(True, seat, "mars" if state["off"][1 - seat] == 0 else "win")
         if not state["dice"] or not sequences(state["points"], state["bar"], state["off"], seat, state["dice"]):
-            state["phase"] = "confirm"                   # zarlar bitti; oyuncu onaylayınca sıra geçer
+            self._end_turn(state)                        # zarlar bitti: sıra kendiliğinden geçer
         return CONTINUE
 
     def on_timeout(self, state: dict) -> Outcome:
@@ -399,15 +393,14 @@ class Backgammon(GameEngine):
             if outcome.finished:
                 return outcome
         idle[seat] = count                   # apply sıfırladı; bu tur oyuncunun kendi hamlesi değildi
-        self._end_turn(state, auto=True)
+        if state["last"]:
+            state["last"]["auto"] = True     # son hamle turu bitirdi; ekranda "otomatik oynandı" yazsın
         return CONTINUE
 
     def bot_pace(self, state: dict) -> float:
         """Bot zar attıktan sonra pulları hızlı oynar (her pulda insan gibi uzun düşünmesin)."""
         if state["phase"] == "move" and state["moves"]:
             return 0.35
-        if state["phase"] == "confirm":
-            return 0.3
         return 1.0
 
     @staticmethod
@@ -424,7 +417,7 @@ class Backgammon(GameEngine):
     def view(self, state: dict, seat: int | None) -> dict:
         out = {k: v for k, v in state.items() if k not in ("plan", "history")}
         out["pips"] = [pip_count(state["points"], state["bar"], s) for s in (0, 1)]
-        mine = seat == state["turn"] and state["phase"] in ("move", "confirm")
+        mine = seat == state["turn"] and state["phase"] == "move"
         out["can_undo"] = bool(mine and state["history"])
         # Yalnızca sırası gelen oyuncuya: oynayabileceği hamleler. `legal` tek zarlık adımlar, `reach`
         # sürüklemede varılabilecek bütün yerler (iki zarı birden kullananlar dahil). Yardımlı kipte
@@ -450,8 +443,6 @@ class Backgammon(GameEngine):
     def bot_move(self, state: dict, seat: int, rng: random.Random):
         if state["phase"] in ("opening", "roll"):
             return "roll"
-        if state["phase"] == "confirm":
-            return "confirm"
         plan = state.get("plan")
         if not plan:
             level = self.BOT_LEVELS.get(state.get("bot_level"), self.BOT_LEVELS["normal"])

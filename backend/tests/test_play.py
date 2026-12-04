@@ -292,7 +292,7 @@ def test_human_mode_waits_without_bot(client):
     with client.websocket_connect(f"/ws/me?token={token_of(guest)}") as socket:
         wait_until_registered(socket)
         socket.send_json({"event": "play:queue", "payload": {"game": "connect4", "mode": "human"}})
-        assert receive_until(socket, "play:queued") == {"game": "connect4"}
+        assert receive_until(socket, "play:queued")["game"] == "connect4"
         time.sleep(0.6)                    # birkaç eşleştirme turu geçer
         socket.send_json({"event": "play:resume", "payload": {}})
         assert receive_until(socket, "play:queued")["game"] == "connect4"     # hâlâ sırada, maç yok

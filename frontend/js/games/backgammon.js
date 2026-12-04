@@ -6,7 +6,7 @@
 //   - Yardımlı kip: oynanabilir pullar halkalı, tutulan pulun gidebileceği haneler parlar.
 //   - Yardımsız kip: hiçbir şey parlamaz (gerçek tahtadaki gibi); kurala aykırı yere bırakılan pul
 //     yerine döner. Denetim iki kipte de aynı listeyle yapılır, sunucu da ayrıca denetler.
-// Zarlar bitince "Tamam" ile sıra bırakılır; o zamana kadar "Geri al" bu turun hamlelerini geri alır.
+// Tur sürerken "Geri al" bu turun hamlelerini geri alır; son hamle oynanınca sıra kendiliğinden geçer.
 //
 // NEDEN AYRI MOTOR? Oyun ekranı (play.js) her durumda kendi HTML'ini yeniden kurar. Tahta ise kalıcı bir
 // <canvas>'tır: her çizimde yeni yerine taşınır (silinmez), pullar kaybolup yeniden çıkmaz, kayarak gider.
@@ -35,22 +35,23 @@ function render(match, { canMove }) {
   const me = match.me;
   const lane = laneCenter(landscape !== 'off');
   const roll = canMove && (s.phase === 'roll' || (s.phase === 'opening' && s.opening[me] === null));
-  const myControls = canMove && (s.phase === 'move' || s.phase === 'confirm');
+  const undo = canMove && s.phase === 'move' && s.can_undo;
+  // Yan tuşlar: dikte tahtanın altında bir sıra, yatayda tahtanın iki yanında (boş kalan yerde)
   return `
     <div class="bg-table">
+      <div class="bg-side is-left">
+        <button class="bg-assist ${assist ? 'is-on' : ''}" data-bg-assist aria-pressed="${assist}">
+          <span class="bg-switch"><i></i></span>${assist ? 'Yardımlı' : 'Yardımsız'}</button>
+        <button class="bg-sound" data-bg-sound aria-label="Ses ${soundOn() ? 'açık' : 'kapalı'}">${soundOn() ? '🔊' : '🔇'}</button>
+        <span class="bg-pips">Yol <b>${s.pips[me]}</b> · <b>${s.pips[1 - me]}</b></span>
+      </div>
       <div class="bg-stage" id="bg-stage">
         ${board ? '' : '<div class="bg-loading">Tahta hazırlanıyor…</div>'}
         ${roll ? `<button class="bg-roll" data-bg-roll style="left:${lane.x}%;top:${lane.y}%">
           <span class="bg-roll-dice"><i></i><i></i></span>Zar at</button>` : ''}
       </div>
-      <div class="bg-controls">
-        <button class="bg-assist ${assist ? 'is-on' : ''}" data-bg-assist aria-pressed="${assist}">
-          <span class="bg-switch"><i></i></span>${assist ? 'Yardımlı' : 'Yardımsız'}</button>
-        <button class="bg-sound" data-bg-sound aria-label="Ses ${soundOn() ? 'açık' : 'kapalı'}">${soundOn() ? '🔊' : '🔇'}</button>
-        <span class="bg-pips">Yol <b>${s.pips[me]}</b> · <b>${s.pips[1 - me]}</b></span>
-        <button class="btn btn-sm btn-soft" data-bg-undo ${myControls && s.can_undo ? '' : 'disabled'}>↶ Geri al</button>
-        <button class="btn btn-sm btn-primary bg-confirm ${canMove && s.phase === 'confirm' ? 'is-ready' : ''}" data-bg-confirm
-          ${canMove && s.phase === 'confirm' ? '' : 'disabled'}>✓ Tamam</button>
+      <div class="bg-side is-right">
+        <button class="bg-undo ${undo ? 'is-ready' : ''}" data-bg-undo ${undo ? '' : 'disabled'}><span>↶</span>Geri al</button>
       </div>
     </div>`;
 }
@@ -130,10 +131,6 @@ function handle(event, match, { send, rerender }) {
     send('undo');
     return true;
   }
-  if (event.target.closest('[data-bg-confirm]')) {
-    send('confirm');
-    return true;
-  }
   return false;
 }
 
@@ -175,10 +172,9 @@ function statusText(match) {
   const opened = !s.last && s.phase === 'roll' && s.opening[0] && s.opening[1];
   if (s.turn !== me) {
     if (opened) return `Rakip ${s.opening[1 - me]}, sen ${s.opening[me]} attın: <b>rakip başlıyor</b>.`;
-    return s.phase === 'confirm' ? 'Rakip hamlesini bitiriyor…' : 'Rakip oynuyor…';
+    return 'Rakip oynuyor…';
   }
   if (s.phase === 'roll') return opened ? `Sen ${s.opening[me]}, rakip ${s.opening[1 - me]} attı: <b>sen başlıyorsun!</b> Zarı at.` : '<b>Sıra sende!</b> Zarı at.';
-  if (s.phase === 'confirm') return 'Hamlen bitti. <b>Tamam</b>\'a bas ya da geri al.';
   if (s.bar[me]) return 'Önce kırılan pulunu oyuna sok.';
   return assist ? '<b>Pulunu sürükle</b>, parlayan yere bırak.' : '<b>Pulunu sürükle</b> ve oynamak istediğin yere bırak.';
 }

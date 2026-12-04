@@ -257,7 +257,7 @@ async function handleRoute() {
 
 // ── Yüklenen fotoğraflar (yalnızca geliştirmede) ─────────────────────────────
 // Yüklenen fotoğrafların adresi "/api/v1/media/images/..." biçimindedir. Canlıda sayfa ve API aynı
-// adreste olduğu için doğrudan açılır. Geliştirmede sayfa 5500'den, API 8000'den açıldığından ilk
+// adreste olduğu için doğrudan açılır. Geliştirmede sayfa 5500'den, API 8200'den açıldığından ilk
 // deneme boşa düşer; düşen resmi bir kez API adresinden yeniden isteriz.
 if (!API_BASE_URL.startsWith(location.origin)) {
   const apiOrigin = new URL(API_BASE_URL).origin;

@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     # "127.0.0.1" → yalnızca bu bilgisayardan erişilir (en güvenlisi).
     # "0.0.0.0"   → aynı Wi-Fi'daki cihazlar da (ör. telefon) erişebilir.
     host: str = "127.0.0.1"
-    port: int = 8000
+    port: int = 8200                    # geliştirme portu (8000 EVA projesinde); canlıda Dockerfile kendi portunu verir
 
     # ── Kimlik doğrulama ──────────────────────────────────────────────────────
     # JWT'leri imzalayan gizli anahtar. Varsayılanı YOK: .env'de yoksa uygulama açılmaz.

@@ -278,6 +278,43 @@ class Board {
     return null;
   }
 
+  // Hanenin tahtadaki dikdörtgeni (üçgenin bulunduğu yarı sütun); 'off' = toplama tablası
+  targetRect(to) {
+    const L = this.L;
+    if (to === 'off') {
+      const t = L.trayBottom;
+      return { x: t.x - L.pw * 0.3, y: L.H / 2, w: L.W - t.x + L.pw * 0.3, h: L.H / 2 };
+    }
+    const d = this.toDisplay(to);
+    const top = d >= 12;
+    const field = d >= 18 || d <= 5 ? L.right : L.left;
+    const col = top ? (d >= 18 ? d - 18 : d - 12) : (d <= 5 ? 5 - d : 11 - d);
+    return { x: field.x + col * L.pw, y: top ? field.y : field.y + field.h / 2, w: L.pw, h: field.h / 2 };
+  }
+
+  // Sürüklenen pul nereye bırakıldı? TOLERANSLI: önce pulun ve parmağın tam üstündeki hane denenir;
+  // ikisi de geçerli değilse pula EN YAKIN geçerli hane seçilir (bir buçuk hane genişliği kadar uzaklığa
+  // kadar). Böylece pulu hanenin kenarına, iki hanenin arasına ya da biraz aşağı/yukarı bırakmak da sayılır.
+  dropTarget(source, finger, piece) {
+    const targets = this.targetsOf(source);
+    const exact = [piece, finger].map((p) => this.locate(p.x, p.y));
+    const hit = exact.find((t) => t !== null && targets.some((to) => String(to) === String(t)));
+    if (hit !== undefined) return hit;
+    let best = null;
+    let bestDist = this.L.pw * 1.5;
+    for (const to of targets) {
+      const r = this.targetRect(to);
+      const dx = Math.max(r.x - piece.x, 0, piece.x - (r.x + r.w));
+      const dy = Math.max(r.y - piece.y, 0, piece.y - (r.y + r.h));
+      const dist = Math.hypot(dx, dy * 0.7);        // dikeyde daha hoşgörülü (haneler uzun)
+      if (dist < bestDist) {
+        best = to;
+        bestDist = dist;
+      }
+    }
+    return best ?? exact[1];
+  }
+
   // ── Durum ─────────────────────────────────────────────────────────────
   update(match, { canMove }) {
     const first = !this.match || this.match.match_id !== match.match_id || this.me !== match.me;
@@ -536,7 +573,7 @@ class Board {
       }
       return specs;
     }
-    if (s.phase === 'move' || s.phase === 'confirm') {
+    if (s.phase === 'move') {
       const [a, b] = s.rolled;
       const key = `r${s.roll_no}`;
       if (a === b) {
@@ -703,7 +740,8 @@ class Board {
     // Pul parmağın biraz üstünde durur (parmak pulu kapatmasın), kalkmış görünür
     c.node.position.set(p.x, p.y - this.L.d * 0.35);
     this.setLift(c, 1);
-    const over = this.locate(p.x, p.y);
+    // Parlayan hane = bırakınca gideceği yer (toleranslı seçim, bkz. dropTarget)
+    const over = this.dropTarget(this.drag.source, p, c.node.position);
     if (String(over) !== String(this.drag.over)) {
       this.drag.over = over;
       this.drawHighlights();
@@ -714,7 +752,7 @@ class Board {
     const p = e.global;
     if (this.drag) {
       const { c, source } = this.drag;
-      const target = this.locate(p.x, p.y);
+      const target = this.dropTarget(source, p, { x: c.node.x, y: c.node.y });
       this.drag = null;
       const valid = this.myTurn() && target !== null && this.targetsOf(source).some((t) => String(t) === String(target));
       if (valid) {

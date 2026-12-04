@@ -1,12 +1,12 @@
 // Uygulama genel ayarları. Marka adı ve API adresi yalnızca buradan değişir.
 export const APP_NAME = 'Muti';
 
-// Geliştirmede sayfa 5500 portundan (python -m http.server), backend 8000'den açılır.
+// Geliştirmede sayfa 5500 portundan (python -m http.server), backend 8200'den açılır (8000 başka projede kullanılıyor).
 // Canlıda backend sayfayı da kendisi sunar: API aynı adrestedir. Sayfa https ile
 // açıldıysa WebSocket de şifreli (wss) olur; tarayıcı karışık bağlantıya izin vermez.
 const IS_DEV_SERVER = location.port === '5500' || location.protocol === 'file:';
 const BACKEND_ORIGIN = IS_DEV_SERVER
-  ? `http://${location.hostname || '127.0.0.1'}:8000`
+  ? `http://${location.hostname || '127.0.0.1'}:8200`
   : location.origin;
 export const API_BASE_URL = `${BACKEND_ORIGIN}/api/v1`;
 export const WS_BASE_URL = `${BACKEND_ORIGIN.replace(/^http/, 'ws')}/ws`;

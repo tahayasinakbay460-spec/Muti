@@ -40,6 +40,20 @@ class GameEngine:
     players: int = 2          # kaç kişilik
     move_seconds: int = 30    # hamle süresi; dolunca `on_timeout`
 
+    # Masa kuralı seçenekleri: {ad: varsayılan}. Oyuncu sıraya girerken seçer; aynı seçeneği isteyenler eşleşir.
+    options: dict = {}
+
+    def clean_options(self, raw) -> dict:
+        """İstemciden gelen seçenekleri süzer: yalnızca bilinen adlar ve doğru türde değerler kalır."""
+        raw = raw if isinstance(raw, dict) else {}
+        return {name: raw[name] if isinstance(raw.get(name), type(default)) else default
+                for name, default in self.options.items()}
+
+    def queue_key(self, options: dict) -> str:
+        """Eşleşme sırasının adı: varsayılandan farklı seçenekler adına eklenir ("okey101:folding")."""
+        extra = [name for name, value in sorted(options.items()) if value != self.options.get(name)]
+        return ":".join([self.name, *extra])
+
     def new_state(self, rng: random.Random) -> dict:
         raise NotImplementedError
 
@@ -63,6 +77,10 @@ class GameEngine:
         if self.players == 2 and len(late) == 1:
             return Outcome(True, 1 - late[0], "forfeit")
         return Outcome(True, None, "forfeit")
+
+    def abandoned(self, state: dict) -> list[int]:
+        """Masayı bırakmış sayılan oyuncular (çok kişilik oyunda yerlerine bot geçer). Varsayılan: yok."""
+        return []
 
     def view(self, state: dict, seat: int | None) -> dict:
         """Oyuncuya (seat) ya da izleyiciye (None) gösterilecek durum. Gizli bilgi burada saklanır."""

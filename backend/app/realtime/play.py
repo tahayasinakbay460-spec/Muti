@@ -14,6 +14,12 @@ EŞLEŞME: Oyun başına bir bekleme sırası (bellekte liste). Sırada bekleyen
 puan farkı büyür (önce dengeli rakip, uzun beklemede herhangi biri). Bot yalnızca oyuncu "Botla oyna"
 derse gelir; bot adında "Bot" yazar, zorluğu oyuncunun puanına göre seçilir.
 
+DÖRT KİŞİLİK OYUNLAR (101 Okey): Masa dört kişiyle başlar. Sırada en uzun bekleyen GROUP_FILL_SECONDS
+beklediğinde en az iki kişi varsa masa onlarla açılır, boş koltuklara bot oturur. Tek başına bekleyene
+istemci 30 sn sonra "Botlarla oynamak ister misin?" diye sorar (kabul ederse mode="bot"). Sıradakilere
+masanın dolma durumu `play:queued {waiting, need}` ile gider. Maçtan çıkan ya da üst üste süresi dolan
+oyuncunun yerine bot geçer (maç diğerleri için sürer); çıkan yenilmiş sayılır.
+
 SUNUCU OTORİTEDİR: hamlenin geçerliliğine, sıraya, kazanana motor (app/games) karar verir.
 SÜRE: Sırası gelen MOVE süresi içinde oynamazsa motorun `on_timeout` kuralı uygulanır (çoğunlukla hükmen
 yenilgi; motor oyunu bitirmeden ilerletebilir de).
@@ -44,7 +50,8 @@ BASE_RATING_WINDOW = 150          # ilk anda kabul edilen puan farkı
 WINDOW_GROWTH_PER_SECOND = 50     # her saniye beklemede pencere bu kadar büyür
 FINISHED_KEEP_SECONDS = 60        # biten maç bu kadar bellekte kalır (resume için)
 CHAT_MAX_LENGTH = 120             # maç içi mesajın en uzun hali (kısa sohbet: "iyi oyunlar", "güzel zar")
-CHAT_KEEP = 30                    # maçta saklanan son mesaj sayısı (uygulamaya dönen görsün)
+GROUP_FILL_SECONDS = 25           # çok kişilik oyunda en az iki kişi bu kadar bekleyince eksikler bot olur
+CHAT_KEEP = 30                   # maçta saklanan son mesaj sayısı (uygulamaya dönen görsün)
 
 # Bot zorluğu oyuncunun o oyundaki puanına (Elo) göre: yeni başlayan kolay bota, iyi oyuncu zor bota denk gelir
 BOT_LEVEL_BY_RATING = ((950, "easy"), (1150, "normal"))
@@ -61,6 +68,7 @@ BOT_PLAYER = {"id": 0, "username": "muti_bot", "display_name": "Muti Bot", "avat
 class QueueEntry:
     user: dict
     rating: int
+    options: dict = field(default_factory=dict)
     since: float = field(default_factory=time.monotonic)
 
 
@@ -106,6 +114,8 @@ class PlayError(Exception):
 
 class PlayManager:
     def __init__(self) -> None:
+        # Sıra anahtarı: oyun adı, kural seçenekli oyunda "oyun:seçenek" (ör. "okey101:folding"); aynı
+        # kurallı masayı isteyenler aynı sırada eşleşir
         self.queues: dict[str, list[QueueEntry]] = {name: [] for name in ENGINES}
         self.matches: dict[str, Match] = {}
         self.user_match: dict[int, str] = {}
@@ -118,6 +128,7 @@ class PlayManager:
         # Testler kısaltabilsin diye örnek değişkenleri
         self.bot_think = BOT_THINK_SECONDS
         self.move_seconds_override: float | None = None
+        self.group_fill = GROUP_FILL_SECONDS
 
     # ── Yardımcılar ──────────────────────────────────────────────────────────
     def _spawn(self, coro) -> None:
@@ -126,10 +137,18 @@ class PlayManager:
         task.add_done_callback(self._tasks.discard)
 
     def searching_counts(self) -> dict[str, int]:
-        return {game: len(queue) for game, queue in self.queues.items()}
+        counts: dict[str, int] = {}
+        for key, queue in self.queues.items():
+            game = key.split(":")[0]
+            counts[game] = counts.get(game, 0) + len(queue)
+        return counts
+
+    def queued_key(self, user_id: int) -> str | None:
+        return next((k for k, q in self.queues.items() if any(e.user["id"] == user_id for e in q)), None)
 
     def queued_game(self, user_id: int) -> str | None:
-        return next((g for g, q in self.queues.items() if any(e.user["id"] == user_id for e in q)), None)
+        key = self.queued_key(user_id)
+        return key.split(":")[0] if key else None
 
     async def _send(self, user_id: int, event: str, payload: dict) -> None:
         await user_hub.publish(user_id, event, payload)
@@ -140,12 +159,14 @@ class PlayManager:
                 await self._send(player["id"], events.PLAY_STATE, match.payload(seat))
 
     # ── Sıra ─────────────────────────────────────────────────────────────────
-    async def queue(self, user_id: int, game: str, mode: str = "human") -> None:
+    async def queue(self, user_id: int, game: str, mode: str = "human", options=None) -> None:
         engine = ENGINES.get(game)
         if engine is None:
             raise PlayError("invalid_game", "Bilinmeyen oyun.")
         if mode not in ("human", "bot"):
             raise PlayError("invalid_mode", "Rakip türü seçilmedi.")
+        options = engine.clean_options(options)
+        key = engine.queue_key(options)
         if user_id in self.user_match:
             # Zaten maçta: yeni sıra yerine sürdüğü maçı gönder
             await self.resume(user_id)
@@ -159,12 +180,25 @@ class PlayManager:
         user = users[user_id].model_dump(mode="json")
         if mode == "bot":
             # Bekleme yok: bota karşı maç hemen başlar
-            await self._start(engine, [user], rating=rating)
+            await self._start(engine, [user], rating=rating, options=options)
             return
-        self.queues[game].append(QueueEntry(user=user, rating=rating))
-        await self._send(user_id, events.PLAY_QUEUED, {"game": game})
-        await self._try_match(game)
+        self.queues.setdefault(key, []).append(QueueEntry(user=user, rating=rating, options=options))
+        await self._announce_queue(key)
+        await self._try_match(key)
         self._ensure_ticker()
+
+    async def _announce_queue(self, key: str | None) -> None:
+        """Sıradakilere: masada kaç kişi toplandı (dört kişilik oyunda koltuklar dolarken görünsün)."""
+        if key is None:
+            return
+        queue = self.queues.get(key, [])
+        game = key.split(":")[0]
+        need = ENGINES[game].players
+        waiting = [e.user for e in sorted(queue, key=lambda e: e.since)]
+        for entry in queue:
+            group = [entry.user, *[u for u in waiting if u["id"] != entry.user["id"]]][:need]
+            await self._send(entry.user["id"], events.PLAY_QUEUED,
+                             {"game": game, "waiting": group, "need": need})
 
     def _remove_from_queue(self, user_id: int) -> bool:
         removed = False
@@ -175,8 +209,10 @@ class PlayManager:
         return removed
 
     async def cancel(self, user_id: int) -> None:
+        key = self.queued_key(user_id)
         if self._remove_from_queue(user_id):
             await self._send(user_id, events.PLAY_CANCELLED, {})
+            await self._announce_queue(key)
 
     def _ensure_ticker(self) -> None:
         if self._ticker is None or self._ticker.done():
@@ -186,15 +222,15 @@ class PlayManager:
         """Bekleyen varken saniyede birkaç kez: bekledikçe puan penceresi genişledi, artık eşleşen var mı?"""
         while any(self.queues.values()):
             await asyncio.sleep(0.25)
-            for game in ENGINES:
+            for key in list(self.queues):
                 try:
-                    await self._try_match(game)
+                    await self._try_match(key)
                 except Exception:   # bir oyunun hatası sırayı durdurmasın
                     logger.exception("matchmaking tick failed")
 
-    async def _try_match(self, game: str) -> None:
-        engine = ENGINES[game]
-        queue = self.queues[game]
+    async def _try_match(self, key: str) -> None:
+        engine = ENGINES[key.split(":")[0]]
+        queue = self.queues[key]
         now = time.monotonic()
         queue.sort(key=lambda e: e.since)
         # En uzun bekleyenden başla: penceresine giren en yakın puanlı rakiplerle masa kur
@@ -205,15 +241,21 @@ class PlayManager:
             rivals = sorted((e for e in queue[1:] if abs(e.rating - first.rating) <= window),
                             key=lambda e: abs(e.rating - first.rating))
             need = engine.players - 1
-            if len(rivals) < need:
+            if len(rivals) >= need:
+                group = [first, *rivals[:need]]
+            elif engine.players > 2 and len(queue) >= 2 and waited >= self.group_fill:
+                # Çok kişilik oyunda uzun bekleyen var: toplanabilenlerle başla, eksik koltuklar bot
+                group = queue[: engine.players]
+            else:
                 break
-            group = [first, *rivals[:need]]
             for entry in group:
                 queue.remove(entry)
-            await self._start(engine, [e.user for e in group], rating=min(e.rating for e in group))
+            await self._start(engine, [e.user for e in group], rating=min(e.rating for e in group),
+                              options=group[0].options)
+            await self._announce_queue(key)
 
     # ── Maç ──────────────────────────────────────────────────────────────────
-    async def _start(self, engine: GameEngine, users: list[dict], rating: int = 1000) -> None:
+    async def _start(self, engine: GameEngine, users: list[dict], rating: int = 1000, options: dict | None = None) -> None:
         level = bot_level_for(rating)
         bots = [dict(BOT_PLAYER, id=-(i + 1), level=level) for i in range(engine.players - len(users))]
         players = users + bots
@@ -222,6 +264,7 @@ class PlayManager:
                       state=engine.new_state(self.rng))
         if bots:
             match.state["bot_level"] = level        # bot mantığı zorluğu durumdan okur
+        match.state.update(options or {})           # masa kuralları (ör. katlamalı) motorun durumuna yazılır
         self.matches[match.match_id] = match
         for user in users:
             self.user_match[user["id"]] = match.match_id
@@ -249,7 +292,13 @@ class PlayManager:
         if outcome.finished:
             await self._finish(match, outcome)
             return
-        # Motor süre dolunca oyunu bitirmeden ilerletti (ör. tavlada onaylanmamış hamle onaylandı)
+        # Motor süre dolunca oyunu bitirmeden ilerletti (tur oyuncunun yerine oynandı). Üst üste çok kez
+        # süresi dolan oyuncu (çok kişilik oyunda) masayı bırakmış sayılır: yerine bot geçer.
+        for seat in match.engine.abandoned(match.state):
+            if not match.players[seat].get("is_bot"):
+                await self._replace_with_bot(match, seat)
+        if match.status != "playing":
+            return
         match.version += 1
         self._arm(match)
         await self._publish(match)
@@ -325,13 +374,44 @@ class PlayManager:
         await asyncio.sleep(FINISHED_KEEP_SECONDS)
         self.matches.pop(match_id, None)
 
+    async def _replace_with_bot(self, match: Match, seat: int) -> None:
+        """Çok kişilik maçta oyuncu gitti: koltuğuna bot oturur, maç diğerleri için sürer. Giden yenilmiş yazılır."""
+        player = match.players[seat]
+        user_id = player["id"]
+        match.players[seat] = dict(BOT_PLAYER, id=-(10 + seat), level=match.state.get("bot_level", "normal"),
+                                   display_name=f"{BOT_PLAYER['display_name']} ({player['display_name']})")
+        if self.user_match.get(user_id) == match.match_id:
+            del self.user_match[user_id]
+        match.voice.discard(user_id)
+        try:
+            async with SessionLocal() as db:
+                await game_service.record_match(db, match.match_id, match.engine.name,
+                                                [player, dict(BOT_PLAYER, id=-99)], 1, "forfeit")
+        except Exception:
+            logger.exception("could not record leaver %s", match.match_id)
+        await self._send(user_id, events.PLAY_IDLE, {})
+        if not match.humans():
+            # Masada insan kalmadı: maç kapanır (botlar kendi kendine oynamasın)
+            match.status = "finished"
+            match.version += 1
+            match.deadline = None
+            self._spawn(self._forget(match.match_id))
+
     async def leave(self, user_id: int) -> None:
-        """Oyuncu maçı bıraktı: hükmen kaybeder (iki kişilikte rakip kazanır)."""
+        """Oyuncu maçı bıraktı: hükmen kaybeder (iki kişilikte rakip kazanır; çok kişilikte yerine bot geçer)."""
         await self.cancel(user_id)
         match = self.matches.get(self.user_match.get(user_id, ""))
         if match is None or match.status != "playing":
             return
         seat = match.seat_of(user_id)
+        if match.engine.players > 2:
+            await self._replace_with_bot(match, seat)
+            if match.status == "playing":
+                match.version += 1          # eski zamanlayıcı/bot görevi geçersiz: yenileri kurulur
+                self._arm(match)
+                await self._publish(match)
+                self._schedule_bots(match)
+            return
         winner = 1 - seat if match.engine.players == 2 else None
         await self._finish(match, Outcome(True, winner, "forfeit"))
 
@@ -348,7 +428,11 @@ class PlayManager:
             await self._send(user_id, events.PLAY_IDLE, {})
 
     # ── Maç içi sesli sohbet ─────────────────────────────────────────────────
-    # İki insan oyuncu birbiriyle konuşabilir (bota karşı yok). Akış:
+    # Maçtaki insan oyuncular birbiriyle konuşabilir (bota karşı yok).
+    # GRUP KİPİ (dört kişilik masa + Agora/LiveKit gibi sunucu üzerinden giden ses): mikrofona dokunan
+    # hemen kanala girer, sonra gelenler de aynı kanala katılır (oda gibi). Mesh (tarayıcıdan tarayıcıya)
+    # yalnızca iki kişiyi bağlayabildiği için masada üç-dört insan varken mesh'te sesli sohbet açılmaz.
+    # İKİ KİŞİLİK akış:
     #   oyuncu mikrofona dokunur → `play:voice_join` → sunucu onu "katıldı" listesine yazar
     #   tek kişi katıldıysa: karşı tarafa davet (ready=false) gider, onun ekranında mikrofon tuşu parlar
     #   ikisi de katılınca: ikisine de ready=true + kendi bağlantı bilgisi gider, tarayıcılar bağlanır
@@ -361,13 +445,20 @@ class PlayManager:
             match = next((m for m in self.matches.values() if user_id in m.voice), None)
         return match
 
+    @staticmethod
+    def _group_voice(match: Match) -> bool:
+        """Grup kipi: masa ikiden fazla kişilik ve ses sağlayıcısı çok kişiyi taşıyabiliyor."""
+        return match.engine.players > 2 and voice_provider.name != "mesh"
+
     async def _voice_state(self, match: Match) -> None:
         humans = match.humans()
-        ready = len(match.voice) == 2
+        group = self._group_voice(match)
+        # Grupta katılan hemen bağlanır; ikili sohbette ikisi de katılınca
+        ready = bool(match.voice) if group else len(match.voice) == 2
         initiator = humans[0]
         for user_id in humans:
             payload = {"match_id": match.match_id, "joined": sorted(match.voice), "ready": ready,
-                       "initiator": user_id == initiator}
+                       "initiator": user_id == initiator, "group": group}
             if user_id in match.voice:
                 name = next(p["display_name"] for p in match.players if p.get("id") == user_id)
                 payload["info"] = (await voice_provider.match_join_info(match.match_id, user_id, name)).model_dump(mode="json")
@@ -377,8 +468,11 @@ class PlayManager:
         match = self._voice_match(user_id)
         if match is None or match.status != "playing":
             raise PlayError("no_match", "Süren bir maçın yok.")
-        if len(match.humans()) < 2:
-            raise PlayError("voice_bot", "Bota karşı sesli sohbet yok.")
+        humans = match.humans()
+        if len(humans) < 2:
+            raise PlayError("voice_bot", "Sesli sohbet için masada en az iki gerçek oyuncu olmalı.")
+        if len(humans) > 2 and not self._group_voice(match):
+            raise PlayError("voice_group", "Bu sunucuda sesli sohbet yalnızca iki kişi arasında açılabiliyor.")
         match.voice.add(user_id)
         await self._voice_state(match)
 
@@ -414,13 +508,19 @@ class PlayManager:
         text = text.strip() if isinstance(text, str) else ""
         if not text or len(text) > CHAT_MAX_LENGTH:
             raise PlayError("invalid_text", f"Mesaj 1-{CHAT_MAX_LENGTH} karakter olmalı.")
-        other = next(uid for uid in humans if uid != user_id)
+        if user_id not in humans:
+            raise PlayError("no_match", "Süren bir maçın yok.")
+        # Engelleşenler birbirinin mesajını görmez (iki kişilikte hiç yazışamazlar)
         async with SessionLocal() as db:
-            if await user_service.is_blocked_between(db, user_id, other):
-                raise PlayError("blocked", "Bu oyuncuyla mesajlaşamazsın.")
+            blocked = {uid for uid in humans
+                       if uid != user_id and await user_service.is_blocked_between(db, user_id, uid)}
+        receivers = [uid for uid in humans if uid not in blocked]
+        if len(receivers) < 2:
+            raise PlayError("blocked", "Bu oyuncuyla mesajlaşamazsın.")
         message = {"from": user_id, "text": text, "at": utcnow().isoformat()}
-        match.chat = [*match.chat, message][-CHAT_KEEP:]
-        for uid in humans:
+        if not blocked:
+            match.chat = [*match.chat, message][-CHAT_KEEP:]
+        for uid in receivers:
             await self._send(uid, events.PLAY_CHAT, {"match_id": match.match_id, "message": message})
 
     def on_disconnect(self, user_id: int) -> None:
@@ -446,7 +546,8 @@ async def handle(user_id: int, event: str, payload: dict) -> None:
     """/ws/me'den gelen `play:*` olayını işler; hata kişiye `play:error` olarak döner."""
     try:
         if event == events.PLAY_QUEUE:
-            await play.queue(user_id, str(payload.get("game", "")), str(payload.get("mode", "human")))
+            await play.queue(user_id, str(payload.get("game", "")), str(payload.get("mode", "human")),
+                             payload.get("options"))
         elif event == events.PLAY_CANCEL:
             await play.cancel(user_id)
         elif event == events.PLAY_MOVE:

@@ -3,7 +3,7 @@ Uygulamanın giriş noktası. Parçaları birbirine bağlar; iş mantığı bura
 
 Çalıştırmak için (backend klasöründe):
     python -m app.main
-API dokümanı: http://127.0.0.1:8000/docs
+API dokümanı: http://127.0.0.1:8200/docs
 
 KLASÖR HARİTASI — bir istek içeri girince şu yolu izler:
 

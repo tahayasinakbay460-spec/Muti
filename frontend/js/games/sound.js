@@ -162,3 +162,27 @@ export function playDice(count = 2) {
   }
   click(at + 0.06, { freq: 2200, q: 2, gain: 0.35, length: 0.03, thump: 200 });
 }
+
+// Sıra sana geldi: kısa, yumuşak iki notalı zil (kodla üretilir)
+export function playTurn() {
+  if (!ready()) return;
+  const at = ctx.currentTime + 0.01;
+  [[880, 0], [1318.5, 0.11]].forEach(([freq, offset]) => {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, at + offset);
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0.0001, at + offset);
+    amp.gain.exponentialRampToValueAtTime(0.22, at + offset + 0.02);
+    amp.gain.exponentialRampToValueAtTime(0.001, at + offset + 0.35);
+    osc.connect(amp).connect(ctx.destination);
+    osc.start(at + offset);
+    osc.stop(at + offset + 0.4);
+  });
+}
+
+// Süre azalıyor: saat tıkırtısı
+export function playTick() {
+  if (!ready()) return;
+  click(ctx.currentTime, { freq: 3600, q: 3, gain: 0.18, length: 0.018 });
+}

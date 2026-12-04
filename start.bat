@@ -10,7 +10,7 @@ timeout /t 2 /nobreak >nul
 
 echo.
 echo ===================================================
-echo [2/3] Mutfak (Backend) baslatiliyor... (Port 8000)
+echo [2/3] Mutfak (Backend) baslatiliyor... (Port 8200)
 echo ===================================================
 cd backend
 start "TopTop BACKEND" cmd /c "title BACKEND SUNUCUSU && color 0D && echo Mutfak calisiyor! Kapatmak icin bu pencereyi carpidan kapat. && echo. && venv\Scripts\python.exe -m app.main"

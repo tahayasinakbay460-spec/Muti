@@ -1,4 +1,5 @@
-// Hızlı oyun maçında iki oyuncunun sesli sohbeti (mikrofon + hoparlör). Bota karşı yok.
+// Hızlı oyun maçında oyuncuların sesli sohbeti (mikrofon + hoparlör). Bota karşı yok.
+// Dört kişilik masada (101 Okey) Agora/LiveKit varken grup halinde: katılan hemen kanala girer.
 //
 // AKIŞ (sunucu: backend realtime/play.py, "Maç içi sesli sohbet"):
 //   mikrofona dokun → `play:voice_join` → karşı tarafa davet gider, onun ekranında tuş parlar
@@ -16,6 +17,7 @@ export function createMatchVoice({ meId, onChange }) {
   const voice = {
     status: 'off',          // off | waiting | connecting | live
     invited: false,         // rakip katıldı, ben henüz katılmadım
+    joined: [],             // sesli sohbete katılanlar (kullanıcı id; masada kimin mikrofonu var)
     mic: true,
     speaker: true,
   };
@@ -76,6 +78,7 @@ export function createMatchVoice({ meId, onChange }) {
     onInbox('play:voice', (payload) => {
       const joined = payload.joined || [];
       const iAmIn = joined.includes(meId);
+      voice.joined = joined;
       if (!iAmIn) {
         drop();
         set({ status: 'off', invited: joined.length > 0 });
@@ -108,7 +111,7 @@ export function createMatchVoice({ meId, onChange }) {
   function leave() {
     const wasIn = voice.status !== 'off';
     drop();
-    set({ status: 'off', invited: false });
+    set({ status: 'off', invited: false, joined: voice.joined.filter((id) => id !== meId) });
     if (wasIn) sendInbox('play:voice_leave', {});
   }
 

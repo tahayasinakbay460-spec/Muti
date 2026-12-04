@@ -161,27 +161,20 @@ def test_bot_vs_bot_full_game_conserves_checkers_and_is_fast():
     assert time.monotonic() - started < 20
 
 
-def test_undo_and_confirm():
+def test_undo_mid_turn_and_last_move_passes_turn():
     state = empty_state(turn=0, dice=(3, 1))
     state["points"][10] = 2
     state["points"][7] = -1
     state["points"][20] = -2
     before = list(state["points"])
     assert not engine.view(state, 0)["can_undo"]
-    with pytest.raises(InvalidMove) as error:
-        engine.apply(state, 0, "confirm")
-    assert error.value.code == "moves_left"            # zar varken sıra bırakılamaz
+    with pytest.raises(InvalidMove):
+        engine.apply(state, 0, "confirm")               # "Tamam" yok
     engine.apply(state, 0, {"from": 10, "to": 7})       # kırar
-    engine.apply(state, 0, {"from": 10, "to": 9})
-    assert state["phase"] == "confirm" and state["turn"] == 0 and engine.view(state, 0)["can_undo"]
-    with pytest.raises(InvalidMove) as error:
-        engine.apply(state, 0, {"from": 7, "to": 6})
-    assert error.value.code == "confirm_first"
+    assert state["phase"] == "move" and engine.view(state, 0)["can_undo"]
     with pytest.raises(InvalidMove):
         engine.apply(state, 1, "undo")                  # rakip geri alamaz
-    # Geri al: önce son hamle, sonra kırma da geri gelir
-    engine.apply(state, 0, "undo")
-    assert state["phase"] == "move" and state["dice"] == [1]
+    # Geri al: kırma da geri gelir
     engine.apply(state, 0, "undo")
     assert state["points"] == before and state["bar"] == [0, 0] and state["dice"] == [3, 1] and state["moves"] == []
     with pytest.raises(InvalidMove) as error:
@@ -189,9 +182,11 @@ def test_undo_and_confirm():
     assert error.value.code == "nothing_to_undo"
     engine.apply(state, 0, {"from": 10, "to": 9})
     engine.apply(state, 0, {"from": 10, "to": 7})
-    engine.apply(state, 0, "confirm")
+    # Son hamle oynandı: onay beklemeden sıra karşıya geçti, artık geri alınamaz
     assert state["turn"] == 1 and state["phase"] == "roll" and state["last"]["moves"][-1]["hit"]
     assert state["history"] == [] and state["moves"] == []
+    with pytest.raises(InvalidMove):
+        engine.apply(state, 0, "undo")
 
 
 def test_one_drag_can_use_both_dice():
@@ -202,10 +197,12 @@ def test_one_drag_can_use_both_dice():
     assert len(paths[(12, 1)]) == 2
     assert {"from": 12, "to": 1, "steps": 2} in engine.view(state, 0)["reach"]
     engine.apply(state, 0, {"from": 12, "to": 1})
-    assert state["points"][1] == 1 and state["dice"] == [] and len(state["moves"]) == 2
-    # Tek sürükleme tek seferde geri alınır
-    engine.apply(state, 0, "undo")
-    assert state["points"][12] == 1 and state["dice"] == [6, 5]
+    assert state["points"][1] == 1 and len(state["last"]["moves"]) == 2
+    # İki zarı birden kullanan tek sürükleme turu bitirir
+    assert state["turn"] == 1 and state["phase"] == "roll"
+    state = empty_state(turn=0, dice=(6, 5))
+    state["points"][12] = 1
+    state["points"][20] = -2
     # Yol yoksa (iki ara durak da kapalı) kabul edilmez
     state["points"][6] = -2
     state["points"][7] = -2
@@ -224,12 +221,11 @@ def test_drag_path_avoids_hitting_on_the_way():
     assert state["bar"] == [0, 0]
 
 
-def test_timeout_after_moves_confirms_instead_of_losing():
+def test_timeout_mid_turn_finishes_the_turn_instead_of_losing():
     state = empty_state(turn=0, dice=(3, 1))
     state["points"][10] = 2
     state["points"][20] = -2
     engine.apply(state, 0, {"from": 10, "to": 7})
-    engine.apply(state, 0, {"from": 10, "to": 9})
     outcome = engine.on_timeout(state)
     assert not outcome.finished and state["turn"] == 1 and state["phase"] == "roll"
     assert state["last"]["auto"] and state["idle"] == [1, 0]
@@ -249,9 +245,8 @@ def test_timeout_plays_the_turn_and_idle_player_forfeits():
         assert not outcome.finished and state["turn"] == 1 and state["last"]["auto"]
         assert count(state, 0) == count(state, 1) == CHECKERS
         engine.apply(state, 1, "roll", Fixed(6, 5))
-        while state["phase"] == "move":
+        while state["phase"] == "move" and state["turn"] == 1:
             engine.apply(state, 1, engine.bot_move(state, 1, random.Random(1)))
-        engine.apply(state, 1, "confirm")
     # Üçüncü kez de oynamazsa hükmen kaybeder; arada kendisi oynasaydı sayaç sıfırlanırdı
     outcome = engine.on_timeout(state)
     assert outcome.finished and outcome.winner == 1 and outcome.reason == "forfeit"
@@ -266,7 +261,7 @@ def test_bot_plays_fast_after_first_move():
     assert engine.bot_pace(state) < 1
 
 
-def test_manager_keeps_match_after_confirm_timeout(client):
+def test_manager_keeps_match_after_mid_turn_timeout(client):
     """Süre dolunca motor oyunu bitirmezse maç sürer, yeni süre başlar, sıra rakibe (bota) geçer."""
     import asyncio
 
@@ -279,7 +274,7 @@ def test_manager_keeps_match_after_confirm_timeout(client):
         state = empty_state(turn=0, dice=(3, 1))
         state["points"][10] = 2
         state["points"][20] = -2
-        state["phase"] = "confirm"
+        engine.apply(state, 0, {"from": 10, "to": 7})   # bir zar oynandı, biri kaldı
         match = Match("bgtest", engine, [{"id": 987654, "display_name": "x"}, dict(BOT_PLAYER, id=-1)], state)
         play.matches[match.match_id] = match
         play._arm(match)                     # ilk süre 0.05 sn
@@ -305,7 +300,6 @@ def test_blocked_player_skips_without_rolling():
     state["bar"][1] = 1
     engine.apply(state, 0, {"from": 10, "to": 8})
     engine.apply(state, 0, {"from": 8, "to": 7})
-    engine.apply(state, 0, "confirm")
     # Hiçbir zarla giremeyeceği için zar atmadan sıra yine sıra 0'a geçti
     assert state["blocked"] == 1 and state["turn"] == 0 and state["phase"] == "roll"
     engine.apply(state, 0, "roll", Fixed(6, 5))
