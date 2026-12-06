@@ -11,14 +11,54 @@
 // Tarayıcılar sesi ancak kullanıcı bir yere dokunduktan sonra açar; ilk dokunuşta `unlock()` çağrılır.
 
 const KEY = 'muti_game_sound';
-const BASE = 'assets/sounds/backgammon/';
+const ROOT = 'assets/sounds/';
 const range = (name, count) => Array.from({ length: count }, (_, i) => `${name}_${String(i).padStart(3, '0')}.ogg`);
-const FILES = {
-  die: ['die-throw-1.ogg', 'die-throw-2.ogg', 'die-throw-3.ogg', 'die-throw-4.ogg'],
-  place: range('impactWood_light', 5),
-  knock: range('impactWood_medium', 5),
-  hit: range('impactWood_heavy', 5),
+const list = (name, count) => Array.from({ length: count }, (_, i) => `${name}-${i + 1}.ogg`);
+const inDir = (dir, names) => names.map((n) => `${dir}/${n}`);
+// Oyun → ses türü → dosyalar. Her oyun yalnızca kendi seslerini indirir (`useSounds`). Kaynaklar:
+//   backgammon/  Kenney "Casino Audio" + "Impact Sounds" (ahşap)
+//   ludo/        Kenney "Casino Audio" (plastik fiş, zar) + "Impact Sounds" (yeme) + "Interface Sounds" (bitiş)
+//   cards/       Kenney "Casino Audio" (karıştırma, dağıtma, kart koyma, el toplama)
+//   ui/          Kenney "Interface Sounds" (kelime oyunu: harf seçme, doğru, yanlış)
+//   billiards/   Kenney "Impact Sounds" (seramik vuruş = top çarpması, yumuşak = bant, ağır ahşap = cep)
+// Hepsi CC0; lisans metinleri klasörlerinde.
+const GROUPS = {
+  backgammon: {
+    die: inDir('backgammon', ['die-throw-1.ogg', 'die-throw-2.ogg', 'die-throw-3.ogg', 'die-throw-4.ogg']),
+    place: inDir('backgammon', range('impactWood_light', 5)),
+    knock: inDir('backgammon', range('impactWood_medium', 5)),
+    hit: inDir('backgammon', range('impactWood_heavy', 5)),
+  },
+  ludo: {
+    die: inDir('backgammon', ['die-throw-1.ogg', 'die-throw-2.ogg', 'die-throw-3.ogg', 'die-throw-4.ogg']),
+    shake: inDir('ludo', ['dice-shake-1.ogg']),
+    hop: inDir('ludo', list('chip-lay', 3)),
+    capture: inDir('ludo', ['impactPunch_medium_000.ogg', 'impactPunch_medium_001.ogg']),
+    home: inDir('ludo', ['confirmation_002.ogg']),
+  },
+  cards: {
+    shuffle: inDir('cards', ['card-shuffle.ogg']),
+    fan: inDir('cards', list('card-fan', 2)),
+    card: inDir('cards', list('card-place', 4)),
+    slide: inDir('cards', list('card-slide', 4)),
+    collect: inDir('cards', list('card-shove', 4)),
+  },
+  ui: {
+    letter: inDir('ui', ['select_001.ogg', 'select_002.ogg', 'select_003.ogg']),
+    good: inDir('ui', ['confirmation_001.ogg', 'confirmation_003.ogg']),
+    bonus: inDir('ui', ['confirmation_004.ogg']),
+    bad: inDir('ui', ['error_004.ogg', 'error_006.ogg']),
+    rival: inDir('ui', ['maximize_006.ogg']),
+    shuffle: inDir('ui', ['pluck_001.ogg', 'pluck_002.ogg']),
+  },
+  billiards: {
+    clack: inDir('billiards', range('impactPlate_light', 5)),
+    cushion: inDir('billiards', range('impactSoft_medium', 3)),
+    pocket: inDir('billiards', ['impactWood_heavy_001.ogg', 'impactWood_heavy_003.ogg']),
+    cue: inDir('billiards', ['impactWood_light_002.ogg', 'impactWood_light_004.ogg']),
+  },
 };
+const wanted = new Set(['backgammon']);     // tavla eskiden beri unlock() ile yükler
 
 let ctx = null;
 let noise = null;
@@ -57,20 +97,35 @@ export function unlock() {
   } catch { /* ses yoksa oyun sessiz devam eder */ }
 }
 
+// Bir oyunun seslerini iste (ekran açılınca çağrılır). Ses açıksa ilk dokunuşta indirilir.
+export function useSounds(group) {
+  wanted.add(group);
+  if (ctx) load();
+}
+
+const groupOf = {};                 // "ludo:die" → çözülmüş kayıtlar
+const loaded = new Set();
+
 function load() {
-  if (loading) return loading;
-  loading = Promise.all(Object.entries(FILES).map(async ([kind, names]) => {
-    const decoded = await Promise.all(names.map(async (name) => {
-      try {
-        const response = await fetch(BASE + name);
-        if (!response.ok) return null;
-        return await ctx.decodeAudioData(await response.arrayBuffer());
-      } catch {
-        return null;              // çözülemedi: bu tür için kodla üretilen ses kullanılır
-      }
+  const jobs = [];
+  for (const group of wanted) {
+    if (loaded.has(group) || !GROUPS[group]) continue;
+    loaded.add(group);
+    jobs.push(...Object.entries(GROUPS[group]).map(async ([kind, names]) => {
+      const decoded = await Promise.all(names.map(async (name) => {
+        try {
+          const response = await fetch(ROOT + name);
+          if (!response.ok) return null;
+          return await ctx.decodeAudioData(await response.arrayBuffer());
+        } catch {
+          return null;              // çözülemedi: bu tür için kodla üretilen ses kullanılır
+        }
+      }));
+      groupOf[`${group}:${kind}`] = decoded.filter(Boolean);
+      if (group === 'backgammon') buffers[kind] = groupOf[`${group}:${kind}`];
     }));
-    buffers[kind] = decoded.filter(Boolean);
-  }));
+  }
+  loading = Promise.all(jobs);
   return loading;
 }
 
@@ -78,7 +133,7 @@ const ready = () => enabled && ctx && ctx.state === 'running';
 
 // Kayıttan çal: her seferinde rastgele biri, hızı ve şiddeti az farklı (hep aynı ses yapay duyulur)
 function sample(kind, delay, volume = 1, rate = 1) {
-  const list = buffers[kind];
+  const list = kind.includes(':') ? groupOf[kind] : buffers[kind];
   if (!list?.length) return false;
   const src = ctx.createBufferSource();
   src.buffer = list[Math.floor(Math.random() * list.length)];
@@ -186,3 +241,77 @@ export function playTick() {
   if (!ready()) return;
   click(ctx.currentTime, { freq: 3600, q: 3, gain: 0.18, length: 0.018 });
 }
+
+// ── Diğer oyunlar ──────────────────────────────────────────────────────────
+// Kısa bir ton (kodla): yedek sesler ve küçük işaretler için
+function tone(freq, { at = 0, length = 0.18, gain = 0.18, type = 'sine', slide = 1 } = {}) {
+  if (!ready()) return;
+  const t = ctx.currentTime + at;
+  const osc = ctx.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  if (slide !== 1) osc.frequency.exponentialRampToValueAtTime(freq * slide, t + length);
+  const amp = ctx.createGain();
+  amp.gain.setValueAtTime(0.0001, t);
+  amp.gain.exponentialRampToValueAtTime(gain, t + 0.012);
+  amp.gain.exponentialRampToValueAtTime(0.001, t + length);
+  osc.connect(amp).connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + length + 0.02);
+}
+
+// Genel: türün kaydı varsa onu çal, yoksa verilen yedeği
+export function playSound(kind, { delay = 0, volume = 1, rate = 1, fallback } = {}) {
+  if (!ready()) return;
+  if (sample(kind, delay, volume, rate)) return;
+  fallback?.(delay);
+}
+
+// Ludo
+export const ludoSounds = {
+  dice: () => {
+    if (!ready()) return;
+    sample('ludo:shake', 0, 0.6);
+    if (!sample('ludo:die', 0.18, 0.9)) playDice(1);
+  },
+  hop: (delay = 0, step = 0) => playSound('ludo:hop', { delay, volume: 0.55, rate: 1 + Math.min(step, 6) * 0.03,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 2200, q: 2, gain: 0.3, length: 0.03, thump: 260 }) }),
+  capture: (delay = 0) => playSound('ludo:capture', { delay, volume: 0.9, fallback: (d) => tone(300, { at: d, slide: 0.4, gain: 0.3 }) }),
+  home: (delay = 0) => playSound('ludo:home', { delay, volume: 0.8,
+    fallback: (d) => { tone(784, { at: d }); tone(1046, { at: d + 0.1 }); tone(1318, { at: d + 0.2 }); } }),
+};
+
+// Kart oyunları (Batak)
+export const cardSounds = {
+  shuffle: () => playSound('cards:shuffle', { volume: 0.8, fallback: () => playDice(2) }),
+  deal: (delay = 0) => playSound('cards:slide', { delay, volume: 0.5, rate: 1.1,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 4200, q: 0.8, gain: 0.15, length: 0.05 }) }),
+  card: (delay = 0) => playSound('cards:card', { delay, volume: 0.9,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 3000, q: 0.9, gain: 0.3, length: 0.05 }) }),
+  collect: (delay = 0) => playSound('cards:collect', { delay, volume: 0.7,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 1800, q: 0.7, gain: 0.25, length: 0.08 }) }),
+  fan: () => playSound('cards:fan', { volume: 0.7 }),
+};
+
+// Kelime oyunu
+export const wordSounds = {
+  letter: (index = 0) => playSound('ui:letter', { volume: 0.55, rate: 1 + index * 0.08,
+    fallback: () => tone(523 * 2 ** (index / 12 * 2), { length: 0.12, gain: 0.15 }) }),
+  good: () => playSound('ui:good', { volume: 0.8, fallback: () => { tone(659); tone(988, { at: 0.09 }); } }),
+  bonus: () => playSound('ui:bonus', { volume: 0.8, fallback: () => { tone(880); tone(1175, { at: 0.08 }); tone(1568, { at: 0.16 }); } }),
+  bad: () => playSound('ui:bad', { volume: 0.6, fallback: () => tone(220, { type: 'square', gain: 0.08, slide: 0.8 }) }),
+  rival: () => playSound('ui:rival', { volume: 0.6, fallback: () => tone(440, { slide: 1.5 }) }),
+  shuffle: () => playSound('ui:shuffle', { volume: 0.6, fallback: () => tone(600, { slide: 0.7, length: 0.1 }) }),
+};
+
+// Bilardo: şiddet 0..1 (hızlı çarpışma daha yüksek ve daha parlak)
+export const billiardSounds = {
+  clack: (power = 1, delay = 0) => playSound('billiards:clack', { delay, volume: 0.25 + power * 0.75, rate: 1.05 + power * 0.25,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 3800, q: 3, gain: 0.2 + power * 0.5, length: 0.03, thump: 900 }) }),
+  cushion: (power = 1, delay = 0) => playSound('billiards:cushion', { delay, volume: 0.2 + power * 0.6,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 500, q: 0.8, gain: 0.15 + power * 0.3, length: 0.06, thump: 120 }) }),
+  pocket: (delay = 0) => playSound('billiards:pocket', { delay, volume: 0.8, rate: 0.9,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 700, q: 0.7, gain: 0.45, length: 0.1, thump: 90 }) }),
+  cue: (power = 1) => playSound('billiards:cue', { volume: 0.3 + power * 0.6, rate: 1.2,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 1800, q: 1.2, gain: 0.3 + power * 0.4, length: 0.04, thump: 200 }) }),
+};

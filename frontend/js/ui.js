@@ -21,6 +21,11 @@ const ICON_PATHS = {
   gamepad: '<path d="M7 7h10a5 5 0 0 1 5 5v2a4 4 0 0 1-7.2 2.4L14 15h-4l-.8 1.400A4 4 0 0 1 2 14v-2a5 5 0 0 1 5-5z"/><path d="M7 10v4M5 12h4M16 11h.01M18.500 13h.01"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   'mic-off': '<path d="M9 9v2a3 3 0 0 0 5 2.200M15 9.500V6a3 3 0 0 0-5.700-1.300M5 11a7 7 0 0 0 11.500 5.400M19 11a7 7 0 0 1-.400 2.300M12 18v3M3 3l18 18"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.700 1.700 0 0 0 .300 1.800l.100.100a2 2 0 1 1-2.800 2.800l-.100-.100a1.700 1.700 0 0 0-1.800-.300 1.700 1.700 0 0 0-1 1.500V21a2 2 0 0 1-4 0v-.100a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.300l-.100.100a2 2 0 1 1-2.800-2.800l.100-.100a1.700 1.700 0 0 0 .300-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 0 1 0-4h.100a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.300-1.800l-.100-.100a2 2 0 1 1 2.800-2.800l.100.100a1.700 1.700 0 0 0 1.800.300H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 0 1 4 0v.100a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.300l.100-.100a2 2 0 1 1 2.800 2.800l-.100.100a1.700 1.700 0 0 0-.300 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 0 1 0 4h-.100a1.700 1.700 0 0 0-1.500 1z"/>',
+  volume: '<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/>',
+  'volume-off': '<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z"/><path d="m16 9.500 5 5M21 9.500l-5 5"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  door: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h8M14 3l5 2v14l-5 2zM11.500 12h.01"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   'chevron-left': '<path d="m15 5-7 7 7 7"/>',
   'chevron-right': '<path d="m9 5 7 7-7 7"/>',
@@ -115,6 +120,19 @@ export function joinParts(parts, separator = ' • ') {
 export function vipBadge(level) {
   if (!level) return '';
   return `<span class="badge badge-vip">${icon('crown', 12)} VIP ${level}</span>`;
+}
+
+// Küçük seviye / VIP çipleri (koltuk adı, sohbet satırı gibi dar yerler için).
+// Seviye rengi kademeye göre değişir: uzaktan bakınca "bu kişi ne kadar eski/aktif" okunur.
+const LEVEL_TIERS = [[50, 'lv-t6'], [40, 'lv-t5'], [30, 'lv-t4'], [20, 'lv-t3'], [10, 'lv-t2'], [0, 'lv-t1']];
+export function levelChip(level) {
+  if (!level) return '';
+  const tier = LEVEL_TIERS.find(([min]) => level >= min)[1];
+  return `<span class="lv-chip ${tier}" title="Seviye ${level}">${level}</span>`;
+}
+export function vipChip(level) {
+  if (!level) return '';
+  return `<span class="vip-chip vip-t${Math.min(level, 7)}" title="VIP ${level}">V${level}</span>`;
 }
 
 export function levelBadge(level) {

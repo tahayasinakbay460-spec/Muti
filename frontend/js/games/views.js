@@ -3,6 +3,10 @@
 import { esc } from '../ui.js';
 import { backgammonView } from './backgammon.js';
 import { okeyView } from './okey.js';
+import { ludoView } from './ludo.js';
+import { batakView } from './batak.js';
+import { wordView } from './wordconnect.js';
+import { billiardsView } from './billiards.js';
 
 export const RPS_OPTIONS = [
   { id: 'rock', emoji: '✊', label: 'Taş' },
@@ -60,4 +64,8 @@ export const GAME_VIEWS = {
   rps: { render: rps, icon: '✂️', hint: 'Aynı anda seçersiniz; üç turdan ikisini alan kazanır.' },
   backgammon: backgammonView,
   okey101: okeyView,
+  ludo: ludoView,
+  batak: batakView,
+  wordconnect: wordView,
+  billiards: billiardsView,
 };

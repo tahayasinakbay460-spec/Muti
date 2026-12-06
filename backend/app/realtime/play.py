@@ -30,7 +30,6 @@ sorted set, maç durumu = JSON; motor durumu zaten JSON'a çevrilebilir sözlük
 """
 import asyncio
 import logging
-import random
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -38,6 +37,7 @@ from datetime import datetime, timedelta
 
 from app.core.database import SessionLocal, utcnow
 from app.games import ENGINES, GameEngine, InvalidMove, Outcome
+from app.games.base import SECURE_RNG
 from app.realtime import events
 from app.realtime.hub import user_hub
 from app.services import game_service, user_service
@@ -123,8 +123,8 @@ class PlayManager:
         self._ticker: asyncio.Task | None = None
         # İşletim sisteminin şifreleme kalitesindeki rastgele sayı kaynağı (os.urandom): zar sonucu önceden
         # tahmin edilemez, tohum (seed) yoktur. Sıradan random.Random, yeterince çıktısı izlenince tahmin
-        # edilebilir; zarlı (ileride belki ödüllü) oyunlarda bunu istemeyiz.
-        self.rng = random.SystemRandom()
+        # edilebilir; zarlı (ileride belki ödüllü) oyunlarda bunu istemeyiz. Bkz. games/base.py SECURE_RNG.
+        self.rng = SECURE_RNG
         # Testler kısaltabilsin diye örnek değişkenleri
         self.bot_think = BOT_THINK_SECONDS
         self.move_seconds_override: float | None = None
@@ -193,7 +193,7 @@ class PlayManager:
             return
         queue = self.queues.get(key, [])
         game = key.split(":")[0]
-        need = ENGINES[game].players
+        need = ENGINES[game].seats(queue[0].options) if queue else ENGINES[game].players
         waiting = [e.user for e in sorted(queue, key=lambda e: e.since)]
         for entry in queue:
             group = [entry.user, *[u for u in waiting if u["id"] != entry.user["id"]]][:need]
@@ -240,12 +240,13 @@ class PlayManager:
             window = BASE_RATING_WINDOW + WINDOW_GROWTH_PER_SECOND * waited
             rivals = sorted((e for e in queue[1:] if abs(e.rating - first.rating) <= window),
                             key=lambda e: abs(e.rating - first.rating))
-            need = engine.players - 1
+            seats = engine.seats(first.options)
+            need = seats - 1
             if len(rivals) >= need:
                 group = [first, *rivals[:need]]
-            elif engine.players > 2 and len(queue) >= 2 and waited >= self.group_fill:
+            elif seats > 2 and len(queue) >= 2 and waited >= self.group_fill:
                 # Çok kişilik oyunda uzun bekleyen var: toplanabilenlerle başla, eksik koltuklar bot
-                group = queue[: engine.players]
+                group = queue[:seats]
             else:
                 break
             for entry in group:
@@ -257,7 +258,8 @@ class PlayManager:
     # ── Maç ──────────────────────────────────────────────────────────────────
     async def _start(self, engine: GameEngine, users: list[dict], rating: int = 1000, options: dict | None = None) -> None:
         level = bot_level_for(rating)
-        bots = [dict(BOT_PLAYER, id=-(i + 1), level=level) for i in range(engine.players - len(users))]
+        seats = engine.seats(options or {})
+        bots = [dict(BOT_PLAYER, id=-(i + 1), level=level) for i in range(seats - len(users))]
         players = users + bots
         self.rng.shuffle(players)         # kim hangi koltukta: rastgele
         match = Match(match_id=secrets.token_hex(8), engine=engine, players=players,
@@ -265,6 +267,7 @@ class PlayManager:
         if bots:
             match.state["bot_level"] = level        # bot mantığı zorluğu durumdan okur
         match.state.update(options or {})           # masa kuralları (ör. katlamalı) motorun durumuna yazılır
+        engine.setup(match.state, seats)
         self.matches[match.match_id] = match
         for user in users:
             self.user_match[user["id"]] = match.match_id
@@ -280,6 +283,8 @@ class PlayManager:
     def _arm(self, match: Match) -> None:
         """Yeni hamle süresi başlatır."""
         seconds = self._move_seconds(match)
+        if not self.move_seconds_override:
+            seconds += match.engine.extra_seconds(match.state)
         match.deadline = utcnow() + timedelta(seconds=seconds)
         self._spawn(self._expire(match.match_id, match.version, seconds))
 
@@ -319,7 +324,12 @@ class PlayManager:
             return
         if seat not in match.engine.to_move(match.state):
             return
-        await self._apply(match, seat, match.engine.bot_move(match.state, seat, self.rng))
+        # Bot hesabı uzun sürebilir (bilardoda aday vuruşları dener): ayrı iş parçacığında yapılır ki
+        # sunucu bu arada başka oyunculara cevap vermeye devam etsin. Bot durumu değiştirmez, yalnızca okur.
+        move = await asyncio.to_thread(match.engine.bot_move, match.state, seat, self.rng)
+        if match.status != "playing" or match.version != version:
+            return
+        await self._apply(match, seat, move)
 
     async def move(self, user_id: int, move) -> None:
         match = self.matches.get(self.user_match.get(user_id, ""))
@@ -404,7 +414,7 @@ class PlayManager:
         if match is None or match.status != "playing":
             return
         seat = match.seat_of(user_id)
-        if match.engine.players > 2:
+        if len(match.players) > 2:
             await self._replace_with_bot(match, seat)
             if match.status == "playing":
                 match.version += 1          # eski zamanlayıcı/bot görevi geçersiz: yenileri kurulur
@@ -412,7 +422,7 @@ class PlayManager:
                 await self._publish(match)
                 self._schedule_bots(match)
             return
-        winner = 1 - seat if match.engine.players == 2 else None
+        winner = 1 - seat if len(match.players) == 2 else None
         await self._finish(match, Outcome(True, winner, "forfeit"))
 
     async def resume(self, user_id: int) -> None:
@@ -448,7 +458,7 @@ class PlayManager:
     @staticmethod
     def _group_voice(match: Match) -> bool:
         """Grup kipi: masa ikiden fazla kişilik ve ses sağlayıcısı çok kişiyi taşıyabiliyor."""
-        return match.engine.players > 2 and voice_provider.name != "mesh"
+        return len(match.players) > 2 and voice_provider.name != "mesh"
 
     async def _voice_state(self, match: Match) -> None:
         humans = match.humans()

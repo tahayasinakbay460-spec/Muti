@@ -6,7 +6,7 @@ import { openReportSheet } from './report.js';
 import { mountRoomActivities } from './room-activities.js';
 import { openGiftSheet as openGiftPicker } from './gift-sheet.js';
 import { CATEGORY_LABELS } from '../config.js';
-import { esc, icon, avatarImg, framedAvatar, formatCoins, vipBadge, levelBadge, toast, openSheet, joinParts, goBack, userName } from '../ui.js';
+import { esc, icon, avatarImg, framedAvatar, formatCoins, vipBadge, levelBadge, levelChip, vipChip, toast, openSheet, joinParts, goBack, userName } from '../ui.js';
 import { photoUploadField, uploadPhoto } from '../photo-upload.js';
 import { createMusicPlayer, openMusicSheet, onMusicChip } from '../music.js';
 import { openShareSheet } from '../share-sheet.js';
@@ -178,24 +178,27 @@ export async function renderRoom(root, { params }) {
   // ─── KOLTUKLAR ─────────────────────────────────────────────────────────────
   function renderSeats() {
     seatsEl.innerHTML = room.seats.map((seat) => {
+      const no = `<b class="seat-no">${seat.index + 1}</b>`;
       if (seat.is_locked) {
-        return `<button class="seat is-locked" data-seat="${seat.index}"><span class="seat-circle">${icon('lock', 22)}</span><b>${seat.index + 1}. Koltuk</b></button>`;
+        return `<button class="seat is-locked" data-seat="${seat.index}" aria-label="${seat.index + 1}. koltuk kilitli"><span class="seat-circle">${icon('lock', 20)}</span>${no}</button>`;
       }
       if (!seat.user) {
-        return `<button class="seat is-empty" data-seat="${seat.index}"><span class="seat-circle">${icon('plus', 22)}</span><b>Otur</b></button>`;
+        return `<button class="seat is-empty" data-seat="${seat.index}" aria-label="${seat.index + 1}. koltuğa otur"><span class="seat-circle">${icon('plus', 22)}</span>${no}</button>`;
       }
       const role = roleOf(seat.user.id);
       const isHost = role === 'host';
       const isSpeaking = speakingIndexes.includes(seat.index) && !seat.is_muted;
+      // Mikrofon işareti yalnızca kapalıyken görünür (açık olması normal durum, ekranı kalabalıklaştırmasın)
+      const micOff = seat.is_mic_blocked || seat.is_muted;
       return `
-        <button class="seat ${isSpeaking ? 'is-speaking' : ''} ${isHost ? 'is-host' : ''}" data-seat="${seat.index}">
+        <button class="seat ${isSpeaking ? 'is-speaking' : ''} ${isHost ? 'is-host' : ''} ${role !== 'listener' ? `is-${role}` : ''}" data-seat="${seat.index}">
           <span class="seat-circle ${seat.user.frame ? `has-frame ${esc(seat.user.frame)}` : ''} ${isSpeaking && seat.user.mic_wave ? `has-wave ${esc(seat.user.mic_wave)}` : ''}">
-            ${isHost ? '<i class="seat-crown">👑</i>' : ''}
+            <i class="seat-wave" aria-hidden="true"></i>
             ${avatarImg(seat.user)}
-            <i class="seat-mic ${seat.is_muted ? 'is-muted' : ''} ${seat.is_mic_blocked ? 'is-blocked' : ''}" title="${seat.is_mic_blocked ? 'Mikrofonu yönetici kapattı' : ''}">${icon(seat.is_mic_blocked ? 'lock' : seat.is_muted ? 'mic-off' : 'mic', 12)}</i>
+            ${micOff ? `<i class="seat-mic ${seat.is_mic_blocked ? 'is-blocked' : ''}" title="${seat.is_mic_blocked ? 'Mikrofonu yönetici kapattı' : 'Mikrofon kapalı'}">${icon(seat.is_mic_blocked ? 'lock' : 'mic-off', 11)}</i>` : ''}
+            ${ROLE_LABELS[role] ? `<small class="seat-role seat-role-${role}">${isHost ? icon('crown', 10) : ''}${ROLE_LABELS[role]}</small>` : ''}
           </span>
-          <b>${userName(seat.user)}</b>
-          ${ROLE_LABELS[role] ? `<small class="seat-role seat-role-${role}">${ROLE_LABELS[role]}</small>` : ''}
+          <span class="seat-name">${levelChip(seat.user.level)}${vipChip(seat.user.vip_level)}${userName(seat.user)}</span>
         </button>`;
     }).join('');
 

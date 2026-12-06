@@ -117,6 +117,37 @@ jobs:
         # Ses istemcisi sahte Agora ile denenir; internete çıkılmaz.
         run: node --test "frontend/tests/*.test.js"
 
+  # Tarayıcı testleri: gerçek backend açılır, telefon boyutunda Chromium'da oyunlar bota karşı açılıp
+  # tuşlara basılır (geri, pes et, sonuç, ihale...). Panel masanın arkasında kalırsa burada kırmızı olur.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install Playwright
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Browser tests
+        working-directory: e2e
+        env:
+          E2E_PYTHON: python
+        run: npx playwright test
+      - name: Report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: e2e/.tmp/report
+
   # Commit'lere yanlışlıkla şifre / API anahtarı girdiyse yakalar (kurallar: .gitleaks.toml).
   secrets:
     runs-on: ubuntu-latest

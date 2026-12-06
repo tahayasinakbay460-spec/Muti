@@ -64,6 +64,9 @@ export async function renderPlay(root, { params }) {
 
   // Masanın kuralı olan (sunucuya giden) lobi ayarları, ör. okeyde { folding: true }
   const tableOptions = () => Object.fromEntries((view.lobbyOptions || []).filter((o) => o.server).map((o) => [o.name, o.get()]));
+  // Masa kaç kişilik? Seçenekle değişen oyunda (Ludo 2/4) görünüm söyler; sunucu `play:queued` ile de bildirir
+  let queuedNeed = 0;
+  const seatCount = () => queuedNeed || view.seats?.(tableOptions()) || info.players;
 
   // ── Lobi ────────────────────────────────────────────────────────────────
   async function renderLobby() {
@@ -106,7 +109,7 @@ export async function renderPlay(root, { params }) {
     phase = 'searching';
     applyLandscape();
     const bot = mode === 'bot';
-    const table = info.players > 2;
+    const table = seatCount() > 2;
     mainEl.innerHTML = `
       <section class="play-search">
         ${table && !bot ? `<div class="play-seats" id="play-seats">${seatsHtml()}</div>`
@@ -124,7 +127,7 @@ export async function renderPlay(root, { params }) {
   // Dört kişilik masa dolarken: dört koltuk, gelenlerin fotoğrafı, boşlar "?"
   function seatsHtml() {
     const list = waiting.length ? waiting : [me];
-    return Array.from({ length: info.players }, (_, i) => {
+    return Array.from({ length: seatCount() }, (_, i) => {
       const user = list[i];
       return user
         ? `<div class="play-seat is-full">${avatarImg(user, 'avatar-lg')}<b>${esc(user.id === me.id ? 'Sen' : user.display_name)}</b></div>`
@@ -132,7 +135,7 @@ export async function renderPlay(root, { params }) {
     }).join('');
   }
 
-  const tableTitle = () => `Masa doluyor ${Math.max(1, waiting.length)}/${info.players}`;
+  const tableTitle = () => `Masa doluyor ${Math.max(1, waiting.length)}/${seatCount()}`;
   const tableNote = () => (waiting.length >= 2
     ? 'Masa birazdan açılır; boş koltuklara bot oturur.'
     : 'Oyuncular bekleniyor. Kimse gelmezse botlarla oynayabilirsin.');
@@ -147,7 +150,7 @@ export async function renderPlay(root, { params }) {
 
   // Tek başına uzun bekleyene: "Botlarla oynamak ister misin?"
   function promptBots() {
-    const many = info.players > 2;
+    const many = seatCount() > 2;
     promptSheet = openSheet(`
       <div class="play-confirm">
         <i class="play-confirm-icon">🤖</i>
@@ -169,7 +172,7 @@ export async function renderPlay(root, { params }) {
   }
 
   // Büyük, renkli onay paneli (yanlışlıkla çıkma / pes etme olmasın)
-  function confirmSheet({ icon: emoji, title, text, stay, leave, onLeave }) {
+  function confirmSheet({ icon: emoji, title, text, stay, leave, onLeave, onStay }) {
     const sheet = openSheet(`
       <div class="play-confirm">
         <i class="play-confirm-icon">${emoji}</i>
@@ -182,6 +185,8 @@ export async function renderPlay(root, { params }) {
       sheet.close();
       onLeave();
     });
+    if (onStay) sheet.el.querySelector('[data-close]').addEventListener('click', () => onStay());
+    return sheet;
   }
 
   // ── Maç ─────────────────────────────────────────────────────────────────
@@ -222,12 +227,29 @@ export async function renderPlay(root, { params }) {
     phase = match.status === 'finished' ? 'finished' : 'playing';
     const canMove = match.status === 'playing' && match.to_move.includes(match.me);
     if (view.ownPlayers) {
-      // Masayı (oyuncular, tuşlar dahil) oyun kendisi çizer (101 Okey)
-      mainEl.innerHTML = `
-        <section class="play-match is-own">
-          <div class="play-arena">${view.render(match, { canMove })}</div>
-          ${match.status === 'finished' ? resultHtml() : ''}
-        </section>`;
+      // Masayı (oyuncular, tuşlar dahil) oyun kendisi çizer (Okey, Batak, Ludo, Kelime, Bilardo).
+      // Kutu aynı maç boyunca BİR KEZ kurulur; her yeni durumda yalnızca oyuna haber verilir (afterRender).
+      // Neden: eskiden her hamlede (her bot ihalesinde) kutu sıfırdan yazılıyordu; masa yeni kutuya
+      // taşınırken tarayıcı içindeki animasyonları baştan oynatıyordu ("ihale şeridi 4 kere kapanıp açılıyor")
+      // ve tam o anda basılan tuş kayboluyordu.
+      let section = mainEl.querySelector(':scope > .play-match.is-own');
+      if (!section || section.dataset.match !== String(match.match_id)) {
+        mainEl.innerHTML = `
+          <section class="play-match is-own" data-match="${esc(String(match.match_id))}">
+            <div class="play-arena">${view.render(match, { canMove })}</div>
+          </section>`;
+        section = mainEl.querySelector(':scope > .play-match.is-own');
+      }
+      // Sonuç ekranı maç bitince eklenir; yalnızca içeriği değişirse (ör. puan değişimi sonradan geldi)
+      // yeniden yazılır, yoksa animasyonu her durumda tekrar oynardı
+      const result = section.querySelector(':scope > .play-result');
+      const resultMarkup = match.status === 'finished' ? resultHtml() : '';
+      if (result && result.dataset.markup !== resultMarkup) result.remove();
+      if (resultMarkup && (!result || result.dataset.markup !== resultMarkup)) {
+        section.insertAdjacentHTML('beforeend', resultMarkup);
+        const added = section.querySelector(':scope > .play-result:last-child');
+        if (added) added.dataset.markup = resultMarkup;
+      }
       view.afterRender?.(mainEl, match);
       applyLandscape();
       return;
@@ -247,32 +269,38 @@ export async function renderPlay(root, { params }) {
   }
 
   // Sesli sohbet şeridi: kapalı → "Sesli sohbet", bekliyor, bağlanıyor, açık (mikrofon / hoparlör / kapat)
+  // Mesaj + sesli sohbet tuşları: çizgi ikon + kısa yazı. Tavlada (yatay) ahşap yuvarlak tuş olarak görünür,
+  // iki kişilik dik oyunlarda (Dört Bağla, TKM) hap şeklinde. Kendi masasını çizen oyunlar kendi tuşlarını çizer.
+  function voiceBtn({ cls = '', attr, ic, text, badge = '' }) {
+    return `<button class="play-voice-btn ${cls}" ${attr} aria-label="${text}"><span class="pv-ic">${icon(ic, 19)}${badge}</span><span class="pv-tx">${text}</span></button>`;
+  }
+
   function voiceHtml() {
     if (match.players.length !== 2) return '';
     // Bota karşı: tuşlar yine görünür (yer belli olsun), dokununca neden kapalı olduğunu söyler
     if (humanCount() < 2) {
-      return match.status === 'playing' ? `
-        <button class="play-voice-btn play-chat-btn is-off" data-action="bot-chat">💬 Mesaj</button>
-        <button class="play-voice-btn is-off" data-action="bot-chat">🎤 Sesli sohbet</button>` : '';
+      return match.status === 'playing'
+        ? voiceBtn({ cls: 'play-chat-btn is-off', attr: 'data-action="bot-chat"', ic: 'chat', text: 'Mesaj' })
+          + voiceBtn({ cls: 'is-off', attr: 'data-action="bot-chat"', ic: 'mic-off', text: 'Sesli sohbet' })
+        : '';
     }
-    const chatBtn = `<button class="play-voice-btn play-chat-btn" data-action="chat">💬 Mesaj${unread ? ` <em>${unread}</em>` : ''}</button>`;
+    const chatBtn = voiceBtn({ cls: 'play-chat-btn', attr: 'data-action="chat"', ic: 'chat', text: 'Mesaj', badge: unread ? `<em>${unread > 9 ? '9+' : unread}</em>` : '' });
     return chatBtn + voiceButtons();
   }
 
   function voiceButtons() {
     const v = voice.state;
     if (v.status === 'live') {
-      return `
-        <button class="play-voice-btn ${v.mic ? 'is-on' : ''}" data-voice="mic">${v.mic ? '🎙️ Mikrofon açık' : '🔇 Mikrofon kapalı'}</button>
-        <button class="play-voice-btn ${v.speaker ? 'is-on' : ''}" data-voice="speaker">${v.speaker ? '🔊 Hoparlör' : '🔈 Ses kapalı'}</button>
-        <button class="play-voice-btn is-end" data-voice="leave" aria-label="Sesli sohbeti kapat">✕</button>`;
+      return voiceBtn({ cls: v.mic ? 'is-on' : 'is-muted', attr: 'data-voice="mic"', ic: v.mic ? 'mic' : 'mic-off', text: v.mic ? 'Mikrofon açık' : 'Mikrofon kapalı' })
+        + voiceBtn({ cls: v.speaker ? 'is-on' : 'is-muted', attr: 'data-voice="speaker"', ic: v.speaker ? 'volume' : 'volume-off', text: v.speaker ? 'Hoparlör' : 'Ses kapalı' })
+        + voiceBtn({ cls: 'is-end', attr: 'data-voice="leave"', ic: 'close', text: 'Kapat' });
     }
-    if (v.status === 'waiting') return '<span class="play-voice-note">🎤 Rakibin katılması bekleniyor…</span><button class="play-voice-btn" data-voice="leave">Vazgeç</button>';
-    if (v.status === 'connecting') return '<span class="play-voice-note">🎤 Bağlanıyor…</span>';
+    if (v.status === 'waiting') return `<span class="play-voice-note">Rakibin katılması bekleniyor…</span>${voiceBtn({ cls: 'is-end', attr: 'data-voice="leave"', ic: 'close', text: 'Vazgeç' })}`;
+    if (v.status === 'connecting') return '<span class="play-voice-note">Bağlanıyor…</span>';
     if (match.status !== 'playing') return '';
     return v.invited
-      ? '<button class="play-voice-btn is-invite" data-voice="join">🎤 Rakip konuşmak istiyor · Katıl</button>'
-      : '<button class="play-voice-btn" data-voice="join">🎤 Sesli sohbet</button>';
+      ? voiceBtn({ cls: 'is-invite', attr: 'data-voice="join"', ic: 'mic', text: 'Katıl' })
+      : voiceBtn({ attr: 'data-voice="join"', ic: 'mic', text: 'Sesli sohbet' });
   }
 
   function paintVoice() {
@@ -379,21 +407,29 @@ export async function renderPlay(root, { params }) {
     try { return localStorage.getItem('muti_play_landscape') === 'on'; } catch { return false; }
   }
 
+  let otherMatchSheet = null;
   const layers = ['overlay-root', 'toast-root'].map((id) => document.getElementById(id)).filter(Boolean);
   const homes = layers.map((el) => ({ el, parent: el.parentNode, next: el.nextSibling }));
 
   function applyLandscape() {
-    const active = (landscape || view.forceLandscape) && view.landscape && (phase === 'playing' || phase === 'finished');
+    const inMatch = phase === 'playing' || phase === 'finished';
+    const active = Boolean((landscape || view.forceLandscape) && view.landscape && inMatch);
     const mode = !active ? 'off' : window.innerWidth > window.innerHeight ? 'native' : 'rotated';
     screenEl.classList.toggle('is-landscape', active);
     screenEl.classList.toggle('is-rotated', mode === 'rotated');
-    screenEl.classList.toggle('is-own', Boolean(view.ownPlayers) && active);
+    // Dik ekranda kendi masasını tam ekran çizen oyunlar (Ludo, Batak, Kelime): üst başlık gizlenir
+    const portraitOwn = Boolean(view.ownPlayers && view.fullscreen) && inMatch && !active;
+    screenEl.classList.toggle('is-own', Boolean(view.ownPlayers) && (active || portraitOwn));
+    screenEl.classList.toggle('is-portrait-own', portraitOwn);
     if (rotateBtn) {
       rotateBtn.hidden = !view.landscape || view.forceLandscape || !(phase === 'playing' || phase === 'finished');
       rotateBtn.classList.toggle('is-on', active);
       rotateBtn.querySelector('#rotate-label').textContent = active ? 'Dik çevir' : 'Yan çevir';
     }
-    if (active) layers.forEach((el) => { if (el.parentNode !== screenEl) screenEl.append(el); });
+    // Paneller (çıkış onayı, sohbet, profil) ve uyarılar oyun ekranının İÇİNE taşınır: kendi masasını tam
+    // ekran çizen oyunda ekran her şeyin üstündedir; dışarıda kalırlarsa masanın arkasında açılırlar ve
+    // tuşlar "çalışmıyor" gibi görünür
+    if (active || portraitOwn) layers.forEach((el) => { if (el.parentNode !== screenEl) screenEl.append(el); });
     else restoreLayers();
     view.setLandscape?.(mode);
   }
@@ -459,6 +495,7 @@ export async function renderPlay(root, { params }) {
     onInbox('play:queued', (payload) => {
       if (payload.game !== game) return;
       waiting = payload.waiting || [];
+      if (payload.need) queuedNeed = payload.need;
       if (phase !== 'searching') {
         searchStart = Date.now();
         nextPrompt = BOT_PROMPT_SECONDS;
@@ -469,12 +506,28 @@ export async function renderPlay(root, { params }) {
     }),
     onInbox('play:state', (state) => {
       if (state.game !== game) {
-        // Başka oyunda süren maçı var: o oyunun ekranına geç
-        if (state.status === 'playing') location.hash = `#/play/${state.game}`;
+        // Başka oyunda süren maçı var (ör. adres değiştirilerek çıkıldı): zorla oraya atmak yerine sorulur.
+        // Maç sunucuda sürüyor; bırakılırsa süre kuralı işler, o yüzden "pes et" de seçilebilir.
+        if (state.status === 'playing' && !otherMatchSheet) {
+          otherMatchSheet = confirmSheet({
+            icon: '🎲', title: 'Süren bir maçın var',
+            text: 'Başka bir oyunda maçın devam ediyor. Dönebilir ya da pes edip buradan yeni oyuna başlayabilirsin.',
+            stay: '▶ Maça dön', leave: 'Pes et, burada kal',
+            onStay: () => { otherMatchSheet = null; location.hash = `#/play/${state.game}`; },
+            onLeave: () => { otherMatchSheet = null; send('play:leave'); },
+          });
+        }
         return;
       }
       const previous = match;
       if (promptSheet) promptSheet.close();
+      // Biten maçın sonucu zaten ekranda: aynı maçın tekrar gelen son hali sonuç ekranını baştan
+      // çizip animasyonu yeniden oynatmasın (tuşlara basılırken ekran değişmesin)
+      if (previous && previous.match_id === state.match_id && previous.status === 'finished' && state.status === 'finished'
+        && phase === 'finished') {
+        match = state;
+        return;
+      }
       // Yeni maça geçildi: önceki maçın sesli sohbeti kapanır
       if (previous && previous.match_id !== state.match_id && voice.state.status !== 'off') voice.leave();
       if (!previous || previous.match_id !== state.match_id) {
@@ -511,8 +564,9 @@ export async function renderPlay(root, { params }) {
     onInbox('play:chat', ({ match_id: matchId, message }) => {
       if (match?.match_id === matchId) onChatMessage(message);
     }),
-    onInbox('play:error', ({ detail }) => {
-      toast(detail, 'error');
+    onInbox('play:error', (error) => {
+      // Oyun hatayı kendisi gösterebilir (kelime oyununda "kelime yok" sallanma + ses); göstermezse uyarı
+      if (!(view.onPlayError && match && view.onPlayError(error))) toast(error.detail, 'error');
       // Reddedilen hamlenin tahtadaki izi silinsin (ör. sürüklenip bırakılan pul yerine dönsün)
       if (view.onError && match && phase === 'playing') {
         view.onError();
@@ -592,6 +646,7 @@ export async function renderPlay(root, { params }) {
       lastMode = event.target.closest('[data-action]').dataset.mode === 'bot' ? 'bot' : 'human';
       if (view.forceLandscape) enterLandscape();   // dokunuş anında: tarayıcı tam ekranı yalnızca böyle açar
       waiting = [];
+      queuedNeed = 0;
       nextPrompt = BOT_PROMPT_SECONDS;
       send('play:queue', { game, mode: lastMode, options: tableOptions() });
       searchStart = Date.now();

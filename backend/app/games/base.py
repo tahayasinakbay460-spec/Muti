@@ -13,6 +13,12 @@ Durum (state) sade bir sözlüktür (dict): JSON'a çevrilebilir, ileride Redis'
 import random
 from dataclasses import dataclass
 
+# ŞANS KAYNAĞI: Bütün oyunlarda zar, deste karıştırma, bulmaca seçimi yalnızca bundan çekilir.
+# `SystemRandom` işletim sisteminin şifreleme kalitesindeki kaynağını (os.urandom) kullanır: tohumu (seed)
+# yoktur, geçmiş sonuçlar izlense bile sıradaki tahmin edilemez. Sıradan `random.Random` (Mersenne Twister)
+# 624 çıktısı izlenince tamamen çözülür; parası/ödülü olabilecek oyunlarda kullanılmaz (test bunu denetler).
+SECURE_RNG = random.SystemRandom()
+
 
 class InvalidMove(Exception):
     """Kurala aykırı hamle. `code` istemciye gider (ör. "not_your_turn")."""
@@ -54,8 +60,15 @@ class GameEngine:
         extra = [name for name, value in sorted(options.items()) if value != self.options.get(name)]
         return ":".join([self.name, *extra])
 
+    def seats(self, options: dict) -> int:
+        """Masa kaç kişilik? Varsayılan sabit `players`; seçenekle değişen oyunda (Ludo 2/4) motor söyler."""
+        return self.players
+
     def new_state(self, rng: random.Random) -> dict:
         raise NotImplementedError
+
+    def setup(self, state: dict, seats: int) -> None:
+        """Masa kurulduktan sonra (seçenekler duruma yazıldıktan sonra) son hazırlık. Varsayılan: yok."""
 
     def to_move(self, state: dict) -> list[int]:
         """Şu an hamle yapması beklenen oyuncuların sırası (aynı anda seçilen oyunlarda birden çok)."""
@@ -85,6 +98,10 @@ class GameEngine:
     def view(self, state: dict, seat: int | None) -> dict:
         """Oyuncuya (seat) ya da izleyiciye (None) gösterilecek durum. Gizli bilgi burada saklanır."""
         return dict(state)
+
+    def extra_seconds(self, state: dict) -> float:
+        """Sıradakinin süresine eklenecek saniye (bilardoda önceki vuruşun topları dururken geçen süre)."""
+        return 0.0
 
     def bot_pace(self, state: dict) -> float:
         """Botun düşünme süresinin çarpanı (1 = normal). Oyun, hamlenin türüne göre hızlandırabilir."""

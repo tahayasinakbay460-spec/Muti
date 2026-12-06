@@ -9,6 +9,16 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
+**2026-12-05 (3) — (commit'lenmedi) Arayüz 1. adım bitti: oyunlar Batak düzeninde.** Ludo, Kelime, Bilardo: üst emoji şeridi kalktı → sağ üstte ⚙ Ayarlar (ses / şikâyet / oyundan çık), sohbet + mikrofon ahşap yuvarlak tuşlar (`table-kit.js` `cornerTop`, eski `topBar` silindi). Tavla (kullanıcı: az dokun): Ayarlar Geri al'ın yanından rakip kartının altına küçük ⚙ olarak taşındı, Mesaj/Sesli sohbet ahşap tuş + yazı (benim kartımın üstünde). Okey'e dokunulmadı. Mesaj/sesli sohbet tuşlarında emoji yerine çizgi ikon (Dört Bağla/TKM'de ikonlu hap). Plan `PLAN.md` başında. 12 tarayıcı + 57 frontend testi. **Sırada:** kullanıcının telefonda bakması; 2. adım oda içi ekranı (kullanıcıdan TopTop ekran görüntüsü bekleniyor).
+
+**2026-12-05 (2) — (commit'lenmedi) Batak yeni görünüm: gerçek iskambil kartları.** Karar: tasarımda yalnızca ücretsiz, ticari kullanıma açık görseller; push'u kullanıcı sonra yapacak. Kartlar artık kodla çizilmiyor: Byron Knoll "Vector Playing Cards" (kamu malı) tek resim atlası `frontend/assets/cards/deck.webp` (600 KB, lisans `CREDITS.md`). Üstte yalnızca ⚙ Ayarlar (ses/şikâyet/oyundan çık), sohbet+mikrofon plakamın yanında ahşap tuşlar, ihale elin üstünde tek satır şerit. Elde hafif yay, kartlar daha büyük; rakipler kutusuz (büyük avatar + koyu isim plakası), kart arkaları avatarın arkasından yelpaze; yeni kart arkası (mor + altın çerçeve + amblem); daha açık çuha. 57 frontend + 4 Batak tarayıcı testi geçiyor. **Sırada:** kullanıcının telefonda bakması; beğenirse aynı yol öbür oyunlara (ilk aday Okey taşları / Ludo), üst şerit tuşları hâlâ eski mor stil.
+
+**2026-12-05 — (commit'lenmedi) Yeni oyunlarda tuş hataları düzeldi + tarayıcı testleri (Playwright) kuruldu.** Kullanıcı telefonda denedi: "tuşlar çalışmıyor, sonuç ekranı üst üste geliyor, geri basılmayınca adresi silip başka oyuna geçince eski oyuna atıyor". Sebep: dik tam ekran oyunlarda (Ludo, Batak, Kelime) çıkış/pes et/sohbet panelleri masanın ARKASINDA açılıyordu. Ayrıca Batak'ta el sonu tablosu ihale panelini kapatıyordu, oyuncu kartım kalkan kartın üstüne biniyordu; başka oyunda maç sürerken zorla o oyuna atıyordu (artık soruyor). `e2e/` Playwright testleri (11, telefon boyutu, kendi sunucusu 8300) + CI `e2e` işi. 269 backend + 57 frontend + 11 tarayıcı testi geçiyor. **Sırada (2026-12-06):** tasarım/animasyon. Kullanıcı arayüzleri beğenmiyor; karar: tasarım dış araçla bulunacak (Google Stitch / Figma, Craftpix / itch.io görsel paketi, LottieFiles / Rive animasyon), Claude koda dökecek. Kullanıcı hangi oyundan başlanacağını, ekran görüntüsünü ve görsel bütçesini söyleyecek. Bilardo'daki hata henüz söylenmedi. Commit/push onay bekliyor.
+
+**2026-12-04 (4) — (commit'lenmedi) Dört yeni hızlı oyun: Ludo, İhaleli Batak, Kelime Yarışı, 8 Top Bilardo.** Hepsi tavla/okey gibi: sunucu kuralları + bot (kolay/orta/zor) + süre + sohbet/mikrofon + profil, kendi masasını çizen ekran, CC0 sesler (Kenney). Bütün oyunlarda şans `SECURE_RNG` (işletim sisteminin şifreleme kaynağı; test zayıf `random` kullanımını yasaklar). Ludo 2/4 kişi (dik, PixiJS), Batak 4 kişi ihaleli (dik, PixiJS kartlar), Kelime Yarışı 2 kişi aynı bulmaca (Zemberek sözlüğü, Apache 2.0), Bilardo 2 kişi 8 top (yatay, fizik sunucuda, kareler iki ekrana aynı). 269 backend (%95) + 57 frontend testi, ruff temiz; dördü de tarayıcıda bota karşı oynandı. Sırada: kullanıcının telefonda denemesi, iki gerçek hesapla deneme, sonra commit/yayın (onayla).
+
+**2026-12-04 — CANLIDA (commit `b3db342`): okey işlek taş + çift/per indirme + puan rozeti; tavla yeni düzen + ayarlar + profil.** Okey: işlek taşlar kırmızı hedefle işaretli, ıstakadan masaya sürükleyerek per/çift indirme ve tek taşı pere işleme, taş masaya gelince küçülür, puan "Sen" kartının yanında tek mavi toplam rozeti + çift rozeti (101 Plus gibi), Çift Diz solda / Seri Diz sağda, lobide Yardımlı/Katlamalı seçimi, okey taşı mor arka yüz. Tavla: hep yatay (çevirme tuşu yok), tahta sol tarafı tam kaplar, sağ sütunda üstte rakip / altta ben / ortada Geri al, ⚙️ Ayarlar (ses, yardımlı, şikâyet, oyundan çık), Mesaj, Sesli sohbet; açık ahşap tahta; oyuncu kartına dokununca profil + arkadaşlık isteği. Ayrıca CI'nin PostgreSQL migration hatası düzeldi. 220 backend + 52 frontend testi, CI yeşil. Sırada: kullanıcının telefonda denemesi.
+
 **2026-12-02 (2) — (commit'lenmedi) Okey: örnek resmin düzeni birebir, mor tema.** Kullanıcı ilk sürümü beğenmedi: "seri ve çift için ayrı tabaka, perler alt alta; taşlar güzel boyutta; perin en sağdaki taşını tutunca bütün per gelsin; yandan alınan taş görünmüyor; arayüz örnekteki gibi, yalnızca tema rengi farklı". Yapıldı: SERİ panosu (perler alt alta, taşlar sayı sütunlarına hizalı merdiven), dar ÇİFT panosu (üç şerit, çiftler alt alta), aradaki bilgi sütunu (Tek el, Yardımlı, gösterge, deste), kenarda dikey oyuncu şeritleri, yuvaların yanında geçiş okları, beyaz taş + gri kabartma, dikey Seri/Çift Diz, Muti moru. Per bütün halinde sürüklenir (`placeGroupInRack`, testli), yandan alınan taşın kaybolması düzeldi. 219 backend + 51 frontend testi; tarayıcıda telefon yatay/dik ve tablette oynandı.
 
 **2026-12-02 — (commit'lenmedi) 101 Okey ekranı baştan: gerçek 101 salonu görünümü.** Kullanıcı eski okey ekranını beğenmedi, örnek resim verdi (`ornek_resim.webp`, 101 Okey Plus). Masa artık PixiJS (tavla gibi): lacivert desenli zemin, ortada ızgaralı per alanı, sağda gösterge + deste, yan sütunlarda oyuncular ve atılan taşlar, altta tam genişlikte ahşap ıstaka, köşelerde Seri Diz / Çift Diz. Gösterge kendiliğinden gösteriliyor (tuş yok), coin/satın al yok, oyuncuya dokununca profil, avatar çevresinde süre halkası, sıra sesi ve tik tak, mesaj balonu, 4 kişilik masada mikrofon (Agora'da grup halinde). 219 backend + 50 frontend testi geçiyor; tarayıcıda (telefon yatay, telefon dik → çevrilmiş, tablet) bota karşı oynandı, iki oyuncuyla mesaj/mikrofon denendi. İleriki aşamalar (okeyi odalara bağlamak, ekonomi) `PLAN.md`'de.
@@ -184,6 +194,82 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 
 # Kayıtlar
 
+## 2026-12-05 (3) — Oyunlarda ortak düzen: ⚙ Ayarlar + ahşap sohbet/mikrofon tuşları
+
+**Amaç:** Arayüz planının 1. adımı (`PLAN.md`). Kullanıcı: Okey'de hiçbir şey silinmesin; tavlada az dokun, yalnızca Geri al ile Ayarlar yan yana durmasın, ses ve mesaj daha belirgin/güzel olsun.
+
+**Ne yapıldı:**
+- `table-kit.js`: `cornerTop` (üst satır: sol/sağ parçalar), eski `topBar` + `voiceButtons` + `data-kit-sound` silindi (ses artık Ayarlar panelinde).
+- Ludo: sağ üstte ⚙, sohbet + mikrofon durum yazısının altında ortada. Kelime: üst satırda solda sohbet + mikrofon (kartımın üstü), sağda ⚙. Bilardo (yatay): solda falso topu, sağda sohbet + mikrofon + ⚙.
+- Tavla: ⚙ rakip kartının altında küçük yuvarlak (sağa yaslı); Geri al ortada tek; Mesaj + Sesli sohbet benim kartımın üstünde yan yana ahşap tuş + yazı. Yerleşim 915×412 yatay ekranda ölçülerek yapıldı.
+- `play.js` `voiceHtml`: emoji yerine çizgi ikon + kısa yazı (`voiceBtn`); `ui.js` ikonları kullanılır.
+- e2e: Ayarlar → Oyundan çık testi Batak, Ludo, Kelime, Bilardo için.
+
+**Doğrulama:** Her oyunun önce/sonra ekran görüntüsü (telefon dik, tavla/bilardo ayrıca gerçek yatay); 12/12 tarayıcı, 57/57 frontend testi.
+
+**Açık kalanlar:** Kullanıcının telefonda bakması. Oyun içi sohbet panelinin kendisi eski stilde. Okey'in üst tuşları kendi tasarımında (kullanıcı dokunma dedi).
+
+## 2026-12-05 (2) — Batak: gerçek iskambil kartları, sade oyuncu plakaları
+
+**Amaç:** Kullanıcı arayüzleri "doğal" bulmuyor, ürün yayınlanacak; ücretsiz ilerlenecek. İlk deneme Batak (referans `batak_ornekresim.webp`).
+
+**Ne yapıldı:**
+- Kart yüzleri: Byron Knoll "Vector Playing Cards" SVG'leri (kamu malı, ticari serbest) tarayıcıda tek WebP atlasa çizildi → `frontend/assets/cards/deck.webp` (13×4, kart 240×349, 600 KB) + `CREDITS.md`. `batak-textures.js` `loadDeck` / `paintAtlasFace` (köşeler yuvarlatılır); atlas yüklenemezse eski kodla çizim (oyun durmaz). `createBatakBoard` atlası en fazla 4 sn bekler.
+- Kart arkası yeniden: beyaz kenar, mor zemin, elmas desen, altın iç çerçeve, ortada amblem. Çuha biraz açıldı.
+- `batak-board.js`: kartlar büyüdü (`cw = (W-20)/4.6`), elde yay (uçlar hafif aşağı ve dışa yatık), uç kartlar ekrandan taşmaz; rakip kart arkaları avatarın arkasından ortaya bakan yelpaze (en fazla 7 kart).
+- CSS: rakip oyuncu kartı kutusuz (52 px avatar, altın halka, sıradaysa yeşil parıltı, koyu isim plakası); "Sen" plakası da aynı koyu renkte.
+
+**Doğrulama:** Playwright ile telefon boyutunda önce/sonra ekran görüntüleri (ihale ve kart atma anı); 57 frontend testi, 4 Batak tarayıcı testi geçiyor.
+
+**Aynı gün, kullanıcı geri bildirimi sonrası** ("ihale paneli sürekli önüme düşüyor, üst tuşlar kötü, geri ile pes et aynı işi yapıyor, ayarlar olsun"; frontend-design skill'i ile):
+- Üst şerit kalktı: sol üstte El/Koz/İhale bilgisi, sağ üstte tek ⚙ Ayarlar (`table-kit.js` `settingsButton` + `openTableSettings`: oyun sesi, gerçek rakibi şikâyet et, oyundan çık = pes et). Geri ve pes et tuşları yok.
+- Sohbet + mikrofon benim plakamın sağında (`seatActions`): ceviz zemin + pirinç halka yuvarlak tuşlar, çizgi ikon (`ui.js`'e settings/volume/volume-off/flag/door ikonları).
+- İhale ve koz seçimi ortadaki büyük panel yerine elin hemen üstünde tek satırlık ahşap şerit (fildişi pullar; yalnızca verilebilecek ihaleler, durum yazısı şeridin üstünde).
+- e2e: Batak için "Ayarlar → Oyundan çık" testi, ses testi Ayarlar anahtarıyla; 11/11 geçiyor.
+
+**Hata: "ihale ekranı 4 kere kapanıp açılıyor"** (ölçülerek bulundu: sıra bendeyken 15 sn'de şerit 4-5 kez yeniden açılıyordu). İki sebep:
+1. `play.js renderMatch` kendi masasını çizen oyunlarda (Okey, Batak, Ludo, Kelime, Bilardo) her yeni durumda `play-match` kutusunu sıfırdan yazıyordu; masa yeni kutuya taşınırken tarayıcı içindeki animasyonları baştan oynatıyordu (tıklama da kaybolabiliyordu). Artık kutu maç başına bir kez kurulur, sonuç ekranı yalnızca içeriği değişince yazılır. Bütün bu oyunlara yarar.
+2. `batak.js` HTML katı tek parçaydı: bot balonu kaybolunca bile ihale şeridi yeniden yazılıyordu. Kat üç bölmeye ayrıldı (ana / şerit / el sonu tablosu), şeridin konumu dış kutuda.
+- e2e testi: şerit görünürken durum iki kez yeniden istenir (`play:resume`), şeridin animasyonu 0 kez başlamalı. Düzeltme geri alınınca test kırmızı (2 kez), düzeltmeyle yeşil. 12/12 tarayıcı testi.
+
+**Açık kalanlar:** Kullanıcının telefonda bakması. Sohbet panelinin kendisi (mesaj yazma ekranı) henüz eski stilde. Öbür oyunlar hâlâ eski üst şeritte. Kart köşe yazıları örnektekinden küçük; telefonda okunurluğu kullanıcıya sorulacak. Aynı yol öbür oyunlara.
+
+## 2026-12-05 — Yeni oyunlarda tuş hataları + tarayıcı testleri (Playwright)
+
+**Amaç:** Kullanıcı yeni oyunları telefonda denedi: "Batak'ta kaybettin/kazandın ekranı üst üste geliyor, butonlar çalışmıyor; geri tuşu çalışmadığı için adresi siliyorum, başka oyuna geçince beni direkt eski oyuna yönlendiriyor; bilardoda da bug var. Neden test yazmadın?"
+
+**Ne yapıldı:**
+- **Paneller masanın arkasında kalıyordu (asıl hata):** dik tam ekran oyunlar (`.play-screen.is-portrait-own`, z-index 60) panellerin (`.sheet-backdrop`, z-index 50) üstündeydi. Geri / pes et / sohbet / profil panelleri ve uyarılar açılıyor ama görünmüyordu. `play.js applyLandscape`: `overlay-root` ve `toast-root` artık dik tam ekran oyunlarda da oyun ekranının içine taşınıyor (yatay oyunlarda zaten öyleydi).
+- **Başka oyuna zorla yönlendirme:** `play:state` başka oyundan gelirse artık "Süren bir maçın var" sorusu: "Maça dön" / "Pes et, burada kal" (`confirmSheet` `onStay` aldı).
+- **Batak:** el sonu tablosu yeni elin ihale panelini kapatıyordu → ihale sırası bendeyse tek satırlık şerit (`bt-summary-strip`), tabloya dokununca kapanır. Oyuncu kartım (`seats[0]`) seçilip kalkan kartın üstüne biniyordu (dokunuş karta gitmiyordu) → kart ve durum yazısı yukarı alındı.
+- **Gereksiz yeniden çizim:** `table-kit.js setHtml` katmanı yalnızca içerik değişince yazar (Batak, Ludo, Bilardo); tuşa basılırken tuş silinmez, paneller titremez. Biten maçın sonucu tekrar gelirse sonuç ekranı baştan çizilmez.
+- **Tarayıcı testleri `e2e/`** (Playwright, kullanıcı onayıyla kuruldu, Chromium ~124 MB): kendi backend'i 8300'de boş veritabanıyla (`FRONTEND_DIR`, misafir girişi), Pixel 7 boyutunda. 11 test: altı oyunda botla başla → geri → devam → pes et → sonuç → lobi (panel en üstte mi: `elementFromPoint`); başka oyunda maç varken sorma (iki yol); Batak ihale Pas, oyuncu kartı/kalkan kart çakışması, sohbet/ses tuşları. CI'a `e2e` işi eklendi. CLAUDE.md'ye çalıştırma yazıldı.
+
+**Doğrulama:** 11/11 tarayıcı testi; panel düzeltmesi geçici geri alınınca Ludo ve Batak testleri kırmızı (test hatayı yakalıyor). 269 backend + 57 frontend testi geçiyor. Tarayıcıda elle: Batak geri/devam/Pas/sohbet/profil, Kelime geri/pes et, Batak sürerken Ludo'ya geçince soru.
+
+**Açık kalanlar:**
+- Bilardo'daki hata: kullanıcı ne olduğunu henüz söylemedi (masaüstünde bota karşı sorun görülmedi).
+- Oyun içi hamlelerin testleri yok (zar/taş, harf kaydırma, vuruş, kart atma).
+- Bir denemede Batak'ta el kartları yukarı kaymış göründü, tekrarlanamadı.
+- **Tasarım (yarın):** kullanıcı arayüzleri ve animasyonları beğenmiyor, "bu seninle olmayacak gibi" dedi. Konuşulan yol: tasarım dış araçla (Google Stitch / Figma; Mobbin/Dribbble fikir), görsel paketi (Craftpix, itch.io, GameDev Market; ücretli seçenekler kullanıcıya sorulacak), animasyon (LottieFiles, Rive); Claude ekran görüntüsünden birebir koda döker, beğenilen hal ekran görüntüsü testiyle sabitlenir. Kullanıcı başlangıç oyununu ve bütçeyi söyleyecek.
+- Hiçbir şey commit'lenmedi / push edilmedi (onay bekliyor).
+
+## 2026-12-04 (4) — Ludo, İhaleli Batak, Kelime Yarışı, 8 Top Bilardo
+
+**Amaç:** Kullanıcı uygulamayı bitirmek istiyor; örnek resimleriyle (`ludo_ornek.webp`, `batak_ornekresim.webp`, `kelime_eşleştirme.webp`, `bilardo.jpg`) dört oyun, tavla ve okey kadar özenli. Şans tamamen tahmin edilemez kaynaktan; sesler bulunacak ya da üretilecek. Kararlar: Kelime = 2 kişilik yarış (aynı bulmaca), Batak = ihaleli tekli 4 kişi, Bilardo = 8 top 2 kişi, fizik sunucuda.
+
+**Ne yapıldı:**
+- Ortak: `base.py` `SECURE_RNG = random.SystemRandom()` (tavla/okey/eşleşme de buna geçti), `seats(options)` (Ludo 2/4), `setup(state, seats)`, `extra_seconds(state)` (bilardoda toplar dönerken geçen süre sıradakinin süresine eklenir). `play.py` koltuk sayısını motordan alıyor; bot hamlesi `asyncio.to_thread` ile (sunucu beklemesin). `play.js` değişken koltuk, dik tam ekran oyunlar (`is-portrait-own`), oyunun kendi hata gösterimi (`onPlayError`). Ortak HTML parçaları `table-kit.js` (üst şerit, oyuncu kartı, balon). `sound.js` gruplu (ludo, cards, ui, billiards) + kodla üretilen yedek sesler; Kenney CC0 paketleri `assets/sounds/*/` (lisanslarıyla).
+- **Ludo** (`games/ludo.py`, `ludo*.js`): 2 ya da 4 kişi, 6 ile çıkış, 6'da tekrar, üç 6 yanar, yeme + ek atış, güvenli kareler, eve tam sayı; tek seçenek kendiliğinden oynanır. Tahta benim rengim sol altta olacak şekilde döner, piyonlar kare kare zıplar.
+- **Batak** (`games/batak.py`, `batak*.js`): ihale 5-13 / pas (herkes pas derse dağıtan 5'ten alır), koz seçimi, renge uyma + yükseltme, koz kırılmadan kozla açılmaz; puan (tutturan +el, batan −ihale, el alamayan −ihale); 3 ya da 7 el. Eller gizli (yalnızca kendi elin gelir). Kartlar kodla çizildi, el sonu puan tablosu.
+- **Kelime Yarışı** (`games/wordconnect.py`, `wordconnect.js`): sözlük Zemberek-NLP'den (`games/data/`, üretim betiği `build_words.py`, kaba kelimeler çıkarıldı): 2.346 sık kelime bulmacaya, 14.965 kelime "geçerli". Sunucu 5-6 harfli kökten 5-8 kelimelik çapraz bulmaca üretir; iki oyuncu aynı anda oynar, ilk bulan alır (harf sayısı kadar puan), bulmacada olmayan gerçek kelime +1 bonus, 150 sn. Bulunmamış kelimelerin harfleri istemciye gitmez. Ekran: manzara, kutular, parmakla kaydırılan harf çarkı.
+- **8 Top Bilardo** (`games/billiards_physics.py`, `games/billiards.py`, `billiards*.js`): fizik sunucuda (sürtünme, top-top, bant, cep, takip/geri çekme, yan falso); vuruşun saniyede 30 karesi iki ekrana gider, ekranlar oynatır. Kurallar: açılışta beyaz çizginin gerisine, açık masa, ilk sokulan grubu belirler, fauller → rakip top elde, erken 8 kaybettirir, açılışta 8 girerse yerine konur. Bot hayalet top nişanıyla aday vuruşları dener (seviyeye göre sapma). Ekran: mavi çuha, solda güç çubuğu (çek-bırak), kılavuz çizgisi + hayalet top (yanlış hedefte kırmızı), falso paneli, sokulanlar rayı.
+- Düzeltme: tavlanın yatay kip kuralı kendi masasını çizen yatay oyunların (Okey, Bilardo) alanını 28 px aşağı itiyordu; kapatıldı.
+
+**Doğrulama:** 269 backend testi (%95 kapsam; yeni: `test_ludo` 13, `test_batak` 11, `test_wordconnect` 10, `test_billiards` 15), ruff temiz, 57 frontend testi (`ludo-rules.test.js` dahil), değişen JS'lerde `node --check`. Tarayıcıda dördü de bota karşı oynandı, konsol hatası yok. Bilardoda bot-bot maç ~20 vuruşta bitiyor; bir vuruşun hesabı ~60 ms.
+
+**Açık kalanlar:** Telefonda (özellikle iPhone'da çevrilmiş yatay bilardo ve dik oyunlarda dokunma) ve iki gerçek hesapla deneme yapılmadı. Bilardoda cep söyleme yok (bilerek); fizik sadeleştirilmiş. Commit / push / yayın kullanıcı onayı bekliyor.
+
 ## 2026-12-04 (3) — Okey: işlek taş, sürükleyerek per/çift indirme, masada küçülme; Tavla: örnek düzen, hep yatay, ayarlar paneli, profil
 
 **Amaç:** Kullanıcı iki örnek resim verdi (`101_okey_resim.jpg`, `tavla_ornek.webp`). Okeyde işlek taşlar görünsün; çift işlenebilsin (sürükleyip masaya bırakarak çift/per indirme); taş masaya gelince küçülsün. Tavla arayüzü üst üste biniyordu: hep yatay olsun (çevirme tuşu kalksın), ses / yardımlı / şikâyet / oyundan çık bir ayarlar paneline taşınsın, oyuncuya dokununca profil ve arkadaşlık isteği. Ayrıca CI'nin PostgreSQL adımı 24 Kasım'dan beri kırmızıydı.
@@ -199,7 +285,9 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 
 **Doğrulama:** 220 backend testi (yeni: çiftle açan tek çift indirir ve seriye işler), kapsam %94,6, ruff temiz; 52 frontend testi. Playwright: okey işlek işaretleri, masada küçülme, telefon dik/yatay; tavla 844×390, 390×844 (çevrilmiş), 1280×800, ayarlar paneli, pes etme sorusu, profil paneli. Konsol hatası yok.
 
-**Açık kalanlar:** İnsan rakiple tavla profil/şikâyet akışı ekranda denenmedi (botla denendi; bot için profil yerine kısa bilgi çıkar). Gerçek telefonda denenmedi. Bu kısım commit'lenmedi.
+**Yayın:** commit `b3db342` (md dosyaları dahil, referans resimler hariç) → push → GitHub CI yeşil → sunucuda `git pull` + `docker compose up -d --build` (kullanıcı onayıyla). `https://mutishow.tech` 200, yeni `player-sheet.js` canlıdan geliyor.
+
+**Açık kalanlar:** İnsan rakiple tavla profil/şikâyet/mesaj/sesli sohbet ekranda denenmedi (botla denendi). Yeni tavla düzeninde zar atıp pul sürükleyerek tam oyun oynanmadı. Telefonda sol üstteki geri tuşu tahtanın köşesine birkaç piksel biniyor. Gerçek telefonda denenmedi.
 
 ## 2026-12-04 (2) — Okey: lobide Yardımlı/Katlamalı, ters okey taşı, Muti moru taş arkası, akıcı sürükleme
 

@@ -1,3 +1,70 @@
+# Plan: Arayüz yenileme (2026-12-05'ten itibaren)
+
+Hedef: yayınlanacak ürün; arayüz "doğal" ve kaliteli. Yalnızca ücretsiz, ticari kullanıma açık görseller (tercihen CC0 / kamu malı).
+Yöntem (Batak'ta denendi): örnekle yan yana ekran görüntüsü → değişiklik → önce/sonra → kullanıcı onayı → e2e testi.
+
+Sıra (kullanıcı onayladı 1. adımı):
+1. **Oyunlar** — Batak bitti (gerçek kartlar, ⚙ Ayarlar, plakamın yanında sohbet/mikrofon, ihale şeridi).
+   - Ludo, Kelime, Bilardo: üst şerit → sağ üstte ⚙ Ayarlar (ses / şikâyet / oyundan çık), sohbet + mikrofon benim kartımın yanında (`table-kit.js` `settingsButton`, `seatActions`, `openTableSettings`).
+   - Tavla: **az dokun** (kullanıcı kaliteli buluyor). Yalnızca Geri al ile Ayarlar yan yana durmasın; ses ve mesaj tuşları daha belirgin/güzel.
+   - Okey: **hiçbir şey silinmez** (kullanıcı uyarısı).
+2. Oda içi ekranı (koltuklar, mikrofon, sohbet, hediye paneli, giriş efektleri) — kullanıcıdan referans ekran görüntüsü beklenir.
+3. Ana sayfa + Odalar sekmesi.
+4. Profil, mesajlar, cüzdan/mağaza, VIP.
+5. Animasyonlar (LottieFiles ücretsiz): hediye, giriş, kazandın, geçişler.
+Sonra: ekonomi.
+
+---
+
+# (Tamamlandı) Plan: Ludo, İhaleli Batak, Kelime Yarışı, 8 Top Bilardo
+
+## Bağlam
+Kullanıcı uygulamayı bitirmek istiyor; bugün dört yeni hızlı oyun: Batak, Ludo, Bilardo, Kelime eşleştirme.
+Örnek resimler kökte: `batak_ornekresim.webp`, `ludo_ornek.webp`, `bilardo.jpg`, `kelime_eşleştirme.webp`.
+Hepsi tavla/101 kadar özenli olacak (PixiJS tahta, kodla çizilen dokular, sesler, bot, süre, sohbet/ses, profil).
+Kararlar (kullanıcı cevapladı): Kelime = 2 kişilik yarış (aynı bulmaca, kelimeyi ilk bulan alır, bot var);
+Batak = İhaleli, tekli, 4 kişi; Bilardo = 8 top, 2 kişi, fizik sunucuda.
+Şans: bütün oyunlarda yalnızca işletim sisteminin şifreleme kalitesindeki kaynağı (`secrets.SystemRandom`).
+
+## Ortak altyapı (ilk iş)
+- **Şans:** `app/realtime/play.py:127` zaten `random.SystemRandom()`; `okey101.py:578` `random.Random()` → `SystemRandom`. Yeni motorlar `rng` parametresini kullanır, `on_timeout` içinde kendi `SystemRandom`'u. Test: motor dosyalarında `random.Random(` / `random.randint` doğrudan kullanılmadığını tarayan küçük test.
+- **Değişken koltuk sayısı:** `base.py`'ye `seats(options) -> int` (varsayılan `self.players`); `play.py` `_try_match`/`_start`/`payload` `engine.players` yerine bunu kullanır (Ludo 2/4).
+- **Ses:** `js/games/sound.js` set başına yol alacak şekilde genelleşir (`createSoundSet(base, files)`); tavla bozulmaz. Kaynak: Kenney CC0 (Casino Audio: kart karıştırma/koyma/kaydırma, zar; Interface Sounds: kelime oyunu); bilardo top çarpışması/cebe düşme için CC0 kayıt (freesound CC0) bulunur, bulunamazsa Web Audio ile üretilir. Lisans dosyaları ses klasörüne.
+- **Ana sayfa:** `home.js` GAMES'e `batak`, `wordconnect` eklenir; `ludo`, `billiards` `quick: true`. Ön sekiz: Dört Bağla, TKM, Ludo, 101 Okey, Tavla, Batak, Bilardo, Kelime; Rulet/Domino/UNO "Diğer oyunlar"a.
+- Her oyun = `backend/app/games/<id>.py` + `ENGINES` + `tests/test_<id>.py`; `frontend/js/games/<id>.js` (görünüm, `ownPlayers: true`) + `<id>-board.js` (PixiJS) + `<id>-textures.js` + `<id>-rules.js` (+ `frontend/tests/<id>-rules.test.js`), `views.js` kaydı, `app.css` kendi öneki.
+
+## 1. Ludo (`ludo`) — dik ekran
+- Kurallar: 2 ya da 4 kişi (lobide seçim), eksik koltuk bot. Zarı sunucu atar; 6 ile çıkış, 6'da tekrar atış, üst üste üç 6 → sıra geçer; yeme → yenen eve döner, yiyene ek atış; güvenli kareler (çıkış kareleri + yıldızlar); eve tam sayıyla giriş; ilk 4 taşını eve sokan kazanır. Oynanacak taş yoksa sıra kendiliğinden geçer; tek seçenek varsa kendiliğinden oynar.
+- Süre/bot: okey gibi süre dolunca otomatik oynama, 3 kez → bot. Bot: yeme > eve girme > güvenliye kaçma > çıkış > en ilerdeki.
+- Ekran (örnek resim): mor desenli zemin, dört renkli köşe evleri, beyaz yuvarlak kareler, renkli ev yolları, ortada dört renkli üçgen; taşlar kendi tasarımımız (piyon), oynanabilenler parlar, kare kare zıplayarak gider; köşelerde oyuncu kartı + süre halkası, zar kutusu sıradakinin yanında. Sesler: zar (var), taş adımı, yeme, eve giriş.
+
+## 2. İhaleli Batak (`batak`) — dik ekran
+- Kurallar: 52 kart, 4 kişi, 13'er kart. İhale sırayla (en az 5, en fazla 13, pas); herkes pas derse dağıtan 5'ten almak zorunda. İhaleyi alan kozu seçer ve ilk kartı atar. Renge uymak zorunlu, uyarken yükseltmek zorunlu, renk yoksa koz atmak zorunlu (koz varsa yükseltmek), koz "kırılmadan" kozla açılamaz. 13 el.
+- Puan: ihaleci tutturursa aldığı el kadar +, tutturamazsa −ihale; diğerleri aldığı el kadar +, hiç el almayan −ihale (batma). Lobide "Kısa (3 el)" / "Uzun (7 el)"; en çok puan kazanır.
+- Bot: ihaleyi el gücüne göre tahmin eder, kuralları uygulayıp kazanan/en düşük kartı seçer. Süre dolunca otomatik oynama, 3 kez → bot.
+- Ekran (örnek): yeşil keçe, altta benim kartlarım iki sıra yelpaze (oynanabilir olanlar yukarıda, diğerleri sönük), ortada atılan dört kart, üç rakip avatar + kart sırtı + aldığı el/ihale rozeti, sağ üstte koz ve ihale, ihale paneli (5…13, pas), koz seçimi, el sonu puan tablosu. Kart yüzleri kodla çizilir. Sesler: karıştırma, dağıtma, kart koyma, eli toplama.
+
+## 3. Kelime yarışı (`wordconnect`) — dik ekran
+- Sözlük: Zemberek kök sözlüğü (Apache 2.0) sık kelime listesiyle süzülür, kaba/argo kelimeler çıkarılır → `backend/app/games/data/words_tr.txt`. Bulmaca üretici: 5-7 harfli kök kelime → harflerinden çıkan 3+ harfli kelimeler → 5-8 kelimelik çapraz bulmaca yerleşimi (sunucuda, `rng` ile).
+- Oyun: iki oyuncu aynı anda oynar (`to_move` iki koltuk). Kelime bulmacadaysa ilk bulan alır (harf sayısı kadar puan, kutular onun renginde), bulmacada olmayan geçerli kelime bonus +1. Bulmaca bitince ya da 3 dk dolunca çok puanlı kazanır. Çarkı karıştır, ipucu yok (yarış adil kalsın). Bot seviyesine göre aralıklarla kelime bulur.
+- Ekran (örnek): manzara gradyanı, üstte bulmaca ızgarası, altta harf çarkı; harfler parmakla sürüklenip birleştirilir (çizgi), yazılan kelime çarkın üstünde. Üstte iki oyuncu + puan + süre. Sesler: harf seçme (artan ton), doğru, yanlış, rakip buldu.
+
+## 4. 8 Top Bilardo (`billiards`) — hep yatay
+- Fizik sunucuda (`games/billiards_physics.py`, saf Python, sabit adım): toplar daire, bant çarpışması, cepler, sürtünme, yuvarlanma; vuruş = açı + güç + falso (üst/alt/yan). Sunucu vuruşu hesaplar, kare kare top konumlarını (30 fps, tamsayıya yuvarlanmış) gönderir; iki istemci aynı kayıttan oynatır → kayma/hile yok.
+- Kurallar: açılış, masa açık, ilk düzgün sokuşta grup (düz/çizgili), faul (beyaz cebe, önce yanlış topa vurma, hiç topa vurmama, temas sonrası banda gitmeme) → rakibe top elde (beyaz istediği yere), 8'i erken sokma ya da 8 ile beyazı sokma = kayıp, grubunu bitirip 8'i sokan kazanır.
+- Bot: aday açılarda (cebe giden her top için) vuruşu simüle eder, en iyisini seçer; zorluk = açıya gürültü.
+- Ekran (örnek): mavi çuha, ahşap bant, elmas işaretler, altı cep, solda dikey güç çubuğu (çek-bırak), sürükleyerek nişan + kılavuz çizgisi (ilk çarpacağı top ve gideceği yön), sağ üstte falso topu, üstte iki oyuncu ve kalan toplar, sağda sokulan topların rayı. Sesler: isteka vuruşu, top-top, bant, cebe düşme.
+
+## Sıra ve teslim
+Ludo → Batak → Kelime → Bilardo. Her oyun bitince: backend testleri + frontend testleri + ruff + tarayıcıda bota karşı ve iki hesapla deneme (telefon dik/yatay) → kullanıcıya gösterilir. Commit / push / canlıya çıkış yalnızca kullanıcı açıkça "yap" deyince. Sonunda `GECMIS.md` kaydı + `CLAUDE.md` mevcut durum güncellenir.
+
+## Doğrulama
+- `cd backend && python -m pytest` (kapsam ≥ %90), `ruff check .`, `node --test "frontend/tests/*.test.js"`, `node --check` her JS.
+- Motor testleri: kural örnekleri, gizli el (batak), bot-bot maç sonuna kadar oynar, süre dolması, ayrılanın yerine bot; bilardo için fizik korunumu (top masadan çıkmaz, enerji azalır) ve kural senaryoları.
+- `start.bat` ile tarayıcıda her oyun bota karşı baştan sona; konsol hatası yok.
+
+---
+
 # Plan: 101 Okey — gerçek 101 hissiyatı (frontend baştan)
 
 > **Durum (2026-12-02):** YAPILDI (`GECMIS.md` 2026-12-02); telefonda denenmesi bekleniyor. Referans: kökteki `ornek_resim.webp` (101 Okey Plus ekranı). Logo/görsel kopyalanmaz, düzen ve his alınır.

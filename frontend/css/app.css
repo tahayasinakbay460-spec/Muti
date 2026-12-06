@@ -679,37 +679,69 @@ small { font-size: 12px; color: var(--muted); }
 .room-audience { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .room-audience .avatar { border-color: transparent; }
 
-.seat-grid { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; padding: 8px 12px 12px; }
-.seat { display: grid; justify-items: center; align-content: start; gap: 5px; min-width: 0; }
-.seat b { max-width: 100%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ─── Koltuklar ───────────────────────────────────────────────────────────────
+   Boş koltuk sessiz bir cam daire + numara; dolu koltukta ad satırı = seviye · VIP · isim.
+   Konuşan kişinin etrafında sahne ışığı (amber) halkası dalgalanır. */
+.seat-grid { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 4px; padding: 10px 10px 12px; }
+.seat { position: relative; display: grid; justify-items: center; align-content: start; gap: 8px; min-width: 0; }
 .seat-circle {
   position: relative;
-  width: 66px;
-  height: 66px;
-  padding: 3px;
+  width: 64px;
+  height: 64px;
+  padding: 2.5px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #5a8bff, #b14bff);
+  background: rgba(255, 255, 255, 0.22);
   display: grid;
   place-items: center;
-  transition: box-shadow 0.2s;
 }
-.seat-circle .avatar { border: 2px solid #14121f; }
-.seat.is-host .seat-circle { background: linear-gradient(135deg, #ffe08a, #ffb800); }
-.seat.is-empty .seat-circle, .seat.is-locked .seat-circle { background: rgba(255, 255, 255, 0.08); border: 1.5px dashed rgba(255, 255, 255, 0.28); color: rgba(255, 255, 255, 0.6); }
-.seat.is-locked .seat-circle { border-style: solid; }
+.seat-circle .avatar { position: relative; z-index: 1; border: 2px solid rgba(20, 12, 36, 0.9); }
+.seat.is-host .seat-circle { background: linear-gradient(160deg, #ffe3a3, #ffb23e 55%, #d4781c); }
+.seat.is-admin .seat-circle { background: linear-gradient(160deg, #c9b8ff, #7b5cff); }
+.seat.is-empty .seat-circle, .seat.is-locked .seat-circle {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(6px);
+  color: rgba(255, 255, 255, 0.72);
+}
+.seat.is-locked .seat-circle { color: rgba(255, 255, 255, 0.42); }
+.seat.is-empty:active .seat-circle { background: rgba(255, 255, 255, 0.2); }
 /* Mağazadan alınmış çerçeve, koltuğun varsayılan halkasının (oda sahibininki dahil) yerine geçer */
 .seat .seat-circle.has-frame { background: var(--frame); box-shadow: var(--frame-glow, none); }
-.seat.is-empty b, .seat.is-locked b { color: rgba(255, 255, 255, 0.6); }
-.seat.is-speaking .seat-circle { animation: speaking 1.1s ease-out infinite; }
-@keyframes speaking {
-  0% { box-shadow: 0 0 0 0 rgba(46, 230, 166, 0.7); }
-  100% { box-shadow: 0 0 0 12px rgba(46, 230, 166, 0); }
+.seat-no { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; line-height: 16px; }
+
+/* Konuşma dalgası: avatarın arkasında genişleyip sönen iki halka */
+.seat-wave { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
+.seat-wave::before, .seat-wave::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  border: 2px solid rgba(255, 196, 107, 0.85); opacity: 0;
 }
-.seat-crown { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 20px; }
-.seat-mic { position: absolute; right: -3px; bottom: -3px; width: 22px; height: 22px; border-radius: 50%; background: #23203a; border: 2px solid #14121f; display: grid; place-items: center; color: #8ad8ff; }
-.seat-mic.is-muted { color: var(--live); }
-.seat-role { padding: 2px 9px; border-radius: 999px; background: linear-gradient(135deg, #ffb800, #ff7a1a); color: #fff; font-size: 10px; font-weight: 700; }
-.seat-role-admin { background: linear-gradient(135deg, #6d5bff, #b14bff); }
+.seat.is-speaking .seat-wave::before { animation: seat-wave 1.4s ease-out infinite; }
+.seat.is-speaking .seat-wave::after { animation: seat-wave 1.4s ease-out 0.7s infinite; }
+@keyframes seat-wave {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.32); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seat.is-speaking .seat-wave::before { animation: none; opacity: 0.9; transform: scale(1.08); }
+  .seat.is-speaking .seat-wave::after { animation: none; }
+}
+
+.seat-mic {
+  position: absolute; z-index: 2; top: -2px; right: -2px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: #ff4d6d; color: #fff; display: grid; place-items: center;
+  box-shadow: 0 0 0 2px rgba(20, 12, 36, 0.85);
+}
+.seat-mic.is-blocked { background: #5b2333; color: #ff9fb1; }
+.seat-role {
+  position: absolute; z-index: 2; left: 50%; bottom: -6px; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+  background: linear-gradient(135deg, #ffb23e, #e8781c); color: #fff;
+  font-size: 9px; font-weight: 700; line-height: 13px; font-style: normal;
+  box-shadow: 0 0 0 1.5px rgba(20, 12, 36, 0.85);
+}
+.seat-role-admin { background: linear-gradient(135deg, #7b5cff, #a24bff); }
 
 .room-stream { flex: 1; min-height: 0; display: flex; }
 .room-chat { flex: 1; min-width: 0; overflow-y: auto; padding: 6px 12px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 28px); -webkit-mask-image: linear-gradient(transparent, #000 28px); }
@@ -856,7 +888,6 @@ small { font-size: 12px; color: var(--muted); }
 /* ─── Oda moderasyonu: dinleyici listesi, roller, ayarlar ──────────────────── */
 .btn-danger { background: linear-gradient(135deg, #ff4d6d, #d6264a); box-shadow: 0 8px 22px rgba(255, 77, 109, 0.3); }
 .seat-role-vip { background: linear-gradient(135deg, #3a2a08, #8a610f); color: var(--gold); }
-.seat-mic.is-blocked { color: #ff6b84; background: #3a1622; }
 .mini-role { padding: 1px 6px; border-radius: 6px; font-size: 9px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #ffb800, #ff7a1a); vertical-align: 1px; }
 .mini-role-admin { background: linear-gradient(135deg, #6d5bff, #b14bff); }
 .mini-role-vip { background: #6b4a0c; color: var(--gold); }
@@ -1253,7 +1284,9 @@ small { font-size: 12px; color: var(--muted); }
 .art-backgammon { --g1: #c8915a; --g2: #6b3a1e; }
 .art-chess { --g1: #9aa6c4; --g2: #2d3550; }
 .art-uno { --g1: #ff4d4d; --g2: #ffb000; }
-.art-billiards { --g1: #2fd27a; --g2: #0d5e3a; }
+.art-billiards { --g1: #3d7bff; --g2: #12307a; }
+.art-batak { --g1: #34c27a; --g2: #0f5a36; }
+.art-wordconnect { --g1: #5ec8ff; --g2: #2a7a3a; }
 .art-draw { --g1: #c77dff; --g2: #6d2bd9; }
 .art-werewolf { --g1: #5b5f97; --g2: #1c1d3a; }
 .art-song { --g1: #ff7de9; --g2: #8b5cff; }
@@ -2368,8 +2401,13 @@ small { font-size: 12px; color: var(--muted); }
 /* Maçta sesli sohbet şeridi (js/play-voice.js) */
 .play-voice { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 0; flex-wrap: wrap; }
 .play-voice:empty { display: none; }
-.play-voice-btn { height: 32px; padding: 0 12px; border: 0; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 700;
+.play-voice-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 700;
   color: var(--text); background: rgba(255, 255, 255, 0.1); cursor: pointer; }
+.play-voice-btn .pv-ic { position: relative; display: inline-grid; place-items: center; }
+.play-voice-btn .pv-ic em { position: absolute; top: -7px; right: -9px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; background: #d62839; color: #fff;
+  font-size: 10px; font-style: normal; font-weight: 800; line-height: 16px; text-align: center; }
+.play-voice-btn.is-end .pv-tx { display: none; }
+.play-voice-btn.is-muted { color: #ff9a9a; }
 .play-voice-btn.is-on { background: rgba(46, 204, 113, 0.22); color: #8ff0b8; }
 .play-voice-btn.is-end { width: 32px; padding: 0; background: rgba(255, 80, 80, 0.2); color: #ff9a9a; }
 .play-voice-btn.is-invite { background: linear-gradient(90deg, #2ecc71, #1fa85a); color: #fff; animation: bg-pulse-btn 0.9s ease-in-out infinite alternate; }
@@ -2462,7 +2500,6 @@ small { font-size: 12px; color: var(--muted); }
 .play-screen.is-landscape .play-voice { position: absolute; z-index: 2; left: 8px; top: 142px; width: 104px; display: flex; flex-direction: column; gap: 5px; }
 .play-screen.is-landscape .play-voice-note { font-size: 10.5px; text-align: center; }
 .play-voice-btn.is-off { opacity: 0.6; }
-.play-screen.is-landscape .play-voice-btn { width: 100%; height: 28px; padding: 0 6px; font-size: 10.5px; justify-content: center; }
 /* Tavlada "Pes et" ekranda değil, Ayarlar panelinde (Oyundan çık) */
 .play-screen.is-landscape .play-resign { display: none; }
 .play-screen.is-landscape .play-arena { position: absolute; inset: 28px 0 6px; min-height: 0; margin: 0; display: block; container-type: size; }
@@ -2692,10 +2729,255 @@ small { font-size: 12px; color: var(--muted); }
 /* Tahta sol tarafın tamamını kaplar: tam yükseklik, genişlik sağ sütun dışında kalan her yer
    (tahta motoru her orana kendini ölçer; çok geniş ekranda en fazla 2,1 kat geniş olur, ortalanır) */
 .play-screen.is-landscape .bg-stage { width: min(100cqw - 128px, 210cqh); height: 100cqh; justify-self: center; }
-.play-screen.is-landscape .bg-side.is-right { grid-column: 2; justify-content: center; gap: 4px; padding: 0 0 78px; }
+.play-screen.is-landscape .bg-side.is-right { grid-column: 2; justify-content: center; gap: 4px; padding: 122px 0 160px; }
 .bg-tools { display: flex; gap: 6px; }
 .play-screen.is-landscape .bg-tools .bg-undo,
 .play-screen.is-landscape .bg-tools .bg-settings { width: 52px; height: 54px; padding: 0; border-radius: 14px; font-size: 10.5px; justify-content: center; gap: 2px; }
 .play-screen.is-landscape .bg-tools .bg-undo span,
 .play-screen.is-landscape .bg-tools .bg-settings span { font-size: 20px; }
-.play-screen.is-landscape .play-voice { left: auto; right: 8px; width: 108px; top: calc(50% + 10px); }
+/* Sağ sütun yukarıdan aşağıya: rakip kartı → küçük ⚙ (sağa yaslı) → Geri al + yol → mesaj/ses → benim kartım.
+   Rakip kartı ~102 px, benim kartım ~86 px; aradaki boşluk dar telefonda ~210 px. */
+.play-screen.is-landscape .bg-gear { position: absolute; top: 84px; right: 8px; width: 34px; height: 34px; }
+.play-screen.is-landscape .bg-gear .icon { width: 18px; height: 18px; }
+
+/* Tavla (yatay): mesaj + sesli sohbet sağ sütunda, ahşap yuvarlak tuş (Batak'taki .kit-btn ile aynı malzeme), altında kısa yazı */
+.play-screen.is-landscape .play-voice { left: auto; right: 4px; width: 112px; top: auto; bottom: 98px; flex-direction: row; flex-wrap: nowrap; justify-content: center; align-items: flex-start; gap: 10px; }
+.play-screen.is-landscape .play-voice-btn { flex-direction: column; gap: 3px; width: auto; height: auto; padding: 0; background: none; color: #f6ecd6; font-size: 10px; font-weight: 700; }
+.play-screen.is-landscape .play-voice-btn .pv-ic { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #d8a845; color: #f6ecd6;
+  background: radial-gradient(circle at 35% 28%, #7a4a2c 0%, #5b3620 45%, #2e180b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.35), inset 0 -3px 6px rgba(0, 0, 0, 0.45), 0 3px 0 #1d0f06, 0 6px 12px rgba(0, 0, 0, 0.35); transition: transform 0.08s ease; }
+.play-screen.is-landscape .play-voice-btn:active .pv-ic { transform: translateY(2px); }
+.play-screen.is-landscape .play-voice-btn .pv-ic .icon { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.5)); }
+.play-screen.is-landscape .play-voice-btn .pv-ic em { top: -4px; right: -4px; border: 1.5px solid #f6ecd6; }
+.play-screen.is-landscape .play-voice-btn.is-off { opacity: 1; }
+.play-screen.is-landscape .play-voice-btn.is-off .pv-ic { color: rgba(246, 236, 214, 0.55); }
+.play-screen.is-landscape .play-voice-btn.is-on .pv-ic { border-color: #5fd38a; box-shadow: 0 0 0 3px rgba(95, 211, 138, 0.35), inset 0 -3px 6px rgba(0, 0, 0, 0.45), 0 3px 0 #1d0f06; }
+.play-screen.is-landscape .play-voice-btn.is-muted .pv-ic { color: #ff9a9a; }
+.play-screen.is-landscape .play-voice-btn.is-end .pv-ic { width: 28px; height: 28px; border-color: #c0504f; }
+.play-screen.is-landscape .play-voice-btn .pv-tx { max-width: 54px; text-align: center; line-height: 1.1; }
+.play-screen.is-landscape .play-voice-note { position: absolute; bottom: calc(100% + 4px); left: 0; right: 0; }
+.play-screen.is-landscape .play-voice-btn.is-invite { animation: none; }
+.play-screen.is-landscape .play-voice-btn.is-invite .pv-ic { animation: kit-invite 1.2s ease-in-out infinite; }
+
+/* ─── Kendi masasını dik ekranda tam çizen oyunlar (Ludo, Batak, Kelime) ───
+   play.js `is-portrait-own` verir: üst başlık gizlenir, oyun ekranı kaplar. Ortak parçalar js/games/table-kit.js. */
+html:has(.play-screen.is-portrait-own), html:has(.play-screen.is-portrait-own) body { overflow: hidden; }
+.play-screen.is-portrait-own { position: absolute; inset: 0; z-index: 60; touch-action: none; overscroll-behavior: none; background: #22126b; }
+.play-screen.is-portrait-own .play-arena { position: absolute; inset: 0; }
+.kit-top { z-index: 4; }
+.kit-seat { position: absolute; display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 4px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, rgba(30, 14, 80, 0.92), rgba(16, 6, 46, 0.92)); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); color: #fff; text-align: left;
+  max-width: 48vw; pointer-events: auto; }
+.kit-seat.is-turn { border-color: var(--accent, #34d399); box-shadow: 0 0 0 2px var(--accent, #34d399), 0 6px 18px rgba(0, 0, 0, 0.4); }
+.kit-seat .kit-avatar { position: relative; flex: none; }
+.kit-seat .kit-avatar .avatar-sm { width: 40px; height: 40px; border: 2px solid var(--accent, rgba(255, 255, 255, 0.5)); }
+.kit-seat-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.kit-seat-info b { font-size: 12.5px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kit-bubble { top: auto; bottom: calc(100% + 6px); left: 10px; transform: none; }
+/* Ludo */
+.lu-host { position: absolute; inset: 0; }
+.lu-table { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.lu-table .lu-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lu-seat.is-right { flex-direction: row-reverse; text-align: right; padding: 4px 4px 4px 10px; }
+.lu-seat.is-right .kit-seat-info { align-items: flex-end; }
+.lu-home { display: inline-flex; align-items: center; gap: 3px; height: 17px; padding: 0 6px; border-radius: 9px; font-size: 10.5px; font-style: normal; font-weight: 800;
+  background: color-mix(in srgb, var(--c) 35%, rgba(0, 0, 0, 0.4)); border: 1px solid color-mix(in srgb, var(--c) 70%, #fff); }
+.lu-status { position: absolute; left: 10px; right: 10px; margin: 0; text-align: center; font-size: 13.5px; color: rgba(255, 255, 255, 0.92); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.lu-dot { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); }
+.lu-hint { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 12px; background: rgba(14, 26, 60, 0.85); border: 1px solid rgba(140, 200, 255, 0.5);
+  font-size: 12px; font-weight: 700; color: #e6f2ff; white-space: nowrap; animation: lu-hint 1.6s ease-in-out infinite; pointer-events: none; }
+@keyframes lu-hint { 50% { transform: translateX(-50%) translateY(-3px); } }
+
+/* Batak (js/games/batak.js): masa <canvas> (batak-board.js), üstünde HTML katı */
+.bt-host { position: absolute; inset: 0; }
+.bt-table { position: absolute; inset: 0; overflow: hidden; background: #0f4a2a; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.bt-table .bt-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bt-seat { flex-direction: column; padding: 6px 4px; gap: 3px; text-align: center; }
+.bt-seat .kit-seat-info { align-items: center; }
+.bt-seat .okx-tags { justify-content: center; flex-wrap: wrap; }
+.bt-seat.pos-0 { flex-direction: row; padding: 3px 10px 3px 3px; text-align: left; background: rgba(10, 22, 14, 0.82); border-color: rgba(255, 255, 255, 0.16); }
+.bt-seat.pos-0 .kit-seat-info { align-items: flex-start; }
+.bt-seat.pos-0 .kit-avatar .avatar-sm { width: 32px; height: 32px; }
+/* Rakipler: kutu yok (örnek 101/Batak salonları gibi) — büyük avatar, altında koyu isim plakası, rozetler.
+   Kartlarının yelpazesi avatarın arkasından masaya doğru açılır (canvas'ta, batak-board.js drawBacks). */
+.bt-seat:not(.pos-0) { background: none; border: 0; box-shadow: none; padding: 0; gap: 0; }
+.bt-seat:not(.pos-0) .kit-avatar .avatar-sm { width: 52px; height: 52px; border: 3px solid #f3d27a; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); }
+.bt-seat:not(.pos-0) .kit-seat-info { margin-top: -8px; padding: 4px 8px 5px; max-width: 100%; border-radius: 10px; background: rgba(10, 22, 14, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35); position: relative; }
+.bt-seat:not(.pos-0) .kit-seat-info b { font-size: 12px; max-width: 86px; }
+.bt-seat:not(.pos-0).is-turn { box-shadow: none; }
+.bt-seat:not(.pos-0).is-turn .kit-avatar .avatar-sm { border-color: var(--accent, #34d399); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.45), 0 0 18px rgba(52, 211, 153, 0.7); }
+.bt-seat .okx-bot { font-size: 9.5px; }
+.bt-tag { display: inline-flex; align-items: center; height: 17px; padding: 0 6px; border-radius: 8px; font-size: 10.5px; font-style: normal; font-weight: 800; background: rgba(255, 255, 255, 0.14); }
+.bt-tag.is-bid { background: linear-gradient(180deg, #ffcf4d, #e09400); color: #3a2400; }
+.bt-tag.is-pass { background: rgba(0, 0, 0, 0.35); color: #cfcfcf; }
+.bt-tag.is-tricks { background: linear-gradient(180deg, #4f8df5, #2357c4); }
+.bt-tag.is-score { background: rgba(52, 211, 153, 0.3); border: 1px solid rgba(52, 211, 153, 0.6); }
+.bt-tag.is-score.is-neg { background: rgba(239, 68, 68, 0.3); border-color: rgba(239, 68, 68, 0.7); }
+.bt-info { position: absolute; left: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.bt-suit { font-size: 1.15em; line-height: 1; color: #111; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
+.bt-suit.is-red { color: #e11d2e; }
+.bt-trump { background: linear-gradient(180deg, #fff7e0, #ffe39a) !important; color: #3a2400 !important; }
+.bt-status { position: absolute; left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+/* ─── Ahşap masa tuşları (table-kit.js settingsButton / seatActions; Batak'tan başlayarak) ───
+   Malzeme: kart masasının ceviz kenarı + pirinç perçin. Emoji yok, çizgi ikon. */
+.kit-btn { --wood: #5b3620; --wood-dark: #2e180b; --brass: #d8a845; position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0;
+  border-radius: 50%; border: 2px solid var(--brass); color: #f6ecd6; cursor: pointer; pointer-events: auto;
+  background: radial-gradient(circle at 35% 28%, #7a4a2c 0%, var(--wood) 45%, var(--wood-dark) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.35), inset 0 -3px 6px rgba(0, 0, 0, 0.45), 0 3px 0 #1d0f06, 0 6px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 0.08s ease, box-shadow 0.08s ease; }
+.kit-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.3), inset 0 -2px 5px rgba(0, 0, 0, 0.5), 0 1px 0 #1d0f06; }
+.kit-btn:focus-visible { outline: 2px solid #fff3c4; outline-offset: 2px; }
+.kit-btn .icon { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.5)); }
+.kit-btn em { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #d62839; color: #fff;
+  font-size: 10.5px; font-style: normal; font-weight: 800; line-height: 18px; border: 1.5px solid #f6ecd6; }
+.kit-btn.is-idle { color: rgba(246, 236, 214, 0.55); }
+.kit-btn.is-live { border-color: #5fd38a; box-shadow: 0 0 0 3px rgba(95, 211, 138, 0.35), inset 0 -3px 6px rgba(0, 0, 0, 0.45), 0 3px 0 #1d0f06; }
+.kit-btn.is-muted { color: #ff9a9a; }
+.kit-btn.is-invite { animation: kit-invite 1.2s ease-in-out infinite; }
+.kit-btn.is-wait { opacity: 0.7; }
+@keyframes kit-invite { 50% { box-shadow: 0 0 0 6px rgba(216, 168, 69, 0.45), 0 3px 0 #1d0f06; } }
+.kit-settings { z-index: 4; }
+.kit-actions { position: absolute; display: flex; gap: 8px; z-index: 3; }
+.kit-corner .kit-btn { width: 38px; height: 38px; }
+.kit-corner .okx-top-right { gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .kit-btn.is-invite { animation: none; } }
+
+/* Batak ihale / koz şeridi: elin hemen üstünde, ceviz tepsi içinde fildişi pullar */
+.bt-strip { position: absolute; left: 8px; right: 8px; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 8px; border-radius: 14px; z-index: 5; pointer-events: auto;
+  background: linear-gradient(180deg, #5b3620, #3a2012); border: 1.5px solid #d8a845; box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.3), 0 6px 16px rgba(0, 0, 0, 0.4);
+  animation: bt-strip-in 0.16s ease-out; }
+@keyframes bt-strip-in { from { transform: translateY(8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bt-strip { animation: none; } }
+.bt-strip-label { flex: none; display: flex; flex-direction: column; align-items: center; color: #f3d48a; font-size: 12px; font-weight: 800; line-height: 1.1; }
+.bt-strip-label small { font-size: 15px; color: #fff3d6; }
+.bt-chips { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 4px; padding: 2px 0; }
+.bt-chips.is-suits { justify-content: space-around; }
+.bt-chip { flex: 1 1 0; min-width: 0; max-width: 38px; aspect-ratio: 1; height: auto; border-radius: 50%; padding: 0; border: 2px dashed rgba(90, 55, 20, 0.45); cursor: pointer;
+  background: radial-gradient(circle at 40% 30%, #fffaf0, #efe2c4 70%, #d9c59a); color: #2a1a0c; font-size: 15px; font-weight: 900;
+  box-shadow: 0 0 0 2px #f6ecd6, 0 3px 0 #8a6a3a, 0 4px 6px rgba(0, 0, 0, 0.35); }
+.bt-chip:active { transform: translateY(2px); box-shadow: 0 0 0 2px #f6ecd6, 0 1px 0 #8a6a3a; }
+.bt-chip:focus-visible { outline: 2px solid #fff3c4; outline-offset: 3px; }
+.bt-chip.is-suit { flex: none; width: 44px; max-width: none; font-size: 26px; line-height: 1; }
+.bt-chip.is-suit.is-red { color: #c81e2e; }
+.bt-chip.is-pass { flex: none; max-width: none; aspect-ratio: auto; width: auto; height: 34px; padding: 0 13px; border-radius: 17px; border: 0; color: #fff; font-size: 14px;
+  background: linear-gradient(180deg, #b8343a, #7c1a1f); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #4a0d10; }
+@keyframes bt-pop { from { transform: translateX(-50%) scale(0.9); opacity: 0; } }
+.bt-summary { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); width: min(92%, 340px); padding: 12px 14px; border-radius: 18px; z-index: 6; pointer-events: auto; cursor: pointer;
+  background: rgba(10, 6, 30, 0.94); border: 1px solid rgba(255, 207, 77, 0.5); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55); animation: bt-pop 0.2s ease-out; }
+.bt-summary h3 { margin: 0; font-size: 14px; }
+.bt-summary-strip { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 12px; white-space: nowrap; font-size: 12.5px; font-weight: 800;
+  background: rgba(10, 6, 30, 0.88); border: 1px solid rgba(255, 207, 77, 0.5); z-index: 4; }
+.bt-summary p { margin: 4px 0 8px; font-size: 12px; color: #d9d2f5; }
+.bt-summary table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.bt-summary td { padding: 4px 2px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.bt-summary td:not(:first-child) { text-align: right; }
+.bt-summary tr.is-me td { color: #fde047; }
+.bt-summary .is-neg { color: #f87171; }
+.bt-summary .is-pos { color: #34d399; }
+
+/* Kelime Yarışı (js/games/wordconnect.js): manzara, bulmaca kutuları, harf çarkı */
+.wc-host { position: absolute; inset: 0; }
+.wc-table { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; }
+.wc-sky { position: absolute; inset: 0; background: linear-gradient(180deg, #4aa8ff 0%, #8fd0ff 45%, #d6f1ff 62%, #bfe9c0 100%); }
+.wc-sky::before, .wc-sky::after { content: ''; position: absolute; border-radius: 50px; background: rgba(255, 255, 255, 0.85); filter: blur(1px); }
+.wc-sky::before { width: 120px; height: 34px; left: 8%; top: 17%; box-shadow: 40px -14px 0 4px rgba(255, 255, 255, 0.85); }
+.wc-sky::after { width: 90px; height: 26px; right: 10%; top: 26%; box-shadow: 30px -10px 0 2px rgba(255, 255, 255, 0.8); }
+.wc-hills { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 42%; }
+.wc-layer { display: flex; flex-direction: column; align-items: center; color: #fff; }
+.wc-layer .kit-top { position: relative; flex: none; width: 100%; }
+.wc-players { position: relative; flex: none; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 8px; }
+.wc-seat { position: relative; max-width: 40%; }
+.wc-seat.is-rival { flex-direction: row-reverse; text-align: right; padding: 4px 4px 4px 10px; }
+.wc-seat.is-rival .kit-seat-info { align-items: flex-end; }
+.wc-seat .wc-score, .wc-score { display: inline-grid; place-items: center; min-width: 30px; height: 20px; padding: 0 7px; border-radius: 10px; font-size: 13px; font-style: normal; font-weight: 900; background: #2f80ff; }
+.wc-seat .wc-score.is-rival, .wc-score.is-rival { background: #ff8a1f; }
+.wc-clock b { display: block; min-width: 64px; padding: 6px 10px; border-radius: 14px; text-align: center; font-size: 20px; font-weight: 900; background: rgba(10, 30, 80, 0.75);
+  border: 2px solid rgba(255, 255, 255, 0.6); font-variant-numeric: tabular-nums; }
+.wc-clock b.is-low { background: #d92d3a; animation: okx-pulse 0.8s ease-in-out infinite; }
+.wc-board { position: relative; flex: none; width: 100%; display: grid; place-items: center; }
+.wc-grid { position: relative; }
+.wc-cell { position: absolute; width: calc(var(--cell) - var(--gap)); height: calc(var(--cell) - var(--gap)); display: grid; place-items: center; border-radius: 8px;
+  font-style: normal; font-weight: 900; font-size: calc(var(--cell) * 0.55); color: #fff; background: rgba(235, 244, 255, 0.92); border: 2px solid #fff;
+  box-shadow: 0 3px 0 rgba(20, 60, 120, 0.25); transition: background 0.25s; }
+.wc-cell.is-open { background: var(--fill, #6b7aa6); border-color: rgba(255, 255, 255, 0.95); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); animation: wc-open 0.35s ease-out; }
+.wc-cell.is-missed { background: #8b93a8; opacity: 0.85; }
+.wc-cell.is-flash { animation: wc-flash 0.9s ease-out; }
+@keyframes wc-open { from { transform: scale(0.5) rotateX(90deg); } }
+@keyframes wc-flash { 30% { transform: scale(1.18); box-shadow: 0 0 18px rgba(255, 255, 255, 0.95); } }
+.wc-word { flex: none; min-width: 60px; height: 38px; margin: 6px 0; padding: 0 16px; border-radius: 19px; display: grid; place-items: center; font-size: 22px; font-weight: 900;
+  letter-spacing: 0.06em; color: #fff; background: transparent; transition: background 0.15s; }
+.wc-word.is-on { background: #2f6fe0; box-shadow: 0 4px 12px rgba(20, 50, 120, 0.35); }
+.wc-word.is-shake { background: #d92d3a; animation: wc-shake 0.4s; }
+@keyframes wc-shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.wc-bottom { position: relative; flex: 1; width: 100%; display: flex; align-items: flex-start; justify-content: center; }
+.wc-bonus { position: absolute; left: 12px; top: 10px; padding: 5px 10px; border-radius: 14px; background: rgba(255, 255, 255, 0.85); color: #b7791f; font-weight: 900; font-size: 14px; }
+.wc-wheel { position: relative; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffffff, #e9eef8); box-shadow: 0 10px 30px rgba(0, 40, 0, 0.35), inset 0 -6px 0 rgba(0, 0, 0, 0.06);
+  pointer-events: auto; touch-action: none; }
+.wc-line { position: absolute; inset: 0; pointer-events: none; }
+.wc-line polyline { fill: none; stroke: #2f6fe0; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+.wc-letter { position: absolute; width: var(--size); height: var(--size); transform: translate(-50%, -50%); display: grid; place-items: center; border-radius: 50%;
+  font-size: calc(var(--size) * 0.56); font-weight: 900; color: #1d3a7a; pointer-events: none; transition: background 0.12s, color 0.12s, transform 0.12s; }
+.wc-letter.is-on { background: #2f6fe0; color: #fff; transform: translate(-50%, -50%) scale(1.08); }
+.wc-shuffle { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; transform: translate(-50%, -50%); border: 0; border-radius: 50%; background: rgba(47, 111, 224, 0.12);
+  font-size: 20px; pointer-events: auto; }
+
+/* 8 Top Bilardo (js/games/billiards.js): masa <canvas> (billiards-board.js), üstünde HTML katı */
+.bi-host { height: 100%; }
+.bi-table.okx { position: relative; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(120% 100% at 50% 45%, #2a2f3a 0%, #15171d 60%, #0b0c10 100%); }
+.bi-table .bi-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bi-players { position: absolute; left: 50%; top: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; pointer-events: none; z-index: 5; }
+.bi-seat { position: relative; pointer-events: auto; padding: 3px 10px 3px 3px; }
+.bi-seat.is-rival { flex-direction: row-reverse; padding: 3px 3px 3px 10px; }
+.bi-seat.is-rival .kit-seat-info { align-items: flex-end; }
+.bi-seat .kit-avatar .avatar-sm { width: 32px; height: 32px; }
+.bi-seat .okx-tags { flex-wrap: nowrap; }
+.bi-vs { font-weight: 900; font-size: 12px; color: #fde047; text-shadow: 0 1px 3px #000; }
+.bi-group { display: inline-flex; gap: 2px; }
+.bi-group.is-open { font-size: 10px; font-weight: 800; color: #cbd5e1; }
+.bi-mini { position: relative; display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; font-style: normal; overflow: hidden;
+  background: var(--c); box-shadow: inset -2px -2px 3px rgba(0, 0, 0, 0.4), inset 1px 1px 2px rgba(255, 255, 255, 0.5); }
+.bi-mini.is-stripe { background: linear-gradient(180deg, #f6f3ea 0 24%, var(--c) 24% 76%, #f6f3ea 76%); }
+.bi-mini b { display: grid; place-items: center; width: 9px; height: 9px; border-radius: 50%; background: #fff; color: #111; font-size: 6.5px; font-weight: 900; line-height: 1; }
+.bi-mini.is-gone { opacity: 0.25; filter: grayscale(1); }
+.bi-spin { position: relative; width: 30px; height: 30px; border: 0; border-radius: 50%; padding: 0; margin-left: 4px;
+  background: radial-gradient(circle at 38% 32%, #ffffff, #d7d7d0 70%, #a9a9a2); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+.bi-spin i, .bi-spin-ball i { position: absolute; width: 22%; height: 22%; border-radius: 50%; background: #e11d2e; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); }
+.bi-status { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); margin: 0; padding: 4px 12px; border-radius: 12px; max-width: 70%; text-align: center;
+  font-size: 11.5px; color: #fff; background: rgba(5, 8, 20, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bi-spin-panel { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); pointer-events: auto; }
+.bi-spin-card { width: 230px; padding: 12px; border-radius: 18px; text-align: center; background: linear-gradient(180deg, #23124f, #120830); border: 1px solid rgba(205, 175, 255, 0.4); }
+.bi-spin-card h3 { margin: 0; font-size: 15px; }
+.bi-spin-card p, .bi-spin-card small { display: block; margin: 2px 0 8px; font-size: 11px; color: #cbd5e1; }
+.bi-spin-ball { position: relative; width: 120px; height: 120px; margin: 0 auto 6px; border-radius: 50%; cursor: crosshair;
+  background: radial-gradient(circle at 38% 32%, #ffffff, #dcdcd4 65%, #a3a39b); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); }
+.bi-spin-ball::before, .bi-spin-ball::after { content: ''; position: absolute; background: rgba(0, 0, 0, 0.12); }
+.bi-spin-ball::before { left: 50%; top: 10%; bottom: 10%; width: 1px; }
+.bi-spin-ball::after { top: 50%; left: 10%; right: 10%; height: 1px; }
+.bi-spin-actions { display: flex; gap: 8px; justify-content: center; }
+/* Kendi masasını çizen yatay oyunlar (Okey, Bilardo): tavlanın "üstte 28 px durum satırı" kuralı uygulanmasın,
+   yoksa masa 28 px aşağı kayıp alttan taşar */
+.play-screen.is-landscape.is-own .play-arena { inset: auto; top: 0; }
+
+/* Ad satırı: seviye çipi · VIP çipi · isim (tek satır, isim kısalır, çipler kısalmaz) */
+.seat-name { display: flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; min-width: 0; height: 16px; }
+.seat-name .uname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 600; }
+.seat-name .name-badge { flex: none; font-size: 11px; }
+.lv-chip, .vip-chip {
+  flex: none; display: inline-grid; place-items: center;
+  height: 13px; min-width: 16px; padding: 0 3px; border-radius: 4px;
+  font-size: 9px; font-weight: 800; line-height: 1; color: #fff; font-style: normal;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.2px;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+/* Seviye kademeleri: yeşil → mavi → mor → turuncu → kırmızı → altın */
+.lv-t1 { background: linear-gradient(180deg, #5fd08a, #2f9e5c); }
+.lv-t2 { background: linear-gradient(180deg, #57b6ff, #2a77d9); }
+.lv-t3 { background: linear-gradient(180deg, #a98bff, #6a45e0); }
+.lv-t4 { background: linear-gradient(180deg, #ffad5c, #e2681d); }
+.lv-t5 { background: linear-gradient(180deg, #ff6f8a, #d62f55); }
+.lv-t6 { background: linear-gradient(180deg, #ffe08a, #d49a1a); color: #4a2a00; }
+.vip-chip { border-radius: 7px 2px 7px 2px; background: linear-gradient(180deg, #4b3a12, #2a1f08); color: #ffd36b; box-shadow: inset 0 0 0 1px rgba(255, 211, 107, 0.6); }
+.vip-t4, .vip-t5 { background: linear-gradient(180deg, #7a4cff, #3b1c9e); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 211, 107, 0.8); }
+.vip-t6, .vip-t7 { background: linear-gradient(180deg, #ffd36b, #c98a12); color: #3a2000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6); }

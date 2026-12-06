@@ -25,7 +25,7 @@ olmak zorundadır (`legal_steps`).
 """
 import random
 
-from app.games.base import CONTINUE, GameEngine, InvalidMove, Outcome
+from app.games.base import CONTINUE, GameEngine, InvalidMove, Outcome, SECURE_RNG
 
 CHECKERS = 15
 # Süresi dolan oyuncunun hamlesi otomatik oynanır; üst üste bu kadar tur hiç oynamayan hükmen kaybeder
@@ -315,7 +315,7 @@ class Backgammon(GameEngine):
         return CONTINUE
 
     def apply(self, state: dict, seat: int, move, rng: random.Random | None = None) -> Outcome:
-        rng = rng or random.Random()
+        rng = rng or SECURE_RNG
         if seat in (0, 1):
             state.setdefault("idle", [0, 0])[seat] = 0          # oyuncu kendisi oynadı: başında
         if state["phase"] == "opening":
@@ -364,7 +364,7 @@ class Backgammon(GameEngine):
         oynanır: zar atılır, bot mantığıyla hamleler yapılır, sıra geçer. Üst üste MAX_IDLE_TURNS tur
         hiç oynamayan oyunu bırakmış sayılır ve hükmen kaybeder.
         """
-        rng = random.SystemRandom()          # zar yine sunucuda atılır
+        rng = SECURE_RNG          # zar yine sunucuda atılır
         idle = state.setdefault("idle", [0, 0])
         if state["phase"] == "opening":
             late = self.to_move(state)

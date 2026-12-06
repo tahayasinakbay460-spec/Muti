@@ -1,0 +1,12 @@
+{
+  "name": "muti-e2e",
+  "private": true,
+  "description": "Uçtan uca (tarayıcı) testleri: gerçek backend + gerçek sayfa, Playwright ile.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

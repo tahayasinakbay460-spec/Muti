@@ -10,7 +10,7 @@
 //
 // NEDEN AYRI MOTOR? Oyun ekranı (play.js) her durumda kendi HTML'ini yeniden kurar. Tahta ise kalıcı bir
 // <canvas>'tır: her çizimde yeni yerine taşınır (silinmez), pullar kaybolup yeniden çıkmaz, kayarak gider.
-import { esc, openSheet, toast } from '../ui.js';
+import { esc, icon, openSheet, toast } from '../ui.js';
 import { openReportSheet } from '../screens/report.js';
 import { createBoard, laneCenter } from './backgammon-board.js';
 import { soundOn, toggleSound, unlock } from './sound.js';
@@ -48,10 +48,11 @@ function render(match, { canMove }) {
       <!-- Sağ sütun: üstte rakip kartı, altta benim kartım (play.js çizer); ortada bu tuşlar,
            altlarında mesaj + sesli sohbet. Sol taraf tamamen tahtanın. -->
       <div class="bg-side is-right">
+        <!-- Ayarlar (ses, yardımlı/yardımsız, şikâyet, oyundan çık) rakip kartının altında küçük yuvarlak tuş;
+             Geri al ortada tek başına (kullanıcı: ikisi yan yana durmasın, karışıyor) -->
+        <button class="kit-btn bg-gear" data-bg-settings aria-label="Ayarlar">${icon('settings', 20)}</button>
         <div class="bg-tools">
           <button class="bg-undo ${undo ? 'is-ready' : ''}" data-bg-undo ${undo ? '' : 'disabled'}><span>↶</span>Geri al</button>
-          <!-- Ses, yardımlı/yardımsız, şikâyet ve oyundan çık bu panelde (ekranda yer kalsın diye) -->
-          <button class="bg-settings" data-bg-settings aria-label="Ayarlar"><span>⚙️</span>Ayarlar</button>
         </div>
         <span class="bg-pips">Yol <b>${s.pips[me]}</b> · <b>${s.pips[1 - me]}</b></span>
       </div>

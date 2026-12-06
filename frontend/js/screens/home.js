@@ -15,17 +15,19 @@ import { maybeShowCheckin } from './tasks.js';
 // Oyun vitrini. `inRoom`: bugün oda içinden oynanabilenler; diğerleri yalnızca görsel ("Yakında").
 // DEMO: oyun görselleri renk + emoji; kendi oyun görsellerimiz gelince `art-*` sınıfları görsel olur.
 const GAMES = [
-  { id: 'roulette', name: 'Rulet', emoji: '🎡', inRoom: true },
   { id: 'connect4', name: 'Dört Bağla', emoji: '🔴', quick: true, tag: 'Hızlı oyna' },
   { id: 'rps', name: 'Taş Kağıt Makas', emoji: '✂️', quick: true, tag: 'Hızlı oyna' },
-  { id: 'ludo', name: 'Ludo', emoji: '🏁' },
+  { id: 'ludo', name: 'Ludo', emoji: '🎲', quick: true, tag: 'Hızlı oyna' },
   { id: 'okey101', name: '101 Okey', emoji: '🀄', quick: true, tag: 'Hızlı oyna' },
   { id: 'backgammon', name: 'Tavla', emoji: '🎲', quick: true, tag: 'Hızlı oyna' },
+  { id: 'batak', name: 'Batak', emoji: '♠️', quick: true, tag: 'Hızlı oyna' },
+  { id: 'billiards', name: 'Bilardo', emoji: '🎱', quick: true, tag: 'Hızlı oyna' },
+  { id: 'wordconnect', name: 'Kelime Yarışı', emoji: '🔤', quick: true, tag: 'Hızlı oyna' },
+  { id: 'roulette', name: 'Rulet', emoji: '🎡', inRoom: true },
   { id: 'domino', name: 'Domino', emoji: '🁣' },
   { id: 'uno', name: 'UNO', emoji: '🃏' },
   { id: 'chess', name: 'Satranç', emoji: '♟️' },
   { id: 'carrom', name: 'Carrom', emoji: '🥏' },
-  { id: 'billiards', name: 'Bilardo', emoji: '🎱' },
   { id: 'draw', name: 'Çiz Tahmin Et', emoji: '🎨' },
   { id: 'werewolf', name: 'Kurt Adam', emoji: '🐺' },
   { id: 'mines', name: 'Mayın Tarlası', emoji: '💣' },

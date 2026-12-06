@@ -43,7 +43,7 @@ Tek el oynanır: en düşük puan kazanır (eşitlik = berabere).
 import random
 from collections import Counter
 
-from app.games.base import CONTINUE, GameEngine, InvalidMove, Outcome
+from app.games.base import CONTINUE, GameEngine, InvalidMove, Outcome, SECURE_RNG
 
 COLORS = 4
 TOP = 13
@@ -575,7 +575,7 @@ class Okey101(GameEngine):
         kez olursa oyuncu `away` listesine yazılır; maç yöneticisi onun yerine bot oturtur."""
         seat = state["turn"]
         idle = state["idle"][seat] + 1
-        rng = random.Random()
+        rng = SECURE_RNG
         if state["taken"] is not None and state["taken"] in state["hands"][seat]:
             self._untake(state, seat, {})
         if state["phase"] == "draw":
