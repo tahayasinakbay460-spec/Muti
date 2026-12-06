@@ -5,10 +5,11 @@
 // olay listesindeki anlarda sesleri çalar. Böylece iki oyuncunun ekranında toplar aynı yere gider.
 //
 // OYNAMA:
-//   - Nişan: masaya dokun ve sürükle → isteka beyazdan o yöne bakar; kılavuz çizgisi ilk çarpacağı topu
-//     (hayalet top) ve topların gideceği yönü gösterir. Hedef kendi topun değilse hayalet top kırmızı.
-//   - Güç: soldaki çubuğu aşağı çek, bırakınca vurur (çekme miktarı = güç). Yukarıya geri götürüp
-//     bırakırsan vuruş iptal.
+//   - Nişan: masaya kısa dokun → isteka o yöne döner; masada sürükle → nişan parmakla birlikte YAVAŞ döner
+//     (ince ayar). Kılavuz çizgisi ilk çarpacağı topu (hayalet top) ve topların gideceği yönü gösterir.
+//     Hedef kendi topun değilse hayalet top kırmızı.
+//   - Vuruş: istekayı (ya da beyazı) tutup geriye çek, bırakınca vurur; çekme miktarı = güç (isteka parmağı
+//     izler). Geri getirip bırakırsan vuruş iptal.
 //   - Top elde: beyazı tutup istediğin yere sürükle (açılışta yalnızca sol çizginin gerisine).
 import { BALL_COLORS, RES, paintBall, paintBallShadow, paintCue, paintTable } from './billiards-textures.js';
 import { billiardSounds } from './sound.js';
@@ -20,26 +21,30 @@ const loadPixi = () => (pixiLoading ||= import(PIXI_URL));
 export const TABLE = { w: 2540, h: 1270, r: 28.5 };
 const FPS = 30;
 const STRIKE_MS = 160;
+const LOCAL_STRIKE_MS = 90;          // bırakınca isteka beyaza bu sürede ilerler (sunucu cevabını beklemeden)
+const AIM_FINE = 0.4;                // sürükleyerek nişan: parmağın döndüğü açının bu kadarı (ince ayar)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ── Ölçüler ────────────────────────────────────────────────────────────────
-// Yatay ekran: üstte oyuncu şeridi, solda güç çubuğu, sağda sokulan toplar rayı, ortada masa.
+// Yatay ekran: üstte oyuncu şeridi (masayla arasında boşluk: üst cepler net görünsün), sağda sokulan
+// toplar rayı, ortada masa. Güç çubuğu yok: güç istekayı geri çekerek verilir.
 export function billiardsLayout(W, H) {
-  const top = Math.max(50, Math.min(64, H * 0.15));
-  const left = 58;
-  const right = 46;
+  const top = Math.max(46, Math.min(58, H * 0.14));
+  const gap = 10;
+  const left = 14;
+  const right = 44;
   const availW = W - left - right - 6;
-  const availH = H - top - 6;
+  const availH = H - top - gap - 8;
   const pw = Math.max(200, Math.min(availW / 1.085, availH / 0.585));
   const rail = pw * 0.0425;
   const ph = pw / 2;
   const ox = left + (availW - pw * 1.085) / 2;
-  const oy = top + (availH - pw * 0.585) / 2;
+  const oy = top + gap + (availH - pw * 0.585) / 2;
   const T = { x: ox + rail, y: oy + rail, w: pw, h: ph };
   const k = pw / TABLE.w;
   return {
     W, H, top, T, rail, k, ball: TABLE.r * 2 * k,
-    power: { x: 12, y: oy + 4, w: 34, h: ph + rail * 2 - 8 },
+    pull: pw * 0.24,                 // tam güç için istekanın geri çekileceği mesafe (px)
     rack: { x: ox + pw * 1.085 + 8, y: oy + 4, w: 30, h: ph + rail * 2 - 8 },
   };
 }
@@ -118,6 +123,7 @@ class BilliardsBoard {
     this.cuePlace = null;           // top eldeyken beyazın konduğu yer (mm)
     this.placeOk = true;
     this.myTurn = false;
+    this.strike = null;             // bıraktım, sunucu vuruşu henüz göndermedi: isteka beyaza ilerliyor
     this.aimFor = null;
     this.rotated = false;
     this.time = 0;
@@ -126,7 +132,8 @@ class BilliardsBoard {
   async init() {
     const { Application, Container, Graphics, Sprite } = this.P;
     this.app = new Application();
-    await this.app.init({ width: 640, height: 320, backgroundAlpha: 0, antialias: true, resolution: RES, autoDensity: true });
+    // Çözünürlük en fazla 2x: iPhone'da 3x tam ekran WebGL kare atlatıyordu (akıcılık); fark gözle seçilmiyor
+    await this.app.init({ width: 640, height: 320, backgroundAlpha: 0, antialias: true, resolution: Math.min(RES, 2), autoDensity: true });
     this.canvas = this.app.canvas;
     this.canvas.classList.add('bi-canvas');
     const stage = this.app.stage;
@@ -303,7 +310,10 @@ class BilliardsBoard {
     const f = shot.frames;
     let angle = this.angle;
     if (f.length > 1 && f[1][0] >= 0) angle = Math.atan2(f[1][1] - f[0][1], f[1][0] - f[0][0]);
-    this.play = { item, t: -STRIKE_MS / 1000, eventIdx: 0, angle, struck: false };
+    // Kendi vuruşumda isteka zaten ileri gitti (yerel vuruş): beklemeden topları oynat
+    const mine = Boolean(this.strike);
+    this.strike = null;
+    this.play = { item, t: mine ? 0 : -STRIKE_MS / 1000, eventIdx: 0, angle, struck: mine };
     this.cb.onStart?.(shot);
   }
 
@@ -426,7 +436,7 @@ class BilliardsBoard {
     g.clear();
     this.marks.clear();
     const aiming = this.canAim();
-    this.cueSprite.visible = aiming || Boolean(this.play && this.play.t < 0);
+    this.cueSprite.visible = aiming || Boolean(this.strike) || Boolean(this.play && this.play.t < 0);
     const balls = this.view();
     const cue = balls[0];
     if (!cue) return;
@@ -434,11 +444,18 @@ class BilliardsBoard {
     const cx = this.sx(cue[0]);
     const cy = this.sy(cue[1]);
     const angle = this.play ? this.play.angle : this.angle;
-    // İsteka: beyazın arkasında, güç arttıkça geri çekilir; vuruş anında ileri gider
-    let back = L.ball * 0.7 + this.power * L.T.w * 0.12;
+    // İsteka: beyazın arkasında; geri çekerken parmağı izler, vuruş anında ileri gider
+    let back = L.ball * 0.7 + this.power * L.pull;
+    if (this.strike) {
+      const k = clamp(this.strike.t / LOCAL_STRIKE_MS, 0, 1);
+      back = L.ball * 0.55 + (this.strike.from - L.ball * 0.55) * (1 - k * k);
+    }
     if (this.play && this.play.t < 0) back = L.ball * 0.6 + (-this.play.t / (STRIKE_MS / 1000)) * L.T.w * 0.08;
     this.cueSprite.position.set(cx - Math.cos(angle) * back, cy - Math.sin(angle) * back);
     this.cueSprite.rotation = angle;
+    // Tarayıcı testi beyazın ve istekanın yerini buradan okur (yalnızca değişince yazılır)
+    const mark = aiming ? `${cx.toFixed(1)},${cy.toFixed(1)},${angle.toFixed(4)}` : '';
+    if (this.canvas.dataset.cue !== mark) this.canvas.dataset.cue = mark;
     if (!aiming) return;
     const s = this.model.state;
     // Top elde: beyazın çevresinde el işareti (yerleştirilebilir mi: yeşil / kırmızı)
@@ -474,36 +491,27 @@ class BilliardsBoard {
     }
   }
 
+  // Güç göstergesi: yalnızca istekayı çekerken, beyazın üstünde ince bir şerit (yeşil → sarı → kırmızı)
   drawPower() {
     const g = this.powerGfx;
-    const P = this.L.power;
     g.clear();
-    // Çerçeve
-    g.roundRect(P.x - 4, P.y - 4, P.w + 8, P.h + 8, 10).fill({ color: 0x0b0620, alpha: 0.85 }).stroke({ width: 2, color: 0x8b6cff, alpha: 0.6 });
-    // Ölçek çizgileri
-    for (let i = 1; i < 10; i++) {
-      const y = P.y + (P.h * i) / 10;
-      g.moveTo(P.x + 4, y).lineTo(P.x + P.w - 4, y).stroke({ width: 1, color: 0xffffff, alpha: 0.12 });
-    }
-    // Dolu kısım (yukarıdan aşağı): yeşilden kırmızıya
-    if (this.power > 0) {
-      const h = P.h * this.power;
-      const color = this.power < 0.4 ? 0x34d399 : this.power < 0.75 ? 0xfacc15 : 0xef4444;
-      g.roundRect(P.x + 3, P.y + 3, P.w - 6, Math.max(4, h - 6), 6).fill({ color, alpha: 0.9 });
-    }
-    // Tutamak (isteka ucu)
-    const hy = P.y + P.h * this.power;
-    const ready = this.canAim();
-    g.roundRect(P.x - 2, hy - 7, P.w + 4, 14, 6).fill({ color: ready ? 0xf1d9ab : 0x6b6b6b });
-    if (ready && !this.press && this.power === 0) {
-      const a = 0.35 + Math.sin(this.time / 260) * 0.25;
-      g.roundRect(P.x - 4, P.y - 4, P.w + 8, P.h + 8, 10).stroke({ width: 3, color: 0x34d399, alpha: a });
-    }
+    if (this.press?.kind !== 'pull' || !this.power) return;
+    const cue = this.view()[0];
+    if (!cue) return;
+    const L = this.L;
+    const w = Math.max(54, L.ball * 4.2);
+    const h = 6;
+    const x = clamp(this.sx(cue[0]) - w / 2, 4, L.W - w - 4);
+    const y = Math.max(L.top + 4, this.sy(cue[1]) - L.ball * 1.6 - h);
+    const color = this.power < 0.4 ? 0x34d399 : this.power < 0.75 ? 0xfacc15 : 0xef4444;
+    g.roundRect(x - 2, y - 2, w + 4, h + 4, 5).fill({ color: 0x000000, alpha: 0.55 });
+    g.roundRect(x, y, Math.max(h, w * this.power), h, 3).fill({ color });
   }
 
   tick(dt) {
     if (!this.L) return;
     this.time += dt;
+    if (this.strike) this.strike.t += dt;
     if (this.play) this.stepPlayback(dt);
     this.place();
     this.drawGuide();
@@ -515,17 +523,28 @@ class BilliardsBoard {
     return [(p.x - this.L.T.x) / this.L.k, (p.y - this.L.T.y) / this.L.k];
   }
 
+  // Parmak istekanın üstünde mi (ya da beyazın üstünde)? → geri çekip vurma
+  onCue(p) {
+    const cue = this.view()[0];
+    if (!cue) return false;
+    const L = this.L;
+    const cx = this.sx(cue[0]);
+    const cy = this.sy(cue[1]);
+    const reach = Math.max(22, L.ball * 1.3);
+    if (Math.hypot(p.x - cx, p.y - cy) < reach) return true;
+    // İsteka beyazın arkasında, nişan yönünün tersine uzanır
+    const bx = -Math.cos(this.angle);
+    const by = -Math.sin(this.angle);
+    const along = (p.x - cx) * bx + (p.y - cy) * by;
+    const across = Math.abs((p.x - cx) * by - (p.y - cy) * bx);
+    return along > 0 && along < L.T.w * 0.62 + L.ball && across < reach;
+  }
+
   down(e) {
     const p = e.global;
     this.cb.onTouch?.();
     if (!this.canAim()) return;
     const L = this.L;
-    const P = L.power;
-    if (p.x <= P.x + P.w + 14 && p.y >= P.y - 20 && p.y <= P.y + P.h + 20) {
-      this.press = { kind: 'power' };
-      this.setPower(p.y);
-      return;
-    }
     const balls = this.view();
     const cue = balls[0];
     const s = this.model.state;
@@ -533,18 +552,34 @@ class BilliardsBoard {
       this.press = { kind: 'place' };
       return;
     }
-    if (p.x >= L.T.x - L.rail && p.x <= L.T.x + L.T.w + L.rail) {
-      this.press = { kind: 'aim' };
-      this.aimAt(p);
+    if (this.onCue(p)) {
+      this.press = { kind: 'pull', x: p.x, y: p.y };
+      this.power = 0;
+      return;
+    }
+    if (p.x >= L.T.x - L.rail && p.x <= L.T.x + L.T.w + L.rail && p.y >= L.T.y - L.rail) {
+      this.press = { kind: 'aim', x: p.x, y: p.y, moved: false, angle: this.angle, from: this.pointerAngle(p) };
     }
   }
 
   move(e) {
-    if (!this.press) return;
+    const press = this.press;
+    if (!press) return;
     const p = e.global;
-    if (this.press.kind === 'power') this.setPower(p.y);
-    else if (this.press.kind === 'aim') this.aimAt(p);
-    else if (this.press.kind === 'place') {
+    if (press.kind === 'pull') {
+      // Nişan yönünün tersine ne kadar çekildi
+      const d = (p.x - press.x) * -Math.cos(this.angle) + (p.y - press.y) * -Math.sin(this.angle);
+      this.power = clamp(d / this.L.pull, 0, 1);
+    } else if (press.kind === 'aim') {
+      if (!press.moved && Math.hypot(p.x - press.x, p.y - press.y) < 8) return;
+      press.moved = true;
+      const now = this.pointerAngle(p);
+      if (now === null || press.from === null) return;
+      let delta = now - press.from;
+      if (delta > Math.PI) delta -= Math.PI * 2;
+      if (delta < -Math.PI) delta += Math.PI * 2;
+      this.angle = press.angle + delta * AIM_FINE;
+    } else if (press.kind === 'place') {
       const s = this.model.state;
       const [x, y] = this.toTable(p);
       const R = TABLE.r;
@@ -555,11 +590,15 @@ class BilliardsBoard {
     }
   }
 
-  up() {
+  up(e) {
     const press = this.press;
     this.press = null;
     if (!press) return;
-    if (press.kind === 'power') {
+    if (press.kind === 'aim' && !press.moved) {
+      this.aimAt(e.global);                    // kısa dokunuş: isteka oraya döner
+      return;
+    }
+    if (press.kind === 'pull') {
       const power = this.power;
       if (power < 0.03) {
         this.power = 0;
@@ -577,15 +616,21 @@ class BilliardsBoard {
         spin: this.spin,
         cue: s.ball_in_hand ? this.cuePlace.map((v) => Number(v.toFixed(1))) : undefined,
       });
-      // Sunucunun cevabına kadar isteka ileri gitmiş görünsün
+      // Sunucunun cevabını beklemeden isteka beyaza vurur; toplar cevap gelince yola çıkar
+      this.strike = { t: 0, from: this.L.ball * 0.7 + power * this.L.pull };
+      billiardSounds.cue(clamp(power, 0.3, 1));
       this.power = 0;
       this.myTurn = false;
     }
   }
 
-  setPower(y) {
-    const P = this.L.power;
-    this.power = clamp((y - P.y) / P.h, 0, 1);
+  // Beyazdan parmağa olan açı (beyaza çok yakınsa yok)
+  pointerAngle(p) {
+    const cue = this.view()[0];
+    if (!cue) return null;
+    const dx = p.x - this.sx(cue[0]);
+    const dy = p.y - this.sy(cue[1]);
+    return Math.hypot(dx, dy) < 6 ? null : Math.atan2(dy, dx);
   }
 
   aimAt(p) {
@@ -600,6 +645,7 @@ class BilliardsBoard {
   // Sunucu vuruşu reddetti: sıra hâlâ bende
   revert() {
     if (!this.model) return;
+    this.strike = null;
     this.myTurn = this.model.status === 'playing' && this.model.to_move.includes(this.model.me);
   }
 

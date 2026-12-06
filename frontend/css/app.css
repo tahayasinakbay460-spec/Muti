@@ -2941,21 +2941,9 @@ html:has(.play-screen.is-portrait-own), html:has(.play-screen.is-portrait-own) b
 .bi-mini.is-stripe { background: linear-gradient(180deg, #f6f3ea 0 24%, var(--c) 24% 76%, #f6f3ea 76%); }
 .bi-mini b { display: grid; place-items: center; width: 9px; height: 9px; border-radius: 50%; background: #fff; color: #111; font-size: 6.5px; font-weight: 900; line-height: 1; }
 .bi-mini.is-gone { opacity: 0.25; filter: grayscale(1); }
-.bi-spin { position: relative; width: 30px; height: 30px; border: 0; border-radius: 50%; padding: 0; margin-left: 4px;
-  background: radial-gradient(circle at 38% 32%, #ffffff, #d7d7d0 70%, #a9a9a2); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
-.bi-spin i, .bi-spin-ball i { position: absolute; width: 22%; height: 22%; border-radius: 50%; background: #e11d2e; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); }
-.bi-status { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); margin: 0; padding: 4px 12px; border-radius: 12px; max-width: 70%; text-align: center;
-  font-size: 11.5px; color: #fff; background: rgba(5, 8, 20, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bi-spin-panel { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); pointer-events: auto; }
-.bi-spin-card { width: 230px; padding: 12px; border-radius: 18px; text-align: center; background: linear-gradient(180deg, #23124f, #120830); border: 1px solid rgba(205, 175, 255, 0.4); }
-.bi-spin-card h3 { margin: 0; font-size: 15px; }
-.bi-spin-card p, .bi-spin-card small { display: block; margin: 2px 0 8px; font-size: 11px; color: #cbd5e1; }
-.bi-spin-ball { position: relative; width: 120px; height: 120px; margin: 0 auto 6px; border-radius: 50%; cursor: crosshair;
-  background: radial-gradient(circle at 38% 32%, #ffffff, #dcdcd4 65%, #a3a39b); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5); }
-.bi-spin-ball::before, .bi-spin-ball::after { content: ''; position: absolute; background: rgba(0, 0, 0, 0.12); }
-.bi-spin-ball::before { left: 50%; top: 10%; bottom: 10%; width: 1px; }
-.bi-spin-ball::after { top: 50%; left: 10%; right: 10%; height: 1px; }
-.bi-spin-actions { display: flex; gap: 8px; justify-content: center; }
+.bi-status { margin: 0 0 0 4px; max-width: 190px; font-size: 11px; line-height: 1.3; color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bi-status b { color: #fde047; }
 /* Kendi masasını çizen yatay oyunlar (Okey, Bilardo): tavlanın "üstte 28 px durum satırı" kuralı uygulanmasın,
    yoksa masa 28 px aşağı kayıp alttan taşar */
 .play-screen.is-landscape.is-own .play-arena { inset: auto; top: 0; }

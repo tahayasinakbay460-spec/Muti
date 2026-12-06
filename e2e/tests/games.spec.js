@@ -187,3 +187,33 @@ test('batak: ihale şeridi sıra bendeyken kapanıp açılmaz (animasyonu tekrar
   await expect(page.locator('.bt-strip')).toHaveCount(1);
   expect(await page.evaluate(() => window.__stripAnims), 'ihale şeridi yeniden açıldı (kapanıp açılıyor gibi görünür)').toBe(0);
 });
+
+// 2026-12-06: güç çubuğu kalktı, vuruş istekayı geri çekip bırakarak yapılır. İstekayı tutup geriye
+// çekince güç artmalı, bırakınca vuruş sunucuya gitmeli.
+test.describe('bilardo yatay', () => {
+  test.use({ viewport: { width: 915, height: 412 }, isMobile: false, hasTouch: false });
+  test('bilardo: istekayı geri çekip bırakınca vurur', async ({ page }) => {
+    // Telefon yan çevrilmiş: lobi tuşu ekranın altında kalabilir, kaydırıp basılır
+    await page.goto('/#/play/billiards');
+    await page.locator('[data-action="queue"][data-mode="bot"]').first().click();
+    const canvas = page.locator('.bi-canvas');
+    await expect(canvas).toBeVisible();
+    // Sıra bana gelince (açılışı bot da yapabilir) beyazın ekrandaki yeri ve nişan açısı tuvalde yazılı
+    await expect(canvas).toHaveAttribute('data-cue', /\d/, { timeout: 60_000 });
+    const [cx, cy, angle] = (await canvas.getAttribute('data-cue')).split(',').map(Number);
+    const box = await canvas.boundingBox();
+    const pull = await page.evaluate(async ({ w, h }) => (await import('/js/games/billiards-board.js')).billiardsLayout(w, h).pull,
+      { w: box.width, h: box.height });
+    // İstekanın üstünden tut (beyazın arkası): beyaz eldeyse beyaza dokunmak onu taşır, vurmaz
+    const bx = -Math.cos(angle);
+    const by = -Math.sin(angle);
+    const x = box.x + cx + bx * 30;
+    const y = box.y + cy + by * 30;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(x + (bx * pull * 0.7 * i) / 8, y + (by * pull * 0.7 * i) / 8);
+    await page.mouse.up();
+    // Vuruş gitti: nişan kalkar (toplar dönüyor ya da sıra rakipte)
+    await expect(canvas).toHaveAttribute('data-cue', '', { timeout: 5_000 });
+  });
+});

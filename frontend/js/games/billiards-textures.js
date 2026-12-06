@@ -1,4 +1,4 @@
-// Bilardo dokuları: masa (ahşap çerçeve, mavi çuha, cepler, elmas işaretler), toplar, isteka, güç çubuğu.
+// Bilardo dokuları: masa (ahşap çerçeve, yeşil turnuva çuhası, cepler, elmas işaretler), toplar, isteka, güç çubuğu.
 // Hepsi bir kez <canvas> üzerine kodla çizilir; resim dosyası indirilmez. Işık sol üstten.
 import { RES } from './backgammon-textures.js';
 
@@ -46,9 +46,9 @@ export function paintTable(W, H, T, rail, k, headX) {
   g.restore();
   // Ahşap
   const wood = g.createLinearGradient(0, oy, 0, oy + oh);
-  wood.addColorStop(0, '#6b3a1d');
-  wood.addColorStop(0.5, '#4a2512');
-  wood.addColorStop(1, '#5c3119');
+  wood.addColorStop(0, '#5a2a14');
+  wood.addColorStop(0.5, '#3a1709');
+  wood.addColorStop(1, '#4b2210');
   roundRect(g, ox, oy, ow, oh, rail * 0.6);
   g.fillStyle = wood;
   g.fill();
@@ -67,16 +67,36 @@ export function paintTable(W, H, T, rail, k, headX) {
     g.stroke();
   }
   g.restore();
-  // Bantlar (çuhanın kenarındaki lastik): çuhadan biraz koyu mavi
+  // Bantlar (çuhanın kenarındaki lastik): çuhadan koyu yeşil, iç kenarında ışık çizgisi
   const cushion = rail * 0.38;
-  g.fillStyle = '#1238b8';
+  g.fillStyle = '#0b4d27';
   roundRect(g, T.x - cushion, T.y - cushion, T.w + cushion * 2, T.h + cushion * 2, 4);
   g.fill();
   // Çuha
   const cloth = g.createRadialGradient(T.x + T.w / 2, T.y + T.h / 2, T.h * 0.1, T.x + T.w / 2, T.y + T.h / 2, T.w * 0.62);
-  cloth.addColorStop(0, '#2f63ea');
-  cloth.addColorStop(1, '#183fae');
+  cloth.addColorStop(0, '#2a9a55');
+  cloth.addColorStop(0.7, '#1b7d42');
+  cloth.addColorStop(1, '#10602f');
   g.fillStyle = cloth;
+  g.fillRect(T.x, T.y, T.w, T.h);
+  // Bant gölgesi çuhaya düşer (masaya derinlik verir)
+  const edge = Math.max(3, rail * 0.35);
+  const shade = (x0, y0, x1, y1, x, y, w, h) => {
+    const gr = g.createLinearGradient(x0, y0, x1, y1);
+    gr.addColorStop(0, 'rgba(0,0,0,0.35)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.fillRect(x, y, w, h);
+  };
+  shade(0, T.y, 0, T.y + edge, T.x, T.y, T.w, edge);
+  shade(0, T.y + T.h, 0, T.y + T.h - edge, T.x, T.y + T.h - edge, T.w, edge);
+  shade(T.x, 0, T.x + edge, 0, T.x, T.y, edge, T.h);
+  shade(T.x + T.w, 0, T.x + T.w - edge, 0, T.x + T.w - edge, T.y, edge, T.h);
+  // Üstten düşen lamba ışığı
+  const lamp = g.createRadialGradient(T.x + T.w / 2, T.y + T.h * 0.45, 0, T.x + T.w / 2, T.y + T.h * 0.45, T.w * 0.45);
+  lamp.addColorStop(0, 'rgba(255,255,230,0.10)');
+  lamp.addColorStop(1, 'rgba(255,255,230,0)');
+  g.fillStyle = lamp;
   g.fillRect(T.x, T.y, T.w, T.h);
   // Çuha dokusu (ince nokta gürültüsü)
   g.save();
