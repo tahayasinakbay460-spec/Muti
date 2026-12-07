@@ -1,22 +1,22 @@
 // Odalar sekmesi (alt çubuğun ortasındaki büyük düğme). Üç üst sekme:
 //   Ben    → Yayın odam + Ajans kutuları → yayıncılık kutusu ("Yayıncı ol") → Odam (büyük kart)
 //            → son girdiğim odalar (yan yana kayar) → takip ettiğim odalar
-//   Keşfet → etkinlik şeridi → tür çipleri (Önerilen, Oyun, PK...)
-//            → ülke çipleri (Genel, 🇹🇷 Türkiye...) → Önerilen'de en kalabalık 3 oda (Popüler)
-//            → satır satır oda listesi, aşağı indikçe uzar
+//   Keşfet → iki sıralama kartı (Top Oda, Zenginler) → yazı sekmeleri: Tümü · ülke seçici (🇹🇷 Türkiye ▾,
+//            dokununca bütün ülkeler listelenir) · Oyun · PK · Sohbet...  → satır satır oda listesi, aşağı
+//            indikçe uzar. (2026-12-07: büyük kare "Popüler" kartları kullanıcı isteğiyle kalktı.)
 //   Canlı  → mikrofonunda şu an biri olan odalar, iki sütunlu kartlar, aşağı indikçe uzar.
 //            (Kameralı canlı yayın sonraki iş; şimdilik sesli odalar.)
-// Sağ üstte: günlük giriş, sıralama, arama. Oda açmak "Yayın odam" ekranından ya da Ben'den yapılır.
+// Solda avatarım, sağ üstte arama. Oda açmak "Yayın odam" ekranından ya da Ben'den yapılır.
 import { api } from '../api.js';
 import { CATEGORY_LABELS } from '../config.js';
-import { countryName, flagEmoji } from '../countries.js';
-import { esc, icon, avatarImg, formatCoins, formatCount, levelBadge, toast } from '../ui.js';
+import { COUNTRY_CODES, countryName, flagEmoji } from '../countries.js';
+import { esc, icon, avatarImg, formatCoins, formatCount, levelBadge, openSheet, toast } from '../ui.js';
 import { openCreateRoomSheet } from './create-room.js';
 import { hostCard, openAgencyContactSheet, openHostApplySheet } from './host-sheets.js';
 
 // Liste üstündeki filtreler. `pk` gerçek bir kategori değil: sunucu PK'si süren odaları verir.
 const FILTERS = [
-  { id: 'for_you', label: 'Önerilen' },
+  { id: 'for_you', label: 'Tümü' },
   { id: 'game', label: 'Oyun' },
   { id: 'pk', label: 'PK' },
   { id: 'chat', label: 'Sohbet' },
@@ -29,7 +29,6 @@ const TABS = [
   { id: 'live', label: 'Canlı' },
 ];
 
-const POPULAR_SIZE = 3;
 const PAGE_SIZE = 20;
 
 export const seatedAvatars = (room, max = 4) => room.seats.filter((s) => s.user).slice(0, max).map((s) => avatarImg(s.user, 'avatar-xs')).join('');
@@ -74,17 +73,24 @@ function liveCard(room) {
     </a>`;
 }
 
-// Popüler: ilk üç oda büyükçe, sıra numarasıyla
-function popularCard(room, index) {
+// Keşfet'in üstündeki iki sıralama kartı: haftanın en çok hediye alan odaları ve en çok gönderenler.
+// Dokununca sıralama ekranı o türle açılır.
+function rankBanners(topRooms, topRich) {
+  const covers = topRooms.slice(0, 3).map((e) => `<img src="${esc(e.room.cover_url)}" alt="" loading="lazy" />`).join('');
+  const faces = topRich.slice(0, 3).map((e) => avatarImg(e.user, 'avatar-sm')).join('');
   return `
-    <a class="popular-room rank-${index + 1}" href="#/room/${room.id}">
-      <img src="${esc(room.cover_url)}" alt="" loading="lazy" />
-      <span class="popular-rank">${index + 1}</span>
-      <span class="popular-room-body">
-        <b>${esc(room.title)}</b>
-        <small>${listenerCount(room)} kişi</small>
-      </span>
-    </a>`;
+    <div class="rank-banners">
+      <a class="rank-banner is-rooms" href="#/leaderboard?kind=rooms">
+        <b>Top Oda</b>
+        <span class="rank-banner-faces">${covers || '<em>Bu hafta henüz yok</em>'}</span>
+        <img class="rank-banner-icon" src="assets/icons3d/trophy.webp" alt="" />
+      </a>
+      <a class="rank-banner is-rich" href="#/leaderboard?kind=rich">
+        <b>Zenginler</b>
+        <span class="rank-banner-faces">${faces || '<em>Bu hafta henüz yok</em>'}</span>
+        <img class="rank-banner-icon" src="assets/icons3d/crown.webp" alt="" />
+      </a>
+    </div>`;
 }
 
 // Etkinlik şeridi: süren etkinlikler yan yana kayar
@@ -183,21 +189,22 @@ function mineView(myRooms, recent, followed, agency, hostStatus) {
 }
 
 export async function renderRooms(root, { query }) {
-  const [featured, myRooms, agency, events, checkin, countries] = await Promise.all([
-    api.listRooms({ category: 'for_you', limit: 30 }),
+  const [me, myRooms, agency, events, countries, topRooms, topRich] = await Promise.all([
+    api.getMe().catch(() => null),
     api.listMyRooms().catch(() => []),
     api.getMyAgency().catch(() => null),
     api.listEvents().catch(() => []),
-    api.getCheckin().catch(() => null),
     api.listRoomCountries().catch(() => []),
+    api.getLeaderboard('rooms', 'week').then((b) => b.entries).catch(() => []),
+    api.getLeaderboard('rich', 'week').then((b) => b.entries).catch(() => []),
   ]);
-  const popular = [...featured].sort((a, b) => b.listener_count - a.listener_count).slice(0, POPULAR_SIZE);
-  const popularIds = new Set(popular.map((r) => r.id));
 
   let tab = TABS.some((t) => t.id === query.tab) ? query.tab : 'explore';
   let filter = FILTERS.some((f) => f.id === query.filter) ? query.filter : 'for_you';
-  // Boş = Genel (bütün ülkeler)
-  let country = countries.some((c) => c.country === query.country) ? query.country : '';
+  // Boş = bütün ülkeler. İlk açılışta kendi ülkemde oda varsa o seçili gelir.
+  const roomCount = new Map(countries.map((c) => [c.country, c.room_count]));
+  let country = COUNTRY_CODES.includes(query.country) ? query.country
+    : (query.country === undefined && me?.country && roomCount.has(me.country) ? me.country : '');
   let rooms = [];
   let hasMore = true;
   let isLoading = false;
@@ -207,38 +214,55 @@ export async function renderRooms(root, { query }) {
 
   root.innerHTML = `
     <header class="topbar rooms-head">
+      ${me ? `<a class="rooms-me" href="#/profile/${me.id}" aria-label="Profilim">${avatarImg(me, 'avatar-sm')}</a>` : ''}
       <nav class="head-tabs" id="rooms-tabs">
         ${TABS.map((t) => `<button class="${t.id === tab ? 'is-active' : ''}" data-tab="${t.id}">${t.label}</button>`).join('')}
       </nav>
-      <div class="topbar-actions">
-        <a class="icon-btn icon-btn-plain ${checkin && !checkin.claimed_today ? 'has-dot' : ''}" href="#/tasks" aria-label="Günlük giriş">${icon('calendar', 22)}</a>
-        <a class="icon-btn icon-btn-plain" href="#/leaderboard" aria-label="Sıralama">${icon('crown', 22)}</a>
-        <a class="icon-btn icon-btn-plain" href="#/explore?focus=1" aria-label="Oda ara">${icon('search', 22)}</a>
-      </div>
+      <a class="icon-btn icon-btn-plain" href="#/explore?focus=1" aria-label="Oda ara">${icon('search', 22)}</a>
     </header>
     <div id="rooms-body"></div>`;
   const body = root.querySelector('#rooms-body');
 
-  // Ülke çipleri yalnızca birden çok ülkeden oda varken anlamlı
-  const countryBar = () => (countries.length > 1 ? `
-    <div class="filter-bar filter-bar-countries" id="room-countries">
-      <button class="filter-chip ${country === '' ? 'is-active' : ''}" data-country=""><i>🌐</i>Genel</button>
-      ${countries.map((c) => `<button class="filter-chip ${c.country === country ? 'is-active' : ''}" data-country="${esc(c.country)}" title="${c.room_count} oda"><i>${flagEmoji(c.country)}</i>${esc(countryName(c.country))}</button>`).join('')}
-    </div>` : '');
+  // Ülke seçici: yazı sekmelerinin ikincisi ("🇹🇷 Türkiye ▾"). Dokununca bütün ülkeler listelenir;
+  // odası olan ülkeler oda sayısıyla en üstte, olmayanlar altta.
+  const countryLabel = () => (country ? `${flagEmoji(country)} ${esc(countryName(country))}` : '🌐 Tüm ülkeler');
+  function openCountrySheet() {
+    const withRooms = countries.map((c) => c.country).filter((code) => COUNTRY_CODES.includes(code));
+    const rest = COUNTRY_CODES.filter((code) => !roomCount.has(code));
+    const row = (code) => `
+      <button class="country-option ${code === country ? 'is-active' : ''}" data-pick-country="${code}">
+        <i>${code ? flagEmoji(code) : '🌐'}</i><span>${code ? esc(countryName(code)) : 'Tüm ülkeler'}</span>
+        <small>${code ? (roomCount.has(code) ? `${roomCount.get(code)} oda` : 'oda yok') : ''}</small>
+        ${code === country ? icon('check', 18) : ''}
+      </button>`;
+    const sheet = openSheet(`
+      <h2 class="sheet-title">Ülke seç</h2>
+      <div class="country-list">${row('')}${withRooms.map(row).join('')}${rest.map(row).join('')}</div>`, { className: 'sheet-dark' });
+    sheet.el.addEventListener('click', (event) => {
+      const option = event.target.closest('[data-pick-country]');
+      if (!option) return;
+      sheet.close();
+      if (option.dataset.pickCountry === country) return;
+      country = option.dataset.pickCountry;
+      body.querySelector('[data-action="pick-country"] span').innerHTML = countryLabel();
+      reloadList();
+    });
+  }
 
   function paintExplore() {
+    const [first, ...rest] = FILTERS;
+    const tabButton = (f) => `<button class="text-tab ${f.id === filter ? 'is-active' : ''}" data-filter="${f.id}">${f.label}</button>`;
     body.innerHTML = `
-      ${eventStrip(events)}
+      ${rankBanners(topRooms, topRich)}
       <div class="filter-sticky">
-        <div class="filter-bar" id="room-filters">
-          ${FILTERS.map((f) => `<button class="filter-chip ${f.id === filter ? 'is-active' : ''}" data-filter="${f.id}">${f.label}</button>`).join('')}
+        <div class="text-tabs" id="room-filters">
+          ${tabButton(first)}
+          <button class="text-tab country-pick" data-action="pick-country"><span>${countryLabel()}</span>${icon('chevron-down', 14)}</button>
+          ${rest.map(tabButton).join('')}
         </div>
-        ${countryBar()}
       </div>
-      <div id="popular-slot"></div>
       <div class="room-list" id="room-list"></div>
       <div class="feed-sentinel" id="room-sentinel"></div>`;
-    paintPopular();
   }
 
   // Yayıncıysa yayın odası açılır (yoksa oluşturulur) ve tam ekran yayına gidilir; değilse başvuru paneli
@@ -264,22 +288,11 @@ export async function renderRooms(root, { query }) {
       <div class="feed-sentinel" id="room-sentinel"></div>`;
   }
 
-  // Popüler yalnızca Önerilen + Genel'de, listenin üstünde
-  const showsPopular = () => tab === 'explore' && filter === 'for_you' && !country && popular.length;
-  function paintPopular() {
-    const slot = body.querySelector('#popular-slot');
-    slot.innerHTML = showsPopular() ? `
-      <section class="home-section">
-        <div class="section-head"><h2>Popüler</h2><small>Şu an en kalabalık</small></div>
-        <div class="popular-rooms">${popular.map(popularCard).join('')}</div>
-      </section>` : '';
-  }
-
   function emptyText() {
     if (tab === 'live') return 'Şu an yayında kimse yok. İlk yayını sen aç!';
-    if (country && !rooms.length) return `${countryName(country)} için bu türde oda yok. Genel'e göz at.`;
+    if (country && !rooms.length) return `${countryName(country)} için bu türde oda yok. Ülkeyi "Tüm ülkeler" yapıp bak.`;
     if (filter === 'pk') return 'Şu an PK yapan oda yok.';
-    return filter === 'for_you' ? 'Başka oda yok; yukarıdakilere göz at.' : 'Bu türde şu an oda yok.';
+    return filter === 'for_you' ? 'Şu an açık oda yok. İlk odayı sen aç!' : 'Bu türde şu an oda yok.';
   }
 
   async function loadMore() {
@@ -297,10 +310,8 @@ export async function renderRooms(root, { query }) {
       if (token !== loadToken) return;   // bu arada filtre ya da sekme değişti
       hasMore = page.length === PAGE_SIZE;
       rooms = rooms.concat(page);
-      // Popüler'de zaten büyük gösterilen odalar bir daha listelenmez
-      const fresh = showsPopular() ? page.filter((r) => !popularIds.has(r.id)) : page;
-      if (fresh.length) {
-        list.insertAdjacentHTML('beforeend', fresh.map(tab === 'live' ? liveCard : roomRow).join(''));
+      if (page.length) {
+        list.insertAdjacentHTML('beforeend', page.map(tab === 'live' ? liveCard : roomRow).join(''));
       } else if (!hasMore && !list.querySelector('.room-row, .live-card')) {
         list.innerHTML = `<p class="room-list-empty">${esc(emptyText())}</p>`;
       }
@@ -335,8 +346,6 @@ export async function renderRooms(root, { query }) {
     isLoading = false;
     body.querySelector('#room-list').innerHTML = '';
     body.querySelectorAll('#room-filters [data-filter]').forEach((b) => b.classList.toggle('is-active', b.dataset.filter === filter));
-    body.querySelectorAll('#room-countries [data-country]').forEach((b) => b.classList.toggle('is-active', b.dataset.country === country));
-    paintPopular();
     loadMore();
   }
 
@@ -349,6 +358,7 @@ export async function renderRooms(root, { query }) {
     if (tab !== 'explore') params.set('tab', tab);
     if (filter !== 'for_you') params.set('filter', filter);
     if (country) params.set('country', country);
+    else if (me?.country && roomCount.has(me.country)) params.set('country', 'all');   // "Tüm ülkeler" bilerek seçildi
     const search = params.toString();
     history.replaceState(history.state, '', `#/rooms${search ? `?${search}` : ''}`);
   }
@@ -386,8 +396,7 @@ export async function renderRooms(root, { query }) {
     if (tabButton && tabButton.dataset.tab !== tab) { showTab(tabButton.dataset.tab); return; }
     const chip = event.target.closest('[data-filter]');
     if (chip && chip.dataset.filter !== filter) { filter = chip.dataset.filter; reloadList(); return; }
-    const flag = event.target.closest('[data-country]');
-    if (flag && flag.dataset.country !== country) { country = flag.dataset.country; reloadList(); return; }
+    if (event.target.closest('[data-action="pick-country"]')) { openCountrySheet(); return; }
     if (event.target.closest('[data-action="create-room"]')) openCreateRoomSheet();
     if (event.target.closest('[data-action="agency-contact"]')) {
       event.preventDefault();

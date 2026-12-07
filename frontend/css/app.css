@@ -1674,6 +1674,32 @@ small { font-size: 12px; color: var(--muted); }
 /* ─── ODALAR: BEN / KEŞFET / CANLI (2026-11-10) ───────────────────────── */
 /* Tür ve ülke çipleri birlikte yapışkan: liste kayarken ikisi de üstte kalır */
 .filter-sticky { position: sticky; top: 0; z-index: 5; background: var(--bg); }
+/* Odalar · Keşfet (2026-12-07): solda avatarım, iki sıralama kartı, yazı sekmeleri + ülke seçici */
+.rooms-me { flex: none; display: grid; margin-right: 4px; }
+.rooms-me .avatar { width: 36px; height: 36px; border: 2px solid rgba(103, 227, 240, 0.5); }
+.rooms-head .head-tabs { justify-content: center; }
+.rank-banners { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px var(--pad) 10px; }
+.rank-banner { position: relative; overflow: hidden; height: 84px; border-radius: 16px; padding: 8px 10px; display: grid; align-content: space-between; color: #fff; }
+.rank-banner.is-rooms { background: linear-gradient(135deg, #3b8cf0 0%, #2bc0d8 100%); }
+.rank-banner.is-rich { background: linear-gradient(135deg, #f0a43b 0%, #e2566e 100%); }
+.rank-banner b { position: relative; z-index: 1; font-family: 'Lilita One', var(--display); font-size: 17px; font-weight: 400; letter-spacing: 0.2px; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.18); }
+.rank-banner-faces { position: relative; z-index: 1; display: flex; gap: 6px; align-items: center; min-height: 36px; }
+.rank-banner-faces img, .rank-banner-faces .avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255, 255, 255, 0.85); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25); }
+.rank-banner-faces img:first-child, .rank-banner-faces .avatar:first-child { border-color: #ffd84d; }
+.rank-banner-faces em { font-style: normal; font-size: 11.5px; opacity: 0.85; }
+.rank-banner-icon { position: absolute; right: -6px; bottom: -8px; width: 62px; height: 62px; opacity: 0.9; transform: rotate(-10deg); }
+.text-tabs { display: flex; align-items: center; gap: 18px; padding: 10px var(--pad) 8px; overflow-x: auto; scrollbar-width: none; }
+.text-tabs::-webkit-scrollbar { display: none; }
+.text-tab { flex: none; position: relative; display: inline-flex; align-items: center; gap: 3px; padding: 4px 0; font-size: 15px; font-weight: 700; color: var(--muted); }
+.text-tab.is-active { color: #fff; }
+.text-tab.is-active::after { content: ''; position: absolute; left: 50%; bottom: -3px; width: 16px; height: 3px; margin-left: -8px; border-radius: 3px; background: var(--grad); }
+.country-pick { color: #fff; }
+.country-list { display: grid; max-height: 60vh; overflow-y: auto; margin: 0 -4px; }
+.country-option { display: flex; align-items: center; gap: 10px; padding: 11px 6px; border-bottom: 1px solid var(--line); text-align: left; color: inherit; }
+.country-option i { font-style: normal; font-size: 20px; width: 26px; text-align: center; }
+.country-option span { flex: 1; font-weight: 700; }
+.country-option small { color: var(--muted); font-size: 12px; }
+.country-option.is-active { color: var(--mint); }
 .filter-sticky .filter-bar { position: static; }
 .filter-bar-countries { padding-top: 0; }
 .filter-bar-countries .filter-chip { height: 30px; padding: 0 11px; font-size: 12px; background: var(--surface); border: 1px solid var(--line); }
