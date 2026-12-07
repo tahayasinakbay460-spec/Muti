@@ -6,7 +6,7 @@ import { esc, icon, framedAvatar, formatCoins } from '../ui.js';
 
 const STATUS_LABELS = { active: 'Sürüyor', upcoming: 'Yakında', ended: 'Bitti' };
 
-function metricLabel(event) {
+export function metricLabel(event) {
   return {
     gifts_sent: 'En çok hediye gönderen',
     gifts_received: 'En çok hediye alan',
@@ -33,7 +33,7 @@ function remaining(iso) {
   return hours ? `${hours} saat ${minutes} dk` : `${minutes} dk`;
 }
 
-function timeLabel(event) {
+export function timeLabel(event) {
   if (event.status === 'active') return `Bitmesine ${remaining(event.ends_at)}`;
   if (event.status === 'upcoming') return `Başlamasına ${remaining(event.starts_at)}`;
   return new Date(event.ends_at).toLocaleDateString('tr-TR');

@@ -26,10 +26,12 @@ import { renderAgency } from './screens/agency.js';
 import { renderNotifications } from './screens/notifications.js';
 import { renderSettings } from './screens/settings.js';
 import { renderPlay } from './screens/play.js';
+import { renderFriends } from './screens/friends.js';
 
 const routes = [
   { pattern: /^\/auth$/, render: renderAuth, isPublic: true },
   { pattern: /^\/home$/, render: renderHome, tab: 'home' },
+  { pattern: /^\/friends$/, render: renderFriends, tab: 'home' },
   { pattern: /^\/explore$/, render: renderExplore, tab: 'rooms' },
   { pattern: /^\/rooms$/, render: renderRooms, tab: 'rooms' },
   { pattern: /^\/room\/(\d+)$/, render: renderRoom, isFixed: true },

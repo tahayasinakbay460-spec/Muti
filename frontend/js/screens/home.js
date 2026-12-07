@@ -1,28 +1,31 @@
-// Ana sayfa (alt çubukta "Muti"). Yukarıdan aşağı:
+// Ana sayfa (alt çubukta "Muti"). Yukarıdan aşağı (2026-12-07 yeni düzen, turkuaz tema):
 //   üst çubuk: avatarım, bakiye (+), mağaza · görevler, arama
 //   → günlük giriş şeridi (bugünkü ödül alınmadıysa "Al")
-//   → Klasik oyunlar: üç sütun, aşağı doğru; 8 oyun + "Diğer oyunlar" (hepsi alttan açılan panelde)
-//   → Sana Özel: havuz (vitrin) odaları, geniş kartlar.
+//   → Klasik oyunlar: üç sütun; 8 oyun + "Diğer oyunlar" (hepsi alttan açılan panelde).
+//     Kart görselleri kodla çizilir (`GAME_ART`), emoji yalnızca çizimi olmayan "yakında" oyunlarda.
+//   → Arkadaş bul: Çevrimiçi / Yeni gelenler / Yakınımda + Tanışma odası (kategori "new_people")
+//     + kişi mozaiği; "Tümü" → #/friends
+//   → Etkinlikler: süren ve yaklaşan etkinlikler, yana kayan kartlar.
 // Odaların tamamı, Yayın odam, Ajans ve Popüler ayrı "Odalar" sekmesinde (rooms.js).
 import { api } from '../api.js';
-import { CATEGORY_LABELS } from '../config.js';
 import { esc, icon, avatarImg, formatCoins, toast, openSheet } from '../ui.js';
 import { coinPill } from './components.js';
-import { seatedAvatars, statusPill, listenerCount } from './rooms.js';
 import { openCreateRoomSheet } from './create-room.js';
 import { maybeShowCheckin } from './tasks.js';
+import { DISCOVER_TABS, discoverEmpty, friendMosaic, waveAt } from './friend-cards.js';
+import { metricLabel, timeLabel } from './events.js';
 
 // Oyun vitrini. `inRoom`: bugün oda içinden oynanabilenler; diğerleri yalnızca görsel ("Yakında").
 // DEMO: oyun görselleri renk + emoji; kendi oyun görsellerimiz gelince `art-*` sınıfları görsel olur.
 const GAMES = [
-  { id: 'connect4', name: 'Dört Bağla', emoji: '🔴', quick: true, tag: 'Hızlı oyna' },
-  { id: 'rps', name: 'Taş Kağıt Makas', emoji: '✂️', quick: true, tag: 'Hızlı oyna' },
-  { id: 'ludo', name: 'Ludo', emoji: '🎲', quick: true, tag: 'Hızlı oyna' },
-  { id: 'okey101', name: '101 Okey', emoji: '🀄', quick: true, tag: 'Hızlı oyna' },
-  { id: 'backgammon', name: 'Tavla', emoji: '🎲', quick: true, tag: 'Hızlı oyna' },
-  { id: 'batak', name: 'Batak', emoji: '♠️', quick: true, tag: 'Hızlı oyna' },
-  { id: 'billiards', name: 'Bilardo', emoji: '🎱', quick: true, tag: 'Hızlı oyna' },
-  { id: 'wordconnect', name: 'Kelime Yarışı', emoji: '🔤', quick: true, tag: 'Hızlı oyna' },
+  { id: 'okey101', name: '101 Okey', emoji: '🀄', quick: true },
+  { id: 'backgammon', name: 'Tavla', emoji: '🎲', quick: true },
+  { id: 'batak', name: 'Batak', emoji: '♠️', quick: true },
+  { id: 'billiards', name: 'Bilardo', emoji: '🎱', quick: true },
+  { id: 'ludo', name: 'Ludo', emoji: '🎲', quick: true },
+  { id: 'wordconnect', name: 'Kelime Yarışı', emoji: '🔤', quick: true },
+  { id: 'connect4', name: 'Dört Bağla', emoji: '🔴', quick: true },
+  { id: 'rps', name: 'Taş Kağıt Makas', emoji: '✂️', quick: true },
   { id: 'roulette', name: 'Rulet', emoji: '🎡', inRoom: true },
   { id: 'domino', name: 'Domino', emoji: '🁣' },
   { id: 'uno', name: 'UNO', emoji: '🃏' },
@@ -35,13 +38,27 @@ const GAMES = [
   { id: 'match', name: 'Eşleştirme', emoji: '🧩' },
 ];
 const FRONT_GAMES = 8;      // ana sayfada görünen; kalanı "Diğer oyunlar"
-const SHOWCASE_SIZE = 8;
+const ICON3D = 'assets/icons3d';   // CC0 3D ikonlar (bkz. assets/icons3d/CREDITS.md)
 
-// Üç sütunlu büyük oyun kartı: adı kartın içinde, altta
+// Oyun kartı çizimleri: hepsi HTML + CSS (app.css "Oyun kartı çizimleri"); lisans derdi olmayan kendi çizimimiz
+const tile = (n, color, cls = '') => `<span class="ga-tile ${cls}" style="color:${color}">${n}</span>`;
+const pips = (cells) => cells.map(([r, c]) => `<i style="grid-area:${r}/${c}"></i>`).join('');
+const GAME_ART = {
+  okey101: `<span class="ga-tiles">${tile(7, '#d7262e')}${tile(8, '#1f55d8', 'is-up')}${tile(9, '#15151f')}</span>`,
+  backgammon: `<span class="ga-dice"><span class="ga-die">${pips([[1, 1], [2, 2], [3, 3], [1, 3], [3, 1]])}</span><span class="ga-die is-b">${pips([[1, 1], [3, 3]])}</span></span>`,
+  batak: '<span class="ga-cards"><span class="ga-card">A<br>♠</span><span class="ga-card is-red">K<br>♥</span><span class="ga-card">Q<br>♣</span></span>',
+  billiards: '<span class="ga-balls"><span class="ga-ball"></span><span class="ga-ball is-1"></span></span>',
+  ludo: '<span class="ga-pawns"><i style="--p:#ff4d4d"></i><i style="--p:#ffd23f" class="is-up"></i><i style="--p:#2fcb8a"></i><i style="--p:#3b82f6"></i></span>',
+  wordconnect: '<span class="ga-letters"><b>K</b><b class="is-up">E</b><b>L</b></span>',
+  connect4: `<span class="ga-c4">${'..y..r.y.yrr'.split('').map((c) => `<i class="${c === '.' ? '' : `is-${c}`}"></i>`).join('')}</span>`,
+  rps: `<img class="ga-3d" src="${ICON3D}/magic-trick.webp" alt="" />`,
+};
+
+// Üç sütunlu büyük oyun kartı: çizim üstte, adı altta
 const gameCard = (g) => `
   <button class="game-card art-${g.id}" data-game="${g.id}">
-    ${g.tag ? `<em class="game-tag">${g.tag}</em>` : g.inRoom || g.quick ? '' : '<em class="game-tag game-tag-soon">Yakında</em>'}
-    <i>${g.emoji}</i>
+    ${g.inRoom || g.quick ? '' : '<em class="game-tag game-tag-soon">Yakında</em>'}
+    <span class="game-art">${GAME_ART[g.id] || `<i>${g.emoji}</i>`}</span>
     <b>${esc(g.name)}</b>
   </button>`;
 
@@ -71,16 +88,35 @@ function openAllGames() {
   });
 }
 
-// Sana Özel: geniş vitrin kartı (yeni kullanıcı ilk bunları görür)
-function showcaseCard(room) {
+// Tanışma odası: "Yeni İnsanlar" kategorisindeki en kalabalık açık oda
+function meetCard(room) {
+  const count = room ? room.listener_count : 0;
   return `
-    <a class="showcase-card" href="#/room/${room.id}">
-      <img src="${esc(room.cover_url)}" alt="" loading="lazy" />
-      <span class="showcase-top">${statusPill(room)}<span class="pill pill-dark">${listenerCount(room)}</span></span>
-      <span class="showcase-body">
-        <b>${esc(room.title)}</b>
-        <span class="showcase-host">${avatarImg(room.host, 'avatar-xs')}<span>${esc(room.host.display_name)}</span><em>${esc(CATEGORY_LABELS[room.category] || '')}</em></span>
-        <span class="avatar-stack">${seatedAvatars(room, 5)}</span>
+    <button class="meet-card" data-action="meet">
+      <img src="${ICON3D}/chat-bubble.webp" alt="" />
+      <span class="meet-text">
+        <b>Tanışma odası</b>
+        <small>Herkes yeni, herkes konuşmaya açık</small>
+        <small class="meet-count">${count ? `${count} kişi sohbette` : 'Odayı ilk sen aç'}</small>
+      </span>
+      <span class="meet-join">Katıl</span>
+    </button>`;
+}
+
+// Etkinlik kartı: renkli üst (başlık + 3D ikon + kalan süre), altta tür ve 1. ödül
+const EVENT_ICONS = ['crown', 'trophy', 'medal', 'star'];
+function eventTile(event, index) {
+  const first = event.prizes?.[0];
+  return `
+    <a class="event-tile tone-${index % 4}" href="#/event/${event.id}">
+      <span class="event-tile-cover">
+        <b>${esc(event.title)}</b>
+        <img src="${ICON3D}/${EVENT_ICONS[index % EVENT_ICONS.length]}.webp" alt="" />
+        <em>${timeLabel(event)}</em>
+      </span>
+      <span class="event-tile-body">
+        <small>${esc(metricLabel(event) || event.description || '')}</small>
+        ${first?.coins ? `<strong><img src="${ICON3D}/3d-coin.webp" alt="" />${formatCoins(first.coins)}</strong>` : ''}
       </span>
     </a>`;
 }
@@ -103,20 +139,20 @@ function checkinBanner(status) {
 }
 
 export async function renderHome(root) {
-  const [me, rooms, checkin] = await Promise.all([
+  const [me, checkin] = await Promise.all([
     api.getMe(),
-    api.listRooms({ category: 'for_you', limit: 30 }),
     api.getCheckin().catch(() => null),
   ]);
-  const showcase = [...rooms].sort((a, b) => b.listener_count - a.listener_count).slice(0, SHOWCASE_SIZE);
+  let friendTab = 'online';
+  let meetRoom = null;
 
   root.innerHTML = `
     <header class="home-head">
       <a class="home-me" href="#/profile" aria-label="Profilim">${avatarImg(me, 'avatar-sm')}</a>
       ${coinPill(me.coin_balance)}
-      <a class="icon-btn icon-btn-plain" href="#/store" aria-label="Mağaza">${icon('gift', 22)}</a>
+      <a class="icon-btn icon-btn-plain" href="#/store" aria-label="Mağaza"><img class="icon-3d" src="${ICON3D}/gift.webp" alt="" /></a>
       <div class="topbar-actions">
-        <a class="icon-btn icon-btn-plain" href="#/tasks" aria-label="Görevler">${icon('target', 22)}</a>
+        <a class="icon-btn icon-btn-plain" href="#/tasks" aria-label="Görevler"><img class="icon-3d" src="${ICON3D}/target.webp" alt="" /></a>
         <a class="icon-btn icon-btn-plain" href="#/explore?focus=1" aria-label="Ara">${icon('search', 22)}</a>
       </div>
     </header>
@@ -127,21 +163,62 @@ export async function renderHome(root) {
       <div class="section-head"><h2>Klasik oyunlar</h2><button class="btn btn-sm btn-soft" data-action="create-room">Özel oda ${icon('plus', 14)}</button></div>
       <div class="game-grid">
         ${GAMES.slice(0, FRONT_GAMES).map(gameCard).join('')}
-        <button class="game-card game-card-more" data-action="all-games"><i>🎮</i><b>Diğer oyunlar</b></button>
+        <button class="game-card game-card-more" data-action="all-games"><span class="game-art"><img class="ga-3d" src="${ICON3D}/puzzle.webp" alt="" /></span><b>Diğer oyunlar</b></button>
       </div>
     </section>
 
     <section class="home-section">
-      <div class="section-head"><h2>Sana Özel</h2><a href="#/rooms">Tüm odalar ${icon('chevron-right', 13)}</a></div>
-      <div class="showcase-strip">
-        ${showcase.map(showcaseCard).join('') || '<p class="muted">Şu an açık oda yok.</p>'}
+      <div class="section-head"><h2>Arkadaş bul</h2><a href="#/friends">Tümü ${icon('chevron-right', 13)}</a></div>
+      <div class="seg-tabs" role="tablist">
+        ${DISCOVER_TABS.map((t) => `<button class="seg-tab ${t.id === friendTab ? 'is-active' : ''}" data-friend-tab="${t.id}" role="tab">${t.label}</button>`).join('')}
       </div>
+      <div id="meet-slot">${meetCard(null)}</div>
+      <div id="friends-slot" class="friends-slot"><div class="friend-mosaic is-loading"><span></span><span></span><span></span></div></div>
+    </section>
+
+    <section class="home-section" id="events-section" hidden>
+      <div class="section-head"><h2>Etkinlikler</h2><a href="#/events">Tümü ${icon('chevron-right', 13)}</a></div>
+      <div class="event-tiles" id="events-slot"></div>
     </section>`;
+
+  const friendsSlot = root.querySelector('#friends-slot');
+  async function loadFriends(tab) {
+    friendTab = tab;
+    root.querySelectorAll('[data-friend-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.friendTab === tab));
+    try {
+      const users = await api.discoverUsers(tab, 6);
+      if (friendTab !== tab) return;      // bu arada başka sekmeye geçildi
+      friendsSlot.innerHTML = friendMosaic(users) || discoverEmpty(tab);
+    } catch {
+      friendsSlot.innerHTML = '<p class="friend-empty">Liste yüklenemedi. Sayfayı yenileyip tekrar dene.</p>';
+    }
+  }
+  loadFriends(friendTab);
+
+  // Tanışma odası ve etkinlikler sayfayı bekletmez; gelince yerine oturur
+  api.listRooms({ category: 'new_people', limit: 20 }).then((rooms) => {
+    meetRoom = [...rooms].sort((a, b) => b.listener_count - a.listener_count)[0] || null;
+    root.querySelector('#meet-slot').innerHTML = meetCard(meetRoom);
+  }).catch(() => {});
+  api.listEvents().then((events) => {
+    const live = events.filter((e) => e.status !== 'ended').slice(0, 6);
+    if (!live.length) return;
+    root.querySelector('#events-slot').innerHTML = live.map(eventTile).join('');
+    root.querySelector('#events-section').hidden = false;
+  }).catch(() => {});
 
   root.addEventListener('click', async (event) => {
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'create-room') return openCreateRoomSheet();
     if (action === 'all-games') return openAllGames();
+    if (action === 'meet') {
+      if (meetRoom) location.hash = `#/room/${meetRoom.id}`;
+      else openCreateRoomSheet();
+      return;
+    }
+    const tab = event.target.closest('[data-friend-tab]')?.dataset.friendTab;
+    if (tab) return loadFriends(tab);
+    if (await waveAt(event)) return;
     if (action === 'checkin') {
       const button = event.target.closest('[data-action]');
       button.disabled = true;

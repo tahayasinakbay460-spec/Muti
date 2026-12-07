@@ -229,6 +229,7 @@ export const api = {
   deleteChatMessage: (roomId, messageId) => request(`/rooms/${roomId}/messages/${encodeURIComponent(messageId)}`, { method: 'DELETE' }),
   kickFromRoom: (roomId, userId) => request(`/rooms/${roomId}/kicks/${userId}`, { method: 'POST' }),
   listSuggestedUsers: () => request('/users/suggested'),
+  discoverUsers: (tab, limit = 24) => request(`/users/discover?tab=${tab}&limit=${limit}`),
   listGifts: () => request('/gifts'),
   // Hızlı oyun: oyun listesi + istatistiğim, oyun sıralaması (maçın kendisi /ws/me üzerinden)
   listGames: () => request('/games'),

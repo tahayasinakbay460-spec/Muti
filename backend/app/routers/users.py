@@ -2,7 +2,7 @@
 /api/v1/users — profil, profil düzenleme, hesap silme, takip, takipçiler, ziyaretçiler, arama, öneriler,
 engelleme, kişinin anıları.
 """
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Response, status
 
@@ -73,6 +73,16 @@ async def mark_inbox_seen(section: InboxSection, user_id: CurrentUserId, db: DbS
     """O bölümün ekranı açıldı: rozeti sıfırla (bundan sonra gelenler yeni sayılır)."""
     await inbox_service.mark_seen(db, user_id, section)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/discover", response_model=list[UserOut])
+async def discover(
+    user_id: CurrentUserId, db: DbSession,
+    tab: Annotated[Literal["online", "new", "nearby"], Query()] = "online",
+    limit: Annotated[int, Query(ge=1, le=60)] = 24,
+):
+    """Ana sayfadaki "Arkadaş bul": çevrimiçi / yeni gelenler / yakınımdakiler."""
+    return await user_service.discover_users(db, user_id, tab, limit)
 
 
 @router.get("/suggested", response_model=list[UserOut])

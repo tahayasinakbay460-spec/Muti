@@ -271,6 +271,50 @@ async def update_profile(db: AsyncSession, user: User, data: ProfileUpdateReques
     return await present_user(db, user, viewer_id=user.id)
 
 
+# "Arkadaş bul" (ana sayfa) — üç sekme
+DISCOVER_TABS = ("online", "new", "nearby")
+# DEMO KISAYOLU: çevrimiçi sekmesi için son kayıt olan bu kadar kişiye bakılır, içlerinden çevrimiçi
+# olanlar seçilir. Redis'e geçince "çevrimiçi kişiler" kümesi doğrudan okunur, bu sınır kalkar.
+DISCOVER_POOL = 400
+
+
+async def discover_users(db: AsyncSession, viewer_id: int, tab: str, limit: int = 24) -> list[UserOut]:
+    """
+    Ana sayfadaki "Arkadaş bul" listesi.
+      online — şu an çevrimiçi olanlar (en yeni üyeler önce)
+      new    — son katılanlar
+      nearby — benimle aynı şehirden, sonra aynı ülkeden olanlar
+    Misafir hesaplar, kapalı hesaplar ve aramızda engel olan kişiler listelenmez.
+    """
+    me = await get_user(db, viewer_id)
+    blocked = select(UserBlock.blocked_id).where(UserBlock.blocker_id == viewer_id)
+    blockers = select(UserBlock.blocker_id).where(UserBlock.blocked_id == viewer_id)
+    query = select(User).where(
+        User.id != viewer_id, User.is_active, ~User.is_guest,
+        User.id.not_in(blocked), User.id.not_in(blockers),
+    )
+    if tab == "online":
+        pool = list(await db.scalars(query.order_by(User.id.desc()).limit(DISCOVER_POOL)))
+        online = await room_state.online_user_ids([u.id for u in pool])
+        users = [u for u in pool if u.id in online][:limit]
+    elif tab == "nearby":
+        if not me.country and not me.city:
+            return []
+        place = []
+        if me.city:
+            place.append(User.city == me.city)
+        if me.country:
+            place.append(User.country == me.country)
+        # Aynı şehirdekiler önce (True > False), sonra yeni üyeler
+        same_city = (User.city == me.city) if me.city else (User.id < 0)
+        users = list(await db.scalars(
+            query.where(or_(*place)).order_by(same_city.desc(), User.id.desc()).limit(limit)
+        ))
+    else:
+        users = list(await db.scalars(query.order_by(User.id.desc()).limit(limit)))
+    return await present_users(db, users, viewer_id)
+
+
 async def list_suggested(db: AsyncSession, viewer_id: int, limit: int = 8) -> list[UserOut]:
     """
     Keşfet ekranındaki "tanıyor olabileceğin kişiler".
