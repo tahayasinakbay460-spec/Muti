@@ -92,3 +92,23 @@ def test_hidden_visit_and_vanity_id(client):
     set_vip(client, me(client, rival)["id"], 7)
     assert client.put(vanity, headers=rival, json={"vanity_id": "8888888"}).json()["code"] == "vanity_id_taken"
     assert client.put(vanity, headers=visitor, json={"vanity_id": ""}).json()["vanity_id"] is None
+
+
+def test_free_photo_themes_and_seat_count(client):
+    """Fotoğraf temaları VIP istemez; yeni oda 16 koltuk, sahibi 8/12/16 seçer, azalınca fazlalar iner."""
+    host = register(client, "koltuk_sahibi")
+    guest = register(client, "koltuk_misafiri")
+    room = client.post(f"{API}/rooms", headers=host, json={"title": "Koltuk"}).json()
+    rooms = f"{API}/rooms/{room['id']}"
+    assert len(room["seats"]) == 16
+    assert client.patch(rooms, headers=host, json={"theme": "milkyway"}).json()["theme"] == "milkyway"
+
+    seated = client.post(f"{rooms}/seats/14", headers=guest)
+    assert seated.status_code == 200, seated.text
+    shrunk = client.patch(rooms, headers=host, json={"seat_count": 12}).json()
+    assert len(shrunk["seats"]) == 12
+    guest_id = me(client, guest)["id"]
+    assert all(seat["user_id"] != guest_id for seat in shrunk["seats"])     # 15. koltuktaki indi
+    assert len(client.patch(rooms, headers=host, json={"seat_count": 16}).json()["seats"]) == 16
+    assert client.patch(rooms, headers=host, json={"seat_count": 10}).status_code == 422
+    assert client.patch(rooms, headers=guest, json={"seat_count": 8}).status_code == 403

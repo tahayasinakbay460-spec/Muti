@@ -577,13 +577,18 @@ async def get_voice_join(db: AsyncSession, user_id: int, room_id: int) -> VoiceJ
 
 
 # ── Oda temaları ──────────────────────────────────────────────────────────────
-# Hazır temalar: kimlik → (ad, hareketli mi). Hareketsizler VIP 2+, hareketliler VIP 3+ (vip_service.PERKS).
-# Görüntüsü frontend'de (css: .room-theme-<kimlik>); burada yalnızca kim seçebilir kuralı var.
+# Hazır temalar: kimlik → (ad, hareketli mi, herkese açık mı). Herkese açık olmayan hareketsizler VIP 2+,
+# hareketliler VIP 3+ (vip_service.PERKS). Herkese açıklar (2026-12-07) fotoğraf temaları: Poly Haven CC0,
+# `frontend/assets/room-themes/`. Görüntüsü frontend'de; burada yalnızca kim seçebilir kuralı var.
 ROOM_THEMES = {
-    "aurora": ("Kuzey Işıkları", False),
-    "city": ("Gece Şehri", False),
-    "beach": ("Gün Batımı Sahili", False),
-    "galaxy": ("Galaksi", True),
-    "neon": ("Neon Kulüp", True),
-    "rain": ("Yağmurlu Gece", True),
+    "milkyway": ("Samanyolu", False, True),
+    "sunset": ("Kızıl Gün Batımı", False, True),
+    "dawn": ("Şafak", False, True),
+    "sea": ("Deniz Kıyısı", False, True),
+    "aurora": ("Kuzey Işıkları", False, False),
+    "city": ("Gece Şehri", False, False),
+    "beach": ("Gün Batımı Sahili", False, False),
+    "galaxy": ("Galaksi", True, False),
+    "neon": ("Neon Kulüp", True, False),
+    "rain": ("Yağmurlu Gece", True, False),
 }

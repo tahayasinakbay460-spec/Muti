@@ -9,6 +9,8 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
+**2026-12-07 (2) — (commit'lenmedi) Mavi-siyah turkuaz tema, ana sayfa Etkinlikler → Önerilen arkadaşlar, oda temaları + 16 koltuk.** Kullanıcı: "yeşilimsi olmasın, TopTop'a benziyor; etkinlikler arkadaşlardan önce; arkadaşlar az görünsün, Arkadaş ara sayfası olsun; oyun ikonları oyun gibi dursun; oda teması tam görünsün, bulanıklık olmasın; koltuk 16, admin seçsin". Yapılan: tema mavi-siyah turkuaz (`--bg #08192a`, vurgu `#27cfd8`); oyun kartları kendi çizimimiz SVG + altın "OKEY 101" yazısı (Lilita One, OFL) `game-art.js`; ana sayfa sırası Oyunlar → Etkinlikler paneli (2 sütun) → Önerilen arkadaşlar (Tanışma odası + 4 yuvarlak avatarlı kart) → "Arkadaş ara" (`#/friends`: arama + Çevrimiçi/Yeni gelenler/Yakınımda). Çevrimiçi listesi boşsa son üyelerle dolar (canlıda liste boş görünüyordu). Oda: bulanık kapak kalktı; 4 ücretsiz fotoğraf teması (Poly Haven CC0: Samanyolu, Kızıl Gün Batımı, Şafak, Deniz Kıyısı — `frontend/assets/room-themes/`), teması olmayan oda Samanyolu; boş koltuk cam efekti kalktı. Oda üst bölümü sadeleşti (oda kartı + kalp, kupa satırı, sağ kenarda dikey Etkinlik/Sandık/Oyunlar, duyuru sohbette kart, 16 koltukta sahne düzeni 1 + 5×3). Koltuk: yeni oda 16, ayarlardan 8/12/16 (`seat_count`, azalınca fazladakiler iner), göç `5ea716a0b1c2` eski 8'likleri 16 yapar. **Sırada:** kullanıcının bakması, onayla commit + yayın; sonra Odalar/Mesajlar/Profil ekranları, animasyonlar.
+
 **2026-12-07 — Yeni tema (koyu yeşilimsi turkuaz) + ana sayfa: Oyunlar → Arkadaş bul → Etkinlikler.** Kullanıcı arayüzü "yapay" buldu; TopTop/Yalla ekranları + kendi hazırladığı "Turkuaz 3D Arcade" taslağını gösterdi: "TopTop'un kopyası olmasın, karışık ama göze güzel; alt çubuk ikonlarımız kalsın". Yapılan: tema değişkenleri turkuaz (`--bg #061513`, vurgu `#2fd3b0`, `--mint`), oyun ekranlarından (Tavla bölümü ve sonrası) önceki bütün mor renkler turkuaza çevrildi, profil kapağı / seviye rozeti / varsayılan avatar turkuaz; alt çubuk dokunulmadı. Ana sayfa: günlük ödül krem-altın kart, oyun kartlarında emoji yerine kodla çizilmiş görseller (okey taşları, zar, iskambil, 8 topu, piyonlar, harfler, dört bağla), sıra 101 Okey · Tavla · Batak ·…; "Sana Özel" kalktı. **Arkadaş bul:** Çevrimiçi / Yeni gelenler / Yakınımda + Tanışma odası (kategori `new_people`'daki en kalabalık oda; yoksa oda aç) + kişi mozaiği (fotoğrafsız kişide baş harf), 👋 = sohbet aç, "Tümü" → `#/friends`. **Etkinlikler:** süren/yaklaşan etkinlikler yana kayan kartlar. Backend: `GET /users/discover?tab=online|new|nearby` (misafir, kapalı hesap, iki yönlü engel hariç; çevrimiçi = son 400 üyeden çevrimiçi olanlar, DEMO KISAYOLU). 3D ikonlar 3dicons (CC0) `frontend/assets/icons3d/` (160 px WebP, `CREDITS.md`). **Sırada:** kullanıcının telefonda bakması; oda ekranı (16 koltuk varsayılan, admin/sahip 8/12/16 seçer — sunucu değişikliği; oda temaları); diğer ekranların (Odalar, Mesajlar, Profil) yeni temaya uyarlanması.
 
 **2026-12-06 (2) — CANLIDA (commit `4603337`) Bilardo yenilendi.** Kullanıcı canlıda telefonda denedi: "üstte aralık bırak, falso ne alaka, daha gerçekçi olsun, soldaki çubuk yerine sürükleyerek vuralım, akıcı değil". Yapılan: masa yeşil turnuva çuhası (bant gölgesi + lamba ışığı, koyu maun); oyuncu şeridiyle masa arasında 10 px boşluk; durum yazısı masanın altından sol üst köşeye; falso tuşu/paneli kaldırıldı (sunucu 0 alır); güç çubuğu kaldırıldı → istekayı (ya da beyazı) tutup geri çek, bırak (isteka parmağı izler, beyazın üstünde ince güç şeridi); bırakınca isteka beklemeden beyaza vurur (sunucu cevabı gelince toplar yola çıkar, ikinci vuruş animasyonu yok); masada sürükleyince nişan yavaş döner (ince ayar), kısa dokunuş o yöne çevirir; tuval çözünürlüğü en fazla 2x (iPhone'da 3x kare atlatıyordu). Beyaz eldeyken beyaza dokunmak onu taşır, vurmak için isteka tutulur. Yeni tarayıcı testi "istekayı geri çekip bırakınca vurur" (tuvalde `data-cue` = beyazın yeri + açı). 13 tarayıcı + 57 frontend testi geçiyor. **Sırada:** kullanıcının telefonda bakması, onay verirse yayın.
@@ -199,6 +201,23 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 ---
 
 # Kayıtlar
+
+## 2026-12-07 (2) — Mavi-siyah tema, Etkinlikler + Önerilen arkadaşlar, oda temaları, 16 koltuk
+
+**Amaç:** kullanıcı yeşilimsi tonu TopTop'a benzetti, arkadaş bölümünü kalabalık, oyun ikonlarını yapay, oda arka planını bulanık buldu; koltuk sayısının 16 ve seçilebilir olmasını istedi.
+
+**Ne yapıldı:**
+- Tema mavi-siyah turkuaz (oyun ekranları hariç bütün yeşilimsi renkler maviye çekildi).
+- `frontend/js/screens/game-art.js`: oyun kartı çizimleri (SVG) + altın oyun yazısı; `home.js` sırası Oyunlar → Etkinlikler → Önerilen arkadaşlar → Arkadaş ara.
+- `friend-cards.js` / `friends.js` yeniden: yuvarlak avatarlı öneri kartı, Arkadaş ara sayfası (arama + 3 sekme).
+- `user_service.discover_users` çevrimiçi sekmesi: önce çevrimiçiler, sonra en yeni üyeler.
+- Oda: `ROOM_THEMES`'e 4 herkese açık fotoğraf teması (backend üçüncü alan "herkese açık" = VIP istemez), varsayılan Samanyolu, `.room-bg` bulanık kapak gizlendi, fotoğrafta yalnızca üst/alt hafif karartma.
+- Oda ekranı düzeni (kullanıcının gösterdiği örnek ekran görüntüsüne göre, kendi renklerimizle): üstte yarı saydam oda kartı + kalp (takip), sağda ince ikonlar (menü, paylaş, küçült, çık); altında kupa (Lv + saatlik sıra) ve dinleyiciler; üstteki Saatlik/Duyuru/Etkinlik hapları kalktı → sağ kenarda dikey 3D kısayollar (Etkinlik, Hazine sandığı, Oyunlar); duyuru sohbetin başında kart; 16 koltukta 1. koltuk tepede, kalan 15'i 5'li sıralar.
+- Koltuk sayısı: `Room.seat_count` varsayılan 16; `RoomUpdateRequest.seat_count` 8/12/16; `RoomStateStore.resize_seats`; ayarlar panelinde seçim; göç `20261207_5ea716a0b1c2_rooms_sixteen_seats.py`.
+
+**Doğrulama:** backend testleri (yeni `test_free_photo_themes_and_seat_count`), ruff temiz, 57 frontend, 13 tarayıcı testi; ekran görüntüleriyle bakıldı.
+
+**Açık kalanlar:** commit + yayın kullanıcı onayı bekliyor; Odalar/Mesajlar/Profil ekranları yeni stile; animasyonlar.
 
 ## 2026-12-07 — Turkuaz tema, ana sayfa yeniden: Arkadaş bul + Tanışma odası + Etkinlikler
 

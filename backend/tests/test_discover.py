@@ -23,8 +23,12 @@ def test_discover_new_online_nearby_and_blocks(client, guest):
     assert me_id not in new and guest_id not in new
 
     # Çevrimiçi: son istek atan herkes çevrimiçi sayılır (deps.py presence'ı tazeler)
-    online = ids(client.get(f"{API}/users/discover", headers=me, params={"tab": "online"}))
+    online_users = client.get(f"{API}/users/discover", headers=me, params={"tab": "online"}).json()
+    online = [u["id"] for u in online_users]
     assert other_id in online and far_id in online and me_id not in online
+    # Çevrimiçiler başta: ilk çevrimdışı kişiden sonra çevrimiçi kimse gelmez
+    flags = [u["is_online"] for u in online_users]
+    assert flags == sorted(flags, reverse=True)
 
     # Yakınımda: konumum yokken boş; sonra aynı şehir önce, başka ülke hiç
     assert ids(client.get(f"{API}/users/discover", headers=me, params={"tab": "nearby"})) == []

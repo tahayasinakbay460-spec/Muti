@@ -45,7 +45,12 @@ const CHAT_MUTE_OPTIONS = [
 // Oda ekranı ile app.js arasındaki bağlantı. Oda başka sayfaya geçince kapanmaz; gerçekten
 // çıkmak için exit çağrılır (app.js doldurur). getRoom arka plan düğmesine güncel odayı verir.
 // Hazır oda temaları (backend room_service.ROOM_THEMES ile aynı kimlikler). Hareketsizler VIP 2+, hareketliler VIP 3+.
+// Fotoğraf temaları herkese açık (vip: 0; Poly Haven CC0, assets/room-themes/CREDITS.md); teması olmayan oda Samanyolu'nu gösterir.
 const ROOM_THEMES = [
+  { id: 'milkyway', name: 'Samanyolu', vip: 0, photo: true },
+  { id: 'sunset', name: 'Kızıl Gün Batımı', vip: 0, photo: true },
+  { id: 'dawn', name: 'Şafak', vip: 0, photo: true },
+  { id: 'sea', name: 'Deniz Kıyısı', vip: 0, photo: true },
   { id: 'aurora', name: 'Kuzey Işıkları', vip: 2 },
   { id: 'city', name: 'Gece Şehri', vip: 2 },
   { id: 'beach', name: 'Gün Batımı Sahili', vip: 2 },
@@ -54,11 +59,15 @@ const ROOM_THEMES = [
   { id: 'rain', name: 'Yağmurlu Gece', vip: 3, animated: true },
 ];
 
-// Odanın arka planı: yüklenen görsel (VIP 4+) varsa o, yoksa hazır tema, yoksa bulanık kapak (alttaki .room-bg)
+// Odanın arka planı: yüklenen görsel (VIP 4+) varsa o, yoksa seçilen tema, yoksa Samanyolu.
+// 2026-12-07: eskiden temasız odada kapak 22 px bulanıklaştırılıyordu; kullanıcı "bulanıklık olmasın" dedi.
+const DEFAULT_THEME = 'milkyway';
+const themePhoto = (id) => `assets/room-themes/${id}.webp`;
 function backdropHtml(room) {
-  if (room.background_url) return `<img class="room-backdrop room-backdrop-photo" src="${esc(room.background_url)}" alt="" />`;
-  if (room.theme) return `<div class="room-backdrop room-theme-${esc(room.theme)}"><i></i><i></i><i></i></div>`;
-  return '';
+  if (room.background_url) return `<div class="room-backdrop room-backdrop-photo"><img src="${esc(room.background_url)}" alt="" /></div>`;
+  const theme = ROOM_THEMES.find((t) => t.id === room.theme) || ROOM_THEMES.find((t) => t.id === DEFAULT_THEME);
+  if (theme.photo) return `<div class="room-backdrop room-backdrop-photo"><img src="${themePhoto(theme.id)}" alt="" /></div>`;
+  return `<div class="room-backdrop room-theme-${esc(theme.id)}"><i></i><i></i><i></i></div>`;
 }
 
 export const roomSession = { exit: () => {}, getRoom: () => null };
@@ -111,30 +120,41 @@ export async function renderRoom(root, { params }) {
     <div class="room">
       <img class="room-bg" src="${esc(room.cover_url)}" alt="" />
       <div id="room-backdrop">${backdropHtml(room)}</div>
+      <!-- 2026-12-07: kullanıcının gösterdiği örneğe göre sade üst bölüm: solda oda kartı + kalp (takip),
+           sağda ince ikonlar; altında kupa (saatlik sıra) ve dinleyiciler. Etkinlik/sandık sağ kenarda. -->
       <header class="room-header">
-        <button class="icon-btn icon-btn-glass" data-action="minimize" aria-label="Küçült">${icon('chevron-down', 22)}</button>
-        <button class="icon-btn icon-btn-glass" data-action="leave" aria-label="Odadan çık">${icon('logout', 20)}</button>
-        <img class="room-thumb" src="${esc(room.cover_url)}" alt="" />
-        <div class="room-title">
-          <h1 id="room-name">${esc(room.title)}</h1>
-          <p><span class="room-level" title="Oda seviyesi">Lv.${room.level}</span>${room.is_locked ? ' 🔒' : ''} ID ${room.id} • <span id="listener-count">${room.listener_count}</span> kişi • <span id="room-category">${CATEGORY_LABELS[room.category]}</span></p>
+        <div class="room-card">
+          <img class="room-thumb" src="${esc(room.cover_url)}" alt="" />
+          <div class="room-title">
+            <h1 id="room-name">${esc(room.title)}</h1>
+            <p>ID ${room.id}${room.is_locked ? ' 🔒' : ''} · <span id="room-category">${CATEGORY_LABELS[room.category]}</span></p>
+          </div>
+          <button class="room-follow ${room.is_following ? 'is-on' : ''}" data-action="follow-room" aria-label="${room.is_following ? 'Takipten çık' : 'Odayı takip et'}">${icon('heart', 18)}</button>
         </div>
-        <button class="btn btn-sm ${room.is_following ? 'btn-glass' : 'btn-primary'}" data-action="follow-room">${room.is_following ? 'Takipte' : 'Takip Et'}</button>
-        <button class="icon-btn icon-btn-glass" data-action="more" aria-label="Menü">${icon('more', 20)}</button>
+        <div class="room-head-actions">
+          <button data-action="more" aria-label="Menü">${icon('more', 20)}</button>
+          <button data-action="share" aria-label="Paylaş">${icon('share', 20)}</button>
+          <button data-action="minimize" aria-label="Küçült">${icon('chevron-down', 22)}</button>
+          <button data-action="leave" aria-label="Odadan çık">${icon('logout', 20)}</button>
+        </div>
       </header>
 
       <div class="red-packet-stack" id="red-packets" hidden></div>
-      <div class="room-pills">
-        <span class="pill pill-glass">🔥 Saatlik Sıralama ${room.hourly_rank}.</span>
-        <button class="pill pill-glass" data-action="announcement">📢 Duyuru</button>
-        <button class="chest-pill" id="chest" data-action="chest" aria-label="Hazine sandığı" hidden></button>
-        <button class="pill pill-glass" data-action="activities">🎉 Etkinlik</button>
+      <div class="room-subbar">
+        <span class="room-rank"><img src="assets/icons3d/trophy.webp" alt="" /><b>Lv.${room.level}</b><small>Saatlik ${room.hourly_rank}.</small></span>
         <button type="button" class="music-chip" id="music-chip" hidden></button>
         <button class="room-audience" data-action="members" aria-label="Odadakiler">
           <span class="avatar-stack">${audience.map((s) => avatarImg(s.user, 'avatar-xs')).join('')}</span>
-          <span class="pill pill-glass" id="audience-more">+${Math.max(0, room.listener_count - audience.length)}</span>
+          <span class="room-count">${icon('user', 14)}<b id="listener-count">${room.listener_count}</b></span>
+          <span id="audience-more" hidden></span>
         </button>
       </div>
+
+      <aside class="room-side">
+        <button data-action="activities"><img src="assets/icons3d/magic-trick.webp" alt="" /><small>Etkinlik</small></button>
+        <button class="chest-pill" id="chest" data-action="chest" aria-label="Hazine sandığı" hidden></button>
+        <button data-action="game"><img src="assets/icons3d/puzzle.webp" alt="" /><small>Oyunlar</small></button>
+      </aside>
 
       <div class="voice-lost" id="voice-lost" hidden>
         <span>Ses bağlantısı koptu</span>
@@ -177,6 +197,8 @@ export async function renderRoom(root, { params }) {
 
   // ─── KOLTUKLAR ─────────────────────────────────────────────────────────────
   function renderSeats() {
+    // 16 koltuk: 1. koltuk (oda sahibinin yeri) tepede tek başına, kalan 15 koltuk 5'li üç sıra
+    seatsEl.classList.toggle('is-stage', room.seats.length === 16);
     seatsEl.innerHTML = room.seats.map((seat) => {
       const no = `<b class="seat-no">${seat.index + 1}</b>`;
       if (seat.is_locked) {
@@ -461,14 +483,14 @@ export async function renderRoom(root, { params }) {
     chestEl.classList.toggle('is-open', isOpen && claimedChestId !== chest.chest_id);
     if (!isOpen) {
       const percent = Math.min(100, Math.floor((chest.progress / chest.target) * 100));
-      chestEl.innerHTML = `🎁 <span class="chest-bar"><i style="width:${percent}%"></i></span><small>%${percent}</small>`;
+      chestEl.innerHTML = `<img src="assets/icons3d/gift.webp" alt="" /><span class="chest-bar"><i style="width:${percent}%"></i></span><small>%${percent}</small>`;
       return;
     }
     const tick = () => {
       const seconds = Math.max(0, Math.ceil((new Date(chest.ends_at) - Date.now()) / 1000));
       chestEl.innerHTML = claimedChestId === chest.chest_id
-        ? `🎁 <small>Aldın · ${seconds} sn</small>`
-        : `🎁 <b>Kap!</b> <small>${seconds} sn</small>`;
+        ? `<img src="assets/icons3d/gift.webp" alt="" /><small>Aldın ${seconds} sn</small>`
+        : `<img src="assets/icons3d/gift.webp" alt="" /><small><b>Kap!</b> ${seconds} sn</small>`;
     };
     tick();
     chestTimer = setInterval(tick, 1000);
@@ -874,12 +896,11 @@ export async function renderRoom(root, { params }) {
           ${photoUploadField({ kind: 'room_cover', url: coverUrl, shape: 'cover' })}
         </div>
         <div class="field">
-          <span>Oda teması <small>VIP seviyene göre açılır</small></span>
+          <span>Oda teması <small>Fotoğraflar herkese açık, diğerleri VIP ile</small></span>
           <div class="theme-grid" data-picker="theme">
-            <button type="button" class="theme-option ${!room.theme ? 'is-active' : ''}" data-theme=""><span class="theme-swatch theme-swatch-none"></span><small>Kapak</small></button>
             ${ROOM_THEMES.map((t) => `
-              <button type="button" class="theme-option ${room.theme === t.id ? 'is-active' : ''} ${me.vip_level < t.vip ? 'is-locked' : ''}" data-theme="${t.id}" data-vip="${t.vip}">
-                <span class="theme-swatch room-theme-${t.id}">${me.vip_level < t.vip ? `<b>${icon('lock', 12)} VIP ${t.vip}</b>` : ''}</span><small>${esc(t.name)}${t.animated ? ' ✨' : ''}</small>
+              <button type="button" class="theme-option ${(room.theme || DEFAULT_THEME) === t.id ? 'is-active' : ''} ${me.vip_level < t.vip ? 'is-locked' : ''}" data-theme="${t.id}" data-vip="${t.vip}">
+                <span class="theme-swatch ${t.photo ? '' : `room-theme-${t.id}`}" ${t.photo ? `style="background-image:url(${themePhoto(t.id)})"` : ''}>${me.vip_level < t.vip ? `<b>${icon('lock', 12)} VIP ${t.vip}</b>` : ''}</span><small>${esc(t.name)}${t.animated ? ' ✨' : ''}</small>
               </button>`).join('')}
           </div>
         </div>
@@ -889,6 +910,12 @@ export async function renderRoom(root, { params }) {
             ? `${photoUploadField({ kind: 'room_background', url: room.background_url, shape: 'cover' })}
                ${room.background_url ? '<label class="switch-row"><span><small>Yüklenen arka planı kaldır</small></span><input type="checkbox" name="remove_background" /></label>' : ''}`
             : `<a class="vip-lock-note" href="#/vip">${icon('lock', 14)} VIP 4 ol, odana kendi fotoğrafını koy</a>`}
+        </div>
+        <div class="field">
+          <span>Koltuk sayısı <small>Azaltınca fazladaki koltuklardakiler dinleyiciye iner</small></span>
+          <div class="chips" data-picker="seats">
+            ${[8, 12, 16].map((n) => `<button type="button" class="chip ${room.seats.length === n ? 'is-active' : ''}" data-seats="${n}">${n} koltuk</button>`).join('')}
+          </div>
         </div>
         <label class="field"><span>Hoş geldin mesajı</span>
           <input name="welcome_message" maxlength="200" value="${esc(room.welcome_message || '')}" placeholder="Odaya girene gösterilir" />
@@ -906,6 +933,13 @@ export async function renderRoom(root, { params }) {
 
     let category = room.category;
     let theme = room.theme || '';
+    let seatCount = room.seats.length;
+    sheet.el.querySelector('[data-picker="seats"]').addEventListener('click', (event) => {
+      const chip = event.target.closest('[data-seats]');
+      if (!chip) return;
+      seatCount = Number(chip.dataset.seats);
+      chip.parentElement.querySelectorAll('.chip').forEach((el) => el.classList.toggle('is-active', el === chip));
+    });
     let backgroundUrl = room.background_url || '';
     sheet.el.querySelector('[data-picker="theme"]').addEventListener('click', (event) => {
       const option = event.target.closest('[data-theme]');
@@ -949,6 +983,7 @@ export async function renderRoom(root, { params }) {
         theme,
         background_url: data.get('remove_background') === 'on' ? '' : backgroundUrl,
       };
+      if (seatCount !== room.seats.length) next.seat_count = seatCount;
       // Karşılaştırma için: odada boş değer null tutuluyor
       if ((room.theme || '') === next.theme) delete next.theme;
       if ((room.background_url || '') === next.background_url) delete next.background_url;
@@ -983,6 +1018,8 @@ export async function renderRoom(root, { params }) {
     root.querySelector('#room-category').textContent = CATEGORY_LABELS[category];
     root.querySelectorAll('.room-bg, .room-thumb').forEach((img) => { img.src = coverUrl; });
     if (announcementChanged) addSystemLine(`📢 ${esc(announcement)}`);
+    const card = root.querySelector('#chat-announce p');
+    if (card) card.textContent = announcement;
   }
 
   function openCloseRoomSheet() {
@@ -1136,6 +1173,7 @@ export async function renderRoom(root, { params }) {
     // Küçült: oda arka planda açık kalır, önceki sayfaya dönülür
     else if (action === 'minimize') goBack('#/rooms');
     else if (action === 'more') openMoreSheet();
+    else if (action === 'share') openShareSheet({ kind: 'room', room });
     else if (action === 'tools') openRoomTools();
     else if (action === 'gift') openGiftSheet();
     else if (action === 'game') openGameSheet();
@@ -1154,9 +1192,8 @@ export async function renderRoom(root, { params }) {
       try {
         const { is_following } = await api.toggleRoomFollow(room.id);
         room.is_following = is_following;
-        button.textContent = is_following ? 'Takipte' : 'Takip Et';
-        button.classList.toggle('btn-primary', !is_following);
-        button.classList.toggle('btn-glass', is_following);
+        button.classList.toggle('is-on', is_following);
+        button.setAttribute('aria-label', is_following ? 'Takipten çık' : 'Odayı takip et');
         toast(is_following ? 'Oda takip edildi' : 'Oda takipten çıkarıldı');
       } catch (error) {
         toast(error.message, 'error');
@@ -1292,7 +1329,10 @@ export async function renderRoom(root, { params }) {
     onChipClick: () => onMusicChip(music, isModerator()),
   });
   renderSeats();
-  addSystemLine(`📢 ${esc(room.announcement)}`);
+  // Duyuru sohbetin başında kart olarak durur (eskiden üstte "Duyuru" düğmesiydi)
+  if (room.announcement) {
+    chatEl.insertAdjacentHTML('beforeend', `<div class="chat-announce" id="chat-announce"><b>Duyuru</b><p>${esc(room.announcement)}</p></div>`);
+  }
   if (room.welcome_message) addSystemLine(`👋 ${esc(room.welcome_message)}`);
   // Kırmızı zarflar: sağ kenarda, açılınca dokunup kap
   const redPackets = mountRedPackets({ roomId: room.id, channel, stackEl: root.querySelector('#red-packets'), me, addLine: addSystemLine });

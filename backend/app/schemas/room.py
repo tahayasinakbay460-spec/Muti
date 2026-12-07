@@ -106,6 +106,8 @@ class RoomUpdateRequest(BaseModel):
     theme: str | None = Field(default=None, max_length=24)
     # Kendi yüklediği oda arka planı (VIP 4+, GIF ise VIP 6+); "" kaldırır
     background_url: str | None = Field(default=None, max_length=500)
+    # Koltuk sayısı; azaltınca kaldırılan koltuklardakiler dinleyiciye iner
+    seat_count: Literal[8, 12, 16] | None = None
 
     @field_validator("title", "announcement", "welcome_message", mode="before")
     @classmethod

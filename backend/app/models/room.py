@@ -44,7 +44,7 @@ class Room(Base):
     # Odanın sahibi (host).
     host_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     # Odada kaç koltuk (mikrofon yeri) var.
-    seat_count: Mapped[int] = mapped_column(Integer, default=8)
+    seat_count: Mapped[int] = mapped_column(Integer, default=16)   # 8 / 12 / 16 (oda ayarlarından)
     # true: herkes boş koltuğa kendisi oturabilir. false: yalnızca oda sahibi, yönetici ve
     # oda VIP'leri kendisi oturur; diğerleri ancak bir yöneticinin davetiyle oturabilir.
     free_seating: Mapped[bool] = mapped_column(Boolean, default=True)

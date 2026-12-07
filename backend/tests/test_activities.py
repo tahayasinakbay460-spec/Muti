@@ -37,14 +37,14 @@ def test_pk_counts_gifts_to_team_seats_and_picks_winner(client):
         socket = join(stack, client, room["id"], host)
         join(stack, client, room["id"], blue_player)
         client.post(f"{rooms}/seats/0", headers=host)            # kırmızı takım (ilk yarı)
-        client.post(f"{rooms}/seats/7", headers=blue_player)     # mavi takım (ikinci yarı)
+        client.post(f"{rooms}/seats/15", headers=blue_player)    # mavi takım (ikinci yarı)
 
         denied = client.post(f"{rooms}/pk", headers=listener, json={"minutes": 3})
         assert denied.status_code == 403 and denied.json()["code"] == "not_room_moderator"
         assert client.post(f"{rooms}/pk", headers=host, json={"minutes": 2}).status_code == 422
 
         started = client.post(f"{rooms}/pk", headers=host, json={"minutes": 3}).json()
-        assert started["status"] == "running" and started["red_seats"] == [0, 1, 2, 3]
+        assert started["status"] == "running" and started["red_seats"] == list(range(8))   # 16 koltuk: ilk 8 kırmızı
         assert client.post(f"{rooms}/pk", headers=host, json={"minutes": 3}).json()["code"] == "pk_running"
         receive_until(socket, "room:pk_updated")
         # Oda listesinde "Canlı PK" filtresi ve rozeti

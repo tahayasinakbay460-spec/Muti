@@ -281,7 +281,7 @@ DISCOVER_POOL = 400
 async def discover_users(db: AsyncSession, viewer_id: int, tab: str, limit: int = 24) -> list[UserOut]:
     """
     Ana sayfadaki "Arkadaş bul" listesi.
-      online — şu an çevrimiçi olanlar (en yeni üyeler önce)
+      online — şu an çevrimiçi olanlar önce (en yeni üyeler önce), sonra öbür üyeler
       new    — son katılanlar
       nearby — benimle aynı şehirden, sonra aynı ülkeden olanlar
     Misafir hesaplar, kapalı hesaplar ve aramızda engel olan kişiler listelenmez.
@@ -296,7 +296,9 @@ async def discover_users(db: AsyncSession, viewer_id: int, tab: str, limit: int 
     if tab == "online":
         pool = list(await db.scalars(query.order_by(User.id.desc()).limit(DISCOVER_POOL)))
         online = await room_state.online_user_ids([u.id for u in pool])
-        users = [u for u in pool if u.id in online][:limit]
+        # Önce çevrimiçi olanlar; az kişi çevrimiçiyse liste boş kalmasın diye kalan yer en yeni
+        # üyelerle dolar (kartta "Çevrimiçi" rozeti yalnızca gerçekten çevrimiçi olanda çıkar).
+        users = ([u for u in pool if u.id in online] + [u for u in pool if u.id not in online])[:limit]
     elif tab == "nearby":
         if not me.country and not me.city:
             return []

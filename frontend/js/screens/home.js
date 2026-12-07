@@ -2,18 +2,18 @@
 //   üst çubuk: avatarım, bakiye (+), mağaza · görevler, arama
 //   → günlük giriş şeridi (bugünkü ödül alınmadıysa "Al")
 //   → Klasik oyunlar: üç sütun; 8 oyun + "Diğer oyunlar" (hepsi alttan açılan panelde).
-//     Kart görselleri kodla çizilir (`GAME_ART`), emoji yalnızca çizimi olmayan "yakında" oyunlarda.
-//   → Arkadaş bul: Çevrimiçi / Yeni gelenler / Yakınımda + Tanışma odası (kategori "new_people")
-//     + kişi mozaiği; "Tümü" → #/friends
-//   → Etkinlikler: süren ve yaklaşan etkinlikler, yana kayan kartlar.
+//   → Etkinlikler: kutu içinde iki sütun afiş kart; süren/yaklaşan etkinlikler, az ise sabit kısayollar
+//     (görevler, sıralama, VIP) — bölüm hiç boş kalmaz
+//   → Tanışma odası (kategori "new_people") + Önerilen arkadaşlar (4 kart) + "Arkadaş ara" → #/friends
 // Odaların tamamı, Yayın odam, Ajans ve Popüler ayrı "Odalar" sekmesinde (rooms.js).
 import { api } from '../api.js';
 import { esc, icon, avatarImg, formatCoins, toast, openSheet } from '../ui.js';
 import { coinPill } from './components.js';
 import { openCreateRoomSheet } from './create-room.js';
 import { maybeShowCheckin } from './tasks.js';
-import { DISCOVER_TABS, discoverEmpty, friendMosaic, waveAt } from './friend-cards.js';
+import { discoverEmpty, suggestCard, waveAt } from './friend-cards.js';
 import { metricLabel, timeLabel } from './events.js';
+import { GAME_ART, GAME_LOGO } from './game-art.js';
 
 // Oyun vitrini. `inRoom`: bugün oda içinden oynanabilenler; diğerleri yalnızca görsel ("Yakında").
 // DEMO: oyun görselleri renk + emoji; kendi oyun görsellerimiz gelince `art-*` sınıfları görsel olur.
@@ -40,25 +40,12 @@ const GAMES = [
 const FRONT_GAMES = 8;      // ana sayfada görünen; kalanı "Diğer oyunlar"
 const ICON3D = 'assets/icons3d';   // CC0 3D ikonlar (bkz. assets/icons3d/CREDITS.md)
 
-// Oyun kartı çizimleri: hepsi HTML + CSS (app.css "Oyun kartı çizimleri"); lisans derdi olmayan kendi çizimimiz
-const tile = (n, color, cls = '') => `<span class="ga-tile ${cls}" style="color:${color}">${n}</span>`;
-const pips = (cells) => cells.map(([r, c]) => `<i style="grid-area:${r}/${c}"></i>`).join('');
-const GAME_ART = {
-  okey101: `<span class="ga-tiles">${tile(7, '#d7262e')}${tile(8, '#1f55d8', 'is-up')}${tile(9, '#15151f')}</span>`,
-  backgammon: `<span class="ga-dice"><span class="ga-die">${pips([[1, 1], [2, 2], [3, 3], [1, 3], [3, 1]])}</span><span class="ga-die is-b">${pips([[1, 1], [3, 3]])}</span></span>`,
-  batak: '<span class="ga-cards"><span class="ga-card">A<br>♠</span><span class="ga-card is-red">K<br>♥</span><span class="ga-card">Q<br>♣</span></span>',
-  billiards: '<span class="ga-balls"><span class="ga-ball"></span><span class="ga-ball is-1"></span></span>',
-  ludo: '<span class="ga-pawns"><i style="--p:#ff4d4d"></i><i style="--p:#ffd23f" class="is-up"></i><i style="--p:#2fcb8a"></i><i style="--p:#3b82f6"></i></span>',
-  wordconnect: '<span class="ga-letters"><b>K</b><b class="is-up">E</b><b>L</b></span>',
-  connect4: `<span class="ga-c4">${'..y..r.y.yrr'.split('').map((c) => `<i class="${c === '.' ? '' : `is-${c}`}"></i>`).join('')}</span>`,
-  rps: `<img class="ga-3d" src="${ICON3D}/magic-trick.webp" alt="" />`,
-};
-
 // Üç sütunlu büyük oyun kartı: çizim üstte, adı altta
 const gameCard = (g) => `
   <button class="game-card art-${g.id}" data-game="${g.id}">
     ${g.inRoom || g.quick ? '' : '<em class="game-tag game-tag-soon">Yakında</em>'}
     <span class="game-art">${GAME_ART[g.id] || `<i>${g.emoji}</i>`}</span>
+    ${GAME_LOGO[g.id] ? `<strong class="game-logo">${GAME_LOGO[g.id]}</strong>` : ''}
     <b>${esc(g.name)}</b>
   </button>`;
 
@@ -103,22 +90,25 @@ function meetCard(room) {
     </button>`;
 }
 
-// Etkinlik kartı: renkli üst (başlık + 3D ikon + kalan süre), altta tür ve 1. ödül
+// Etkinlik afişi: renkli üst (3D ikon + kalın başlık), altında kısa açıklama
 const EVENT_ICONS = ['crown', 'trophy', 'medal', 'star'];
-function eventTile(event, index) {
-  const first = event.prizes?.[0];
-  return `
-    <a class="event-tile tone-${index % 4}" href="#/event/${event.id}">
-      <span class="event-tile-cover">
-        <b>${esc(event.title)}</b>
-        <img src="${ICON3D}/${EVENT_ICONS[index % EVENT_ICONS.length]}.webp" alt="" />
-        <em>${timeLabel(event)}</em>
-      </span>
-      <span class="event-tile-body">
-        <small>${esc(metricLabel(event) || event.description || '')}</small>
-        ${first?.coins ? `<strong><img src="${ICON3D}/3d-coin.webp" alt="" />${formatCoins(first.coins)}</strong>` : ''}
-      </span>
-    </a>`;
+const promoTile = ({ href, title, text, iconName, tone }) => `
+  <a class="promo-card tone-${tone}" href="${href}">
+    <span class="promo-card-art"><img src="${ICON3D}/${iconName}.webp" alt="" /><b>${esc(title)}</b></span>
+    <small>${esc(text)}</small>
+  </a>`;
+// Etkinlik azsa boş kalmasın: her zaman var olan şeyler
+const STANDING_PROMOS = [
+  { href: '#/tasks', title: 'Günlük görevler', text: 'Görevleri bitir, her gün coin kazan', iconName: 'target' },
+  { href: '#/leaderboard', title: 'Haftanın yıldızları', text: 'Sıralamada ilk 3’e gir, ödülü kap', iconName: 'trophy' },
+  { href: '#/vip', title: 'VIP ayrıcalıkları', text: 'Çerçeve, giriş efekti, özel ID', iconName: 'crown' },
+];
+function eventPromos(events) {
+  const live = events.filter((e) => e.status !== 'ended').slice(0, 4).map((e, i) => ({
+    href: `#/event/${e.id}`, title: e.title, text: `${timeLabel(e)} · ${metricLabel(e) || e.description || ''}`, iconName: EVENT_ICONS[i % EVENT_ICONS.length],
+  }));
+  const list = [...live, ...STANDING_PROMOS].slice(0, Math.max(2, live.length + (live.length % 2)));
+  return list.map((item, i) => promoTile({ ...item, tone: i % 4 })).join('');
 }
 
 // Günlük giriş şeridi: alınmadıysa ödülü söyler ve "Al" düğmesi; alındıysa görevlere götürür
@@ -143,7 +133,6 @@ export async function renderHome(root) {
     api.getMe(),
     api.getCheckin().catch(() => null),
   ]);
-  let friendTab = 'online';
   let meetRoom = null;
 
   root.innerHTML = `
@@ -163,37 +152,26 @@ export async function renderHome(root) {
       <div class="section-head"><h2>Klasik oyunlar</h2><button class="btn btn-sm btn-soft" data-action="create-room">Özel oda ${icon('plus', 14)}</button></div>
       <div class="game-grid">
         ${GAMES.slice(0, FRONT_GAMES).map(gameCard).join('')}
-        <button class="game-card game-card-more" data-action="all-games"><span class="game-art"><img class="ga-3d" src="${ICON3D}/puzzle.webp" alt="" /></span><b>Diğer oyunlar</b></button>
+        <button class="game-card game-card-more" data-action="all-games"><span class="game-art">${GAME_ART.more}</span><strong class="game-logo">DAHA FAZLA</strong><b>Diğer oyunlar</b></button>
       </div>
+    </section>
+
+    <section class="promo-panel">
+      <a class="promo-panel-head" href="#/events"><h2>Etkinlikler</h2>${icon('chevron-right', 16)}</a>
+      <div class="promo-grid" id="events-slot">${eventPromos([])}</div>
     </section>
 
     <section class="home-section">
-      <div class="section-head"><h2>Arkadaş bul</h2><a href="#/friends">Tümü ${icon('chevron-right', 13)}</a></div>
-      <div class="seg-tabs" role="tablist">
-        ${DISCOVER_TABS.map((t) => `<button class="seg-tab ${t.id === friendTab ? 'is-active' : ''}" data-friend-tab="${t.id}" role="tab">${t.label}</button>`).join('')}
-      </div>
+      <div class="section-head"><h2>Önerilen arkadaşlar</h2></div>
       <div id="meet-slot">${meetCard(null)}</div>
-      <div id="friends-slot" class="friends-slot"><div class="friend-mosaic is-loading"><span></span><span></span><span></span></div></div>
-    </section>
-
-    <section class="home-section" id="events-section" hidden>
-      <div class="section-head"><h2>Etkinlikler</h2><a href="#/events">Tümü ${icon('chevron-right', 13)}</a></div>
-      <div class="event-tiles" id="events-slot"></div>
+      <div class="suggest-grid" id="friends-slot">${'<span class="suggest-skeleton"></span>'.repeat(4)}</div>
+      <a class="friend-search-btn" href="#/friends">${icon('search', 18)} Arkadaş ara</a>
     </section>`;
 
   const friendsSlot = root.querySelector('#friends-slot');
-  async function loadFriends(tab) {
-    friendTab = tab;
-    root.querySelectorAll('[data-friend-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.friendTab === tab));
-    try {
-      const users = await api.discoverUsers(tab, 6);
-      if (friendTab !== tab) return;      // bu arada başka sekmeye geçildi
-      friendsSlot.innerHTML = friendMosaic(users) || discoverEmpty(tab);
-    } catch {
-      friendsSlot.innerHTML = '<p class="friend-empty">Liste yüklenemedi. Sayfayı yenileyip tekrar dene.</p>';
-    }
-  }
-  loadFriends(friendTab);
+  api.discoverUsers('online', 4)
+    .then((users) => { friendsSlot.innerHTML = users.map(suggestCard).join('') || discoverEmpty('online'); })
+    .catch(() => { friendsSlot.innerHTML = '<p class="friend-empty">Liste yüklenemedi. Sayfayı yenileyip tekrar dene.</p>'; });
 
   // Tanışma odası ve etkinlikler sayfayı bekletmez; gelince yerine oturur
   api.listRooms({ category: 'new_people', limit: 20 }).then((rooms) => {
@@ -201,10 +179,7 @@ export async function renderHome(root) {
     root.querySelector('#meet-slot').innerHTML = meetCard(meetRoom);
   }).catch(() => {});
   api.listEvents().then((events) => {
-    const live = events.filter((e) => e.status !== 'ended').slice(0, 6);
-    if (!live.length) return;
-    root.querySelector('#events-slot').innerHTML = live.map(eventTile).join('');
-    root.querySelector('#events-section').hidden = false;
+    root.querySelector('#events-slot').innerHTML = eventPromos(events);
   }).catch(() => {});
 
   root.addEventListener('click', async (event) => {
@@ -216,8 +191,6 @@ export async function renderHome(root) {
       else openCreateRoomSheet();
       return;
     }
-    const tab = event.target.closest('[data-friend-tab]')?.dataset.friendTab;
-    if (tab) return loadFriends(tab);
     if (await waveAt(event)) return;
     if (action === 'checkin') {
       const button = event.target.closest('[data-action]');

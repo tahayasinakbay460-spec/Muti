@@ -303,7 +303,7 @@ async def update_room(db: AsyncSession, actor_id: int, room_id: int, data: RoomU
         if theme is not None:
             if theme and theme not in room_service.ROOM_THEMES:
                 raise AppError("Böyle bir tema yok.", code="invalid_theme")
-            if theme:
+            if theme and not room_service.ROOM_THEMES[theme][2]:      # herkese açık temalar VIP istemez
                 animated = room_service.ROOM_THEMES[theme][1]
                 vip_service.require_perk(actor, "room_theme_animated" if animated else "room_theme_basic",
                                          "Hareketli oda teması" if animated else "Oda teması")
@@ -326,16 +326,27 @@ async def update_room(db: AsyncSession, actor_id: int, room_id: int, data: RoomU
     if "cover_url" in changes and changes["cover_url"] != room.cover_url \
             and not await media_service.is_own_upload(db, actor_id, changes["cover_url"], ("room_cover",)):
         raise AppError("Bu kapak seçilemez.", code="invalid_cover")
+    seat_count = changes.pop("seat_count", None)
+    if room.kind == "live":
+        seat_count = None                     # canlı yayın odasında koltuk yok
     for field, value in changes.items():
         setattr(room, field, value)
+    if seat_count is not None:
+        room.seat_count = seat_count
     await db.commit()
+
+    if seat_count is not None:
+        # Kaldırılan koltuklarda oturanlar dinleyiciye iner; mikrofon izinleri publish_seats ile güncellenir
+        await room_state.ensure_room(room.id, seat_count)
+        await room_state.resize_seats(room.id, seat_count)
+        await room_service.publish_seats(db, room)
 
     audit("room_updated", room_id=room.id, fields=sorted(data.model_fields_set))
     await room_hub.publish(room.id, events.ROOM_UPDATED, {
         "title": room.title, "category": room.category, "cover_url": room.cover_url,
         "announcement": room.announcement, "free_seating": room.free_seating,
         "welcome_message": room.welcome_message, "is_locked": room.password_hash is not None,
-        "theme": room.theme, "background_url": room.background_url,
+        "theme": room.theme, "background_url": room.background_url, "seat_count": room.seat_count,
     })
     return await _snapshot(db, room, actor_id)
 

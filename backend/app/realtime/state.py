@@ -51,6 +51,10 @@ class RoomStateStore(ABC):
         """Birden çok odanın koltuklarını tek seferde getirir (oda listesi için)."""
 
     @abstractmethod
+    async def resize_seats(self, room_id: int, seat_count: int) -> list[int]:
+        """Koltuk sayısını değiştirir (sondan ekler/siler); silinen koltuklarda oturanların id'lerini döner."""
+
+    @abstractmethod
     async def take_seat(self, room_id: int, seat_index: int, user_id: int) -> None:
         """Kullanıcıyı koltuğa oturtur. Koltuk dolu/kilitliyse hata fırlatır."""
 
@@ -199,6 +203,13 @@ class InMemoryRoomStateStore(RoomStateStore):
     async def ensure_room(self, room_id: int, seat_count: int) -> None:
         if room_id not in self._seats:
             self._seats[room_id] = [Seat(index=i) for i in range(seat_count)]
+
+    async def resize_seats(self, room_id: int, seat_count: int) -> list[int]:
+        seats = self._seats.setdefault(room_id, [])
+        removed = [seat.user_id for seat in seats[seat_count:] if seat.user_id is not None]
+        del seats[seat_count:]
+        seats.extend(Seat(index=i) for i in range(len(seats), seat_count))
+        return removed
 
     async def get_seats(self, room_ids: list[int]) -> dict[int, list[Seat]]:
         # Kopyasını veriyoruz ki dışarıdaki kod depodaki asıl veriyi yanlışlıkla değiştirmesin.
