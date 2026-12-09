@@ -38,12 +38,12 @@ def test_country_on_register_profile_and_room_filter(client, muti):
     assert client.get(f"{API}/rooms", headers=muti, params={"country": "XYZ"}).status_code == 422
 
 
-def test_live_tab_lists_only_rooms_with_someone_on_mic(client, guest):
+def test_live_tab_hides_voice_rooms(client, guest):
     room = client.post(f"{API}/rooms", headers=guest, json={"title": "Canlı deneme"}).json()
-    live_ids = lambda: {r["id"] for r in client.get(f"{API}/rooms", headers=guest, params={"category": "live", "limit": 50}).json()}  # noqa: E731
-    assert room["id"] in live_ids()          # açan kişi ilk koltuğa oturdu
-    client.delete(f"{API}/rooms/{room['id']}/seats/me", headers=guest)
-    assert room["id"] not in live_ids()      # mikrofonda kimse kalmadı
+    live = client.get(f"{API}/rooms", headers=guest, params={"category": "live", "limit": 50}).json()
+    # Açan kişi koltukta (mikrofonda) olsa da sesli oda Canlı'da görünmez: orası yalnızca kameralı yayın
+    assert room["id"] not in {r["id"] for r in live}
+    assert all(r["kind"] == "live" for r in live)
 
 
 def test_recent_rooms_after_joining(client, guest):

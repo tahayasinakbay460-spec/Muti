@@ -12,7 +12,7 @@ from fastapi import APIRouter
 from app.core.deps import CurrentUserId, DbSession
 from app.schemas.engagement import (
     WeeklyWinner,
-    CheckInResult, CheckInStatus, CoupleStatus, EventDetail, EventOut, Leaderboard,
+    CheckInResult, CheckInStatus, CoupleOut, CoupleStatus, EventDetail, EventOut, Leaderboard,
     LeaderboardKind, LeaderboardPeriod, TaskClaimResult, TaskOut,
 )
 from app.services import (
@@ -45,7 +45,13 @@ async def claim_task(task_id: str, user_id: CurrentUserId, db: DbSession):
     return await engagement_service.claim_task(db, user_id, task_id)
 
 
-# ── Aile ──────────────────────────────────────────────────────────────────────
+# ── CP (çift) ─────────────────────────────────────────────────────────────────
+@router.get("/users/{target_id}/couple", response_model=CoupleOut | None)
+async def get_user_couple(target_id: int, viewer_id: CurrentUserId, db: DbSession):
+    """Başkasının profilindeki CP kartı (yoksa null). Bekleyen teklifler burada görünmez."""
+    return await couple_service.public_couple(db, target_id, viewer_id)
+
+
 @router.get("/couples/me", response_model=CoupleStatus)
 async def get_couple_status(user_id: CurrentUserId, db: DbSession):
     return await couple_service.get_status(db, user_id)

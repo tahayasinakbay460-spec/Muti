@@ -13,7 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import utcnow
 from app.core.timefmt import as_utc, days_since
 from app.models import Follow, Moment, ProfileVisit, Room, Transaction, User, UserBlock
-from app.schemas.user import Achievement, ProfileExtras, ProfileStats, UserOut, VisitorOut
+from app.realtime.state import room_state
+from app.schemas.user import Achievement, ProfileExtras, ProfileRoom, ProfileStats, TopGifter, UserOut, VisitorOut
 from app.services import user_service, vip_service
 
 LIST_LIMIT = 100
@@ -142,7 +143,42 @@ def _progress(have: int, need: int, unit: str) -> tuple[str, bool]:
     return f"{_number(min(have, need))} / {_number(need)} {unit}", have >= need
 
 
-async def get_profile_extras(db: AsyncSession, user_id: int) -> ProfileExtras:
+# Profildeki Hediyeler sekmesinde gösterilen "en çok gönderen" sayısı
+TOP_GIFTERS = 3
+
+
+async def _current_room(db: AsyncSession, user: User, viewer_id: int) -> ProfileRoom | None:
+    """
+    Kişinin şu an bulunduğu oda. Gösterilmez: VIP 5+ gizli ziyaret açıksa (kimse nerede olduğunu
+    görmesin), aramızda engel varsa, oda kapalıysa.
+    """
+    room_id = await room_state.room_of(user.id)
+    if room_id is None or (vip_service.has_perk(user, "hidden_visit") and viewer_id != user.id):
+        return None
+    if viewer_id != user.id and await user_service.is_blocked_between(db, viewer_id, user.id):
+        return None
+    room = await db.get(Room, room_id)
+    if room is None or not room.is_active:
+        return None
+    return ProfileRoom(id=room.id, title=room.title, cover_url=room.cover_url, kind=room.kind)
+
+
+async def _top_gifters(db: AsyncSession, user_id: int, viewer_id: int) -> list[TopGifter]:
+    """Bu kişiye en çok hediye gönderenler: gönderenin defterindeki "gift_sent" satırlarından."""
+    coins = func.sum(-Transaction.amount).label("coins")
+    rows = (await db.execute(
+        select(Transaction.user_id, coins)
+        .where(Transaction.type == "gift_sent", Transaction.counterparty_id == user_id)
+        .group_by(Transaction.user_id).order_by(coins.desc()).limit(TOP_GIFTERS)
+    )).all()
+    if not rows:
+        return []
+    users = {u.id: u for u in await db.scalars(select(User).where(User.id.in_([r.user_id for r in rows])))}
+    presented = {u.id: u for u in await user_service.present_users(db, list(users.values()), viewer_id)}
+    return [TopGifter(user=presented[r.user_id], coins=int(r.coins)) for r in rows if r.user_id in presented]
+
+
+async def get_profile_extras(db: AsyncSession, user_id: int, viewer_id: int | None = None) -> ProfileExtras:
     """
     Başarılar veritabanındaki gerçek sayılardan hesaplanır; ayrı bir "kazanılan rozet" tablosu yok.
     Kazanılmamışlar da listede gelir: kullanıcı neyi hedefleyeceğini görsün.
@@ -167,4 +203,9 @@ async def get_profile_extras(db: AsyncSession, user_id: int) -> ProfileExtras:
     ]
     # Kazanılanlar önde
     achievements.sort(key=lambda a: not a.is_unlocked)
-    return ProfileExtras(stats=stats, achievements=achievements)
+    viewer = viewer_id if viewer_id is not None else user_id
+    return ProfileExtras(
+        stats=stats, achievements=achievements,
+        current_room=await _current_room(db, user, viewer),
+        top_gifters=await _top_gifters(db, user_id, viewer),
+    )

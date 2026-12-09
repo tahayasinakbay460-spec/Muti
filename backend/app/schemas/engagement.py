@@ -51,7 +51,9 @@ class CoupleOut(BaseModel):
     status: Literal["pending", "active"]
     requested_by_me: bool
     since: datetime           # teklif ya da kabul anı
-    cp_coins: int             # ikisinin birbirine gönderdiği hediyelerin coin toplamı
+    cp_coins: int             # ikisinin birbirine gönderdiği hediyelerin coin toplamı ("sevgi puanı")
+    level: int = 1            # CP seviyesi (sevgi puanına göre, bkz. couple_service.CP_LEVELS)
+    next_level_coins: int | None = None   # bir sonraki seviye için gereken toplam puan; en üstteyse None
 
 
 class CoupleStatus(BaseModel):

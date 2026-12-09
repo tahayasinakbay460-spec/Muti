@@ -1,0 +1,48 @@
+// Profil, Anılar ve Mesajlar (2026-12-09 yenilendi): sekmeler açılıyor mu, CP teklif paneli çıkıyor mu,
+// Mesajlar'da arama ve kısayollar görünüyor mu.
+import { test, expect } from '@playwright/test';
+
+async function newGuest(request) {
+  const res = await request.post('/api/v1/auth/guest');
+  expect(res.ok()).toBeTruthy();
+  return res.json();
+}
+
+test.beforeEach(async ({ page, request }) => {
+  const { access_token: access, refresh_token: refresh } = await newGuest(request);
+  await page.addInitScript(([a, r]) => {
+    localStorage.setItem('muti_access_token', a);
+    localStorage.setItem('muti_refresh_token', r);
+  }, [access, refresh]);
+  page.on('pageerror', (error) => { throw error; });
+});
+
+test('Profil: beş sekme, boş CP koltuğu', async ({ page }) => {
+  await page.goto('/#/profile');
+  await expect(page.locator('.cp-card.is-empty')).toContainText('CP koltuğun boş');
+  for (const tab of ['gifts', 'showcase', 'badges', 'about', 'posts']) {
+    await page.locator(`#profile-tabs [data-tab="${tab}"]`).click();
+    await expect(page.locator(`#profile-tabs [data-tab="${tab}"]`)).toHaveClass(/is-active/);
+  }
+  await page.locator('#profile-tabs [data-tab="showcase"]').click();
+  await expect(page.locator('.vitrin-card')).toHaveCount(4);
+  await page.locator('#profile-tabs [data-tab="badges"]').click();
+  await expect(page.locator('.achievement').first()).toBeVisible();
+});
+
+test('Başkasının profili: hediye tuşu ve CP teklif paneli', async ({ page, request }) => {
+  const other = await newGuest(request);
+  await page.goto(`/#/profile/${other.user.id}`);
+  await expect(page.locator('[data-action="gift"]').first()).toBeVisible();
+  await page.locator('[data-cp="propose"]').click();
+  await expect(page.locator('[data-confirm-propose]')).toBeVisible();
+});
+
+test('Mesajlar: arama, dört kısayol; Anılar: paylaş tuşu', async ({ page }) => {
+  await page.goto('/#/messages');
+  await expect(page.locator('#inbox-search')).toBeVisible();
+  await expect(page.locator('.inbox-shortcut')).toHaveCount(4);
+  await expect(page.locator('#conversation-list .profile-empty')).toBeVisible();
+  await page.goto('/#/moments');
+  await expect(page.locator('.fab-compose')).toBeVisible();
+});

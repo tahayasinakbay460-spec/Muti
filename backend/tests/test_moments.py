@@ -178,6 +178,27 @@ def test_profile_extras_are_computed(client, muti):
     assert client.get(f"{API}/users/999999/profile", headers=muti).status_code == 404
 
 
+def test_profile_shows_current_room_and_top_gifters(client, muti):
+    from tests.test_api import new_guest, receive_until
+    from tests.test_engagement import rich_guest, token
+
+    sender, viewer = rich_guest(client), new_guest(client)
+    target = new_guest(client)
+    target_id = client.get(f"{API}/users/me", headers=target).json()["id"]
+    sender_id = client.get(f"{API}/users/me", headers=sender).json()["id"]
+    client.post(f"{API}/gifts/send", headers=sender, json={"receiver_id": target_id, "gift_id": 2})
+    extras = client.get(f"{API}/users/{target_id}/profile", headers=viewer).json()
+    assert extras["current_room"] is None
+    assert [(g["user"]["id"], g["coins"]) for g in extras["top_gifters"]] == [(sender_id, 20)]
+
+    # Odadayken profilde "Odada" görünür, çıkınca kaybolur
+    with client.websocket_connect(f"/ws/rooms/107340?token={token(target)}") as socket:
+        receive_until(socket, "chat:history")
+        room = client.get(f"{API}/users/{target_id}/profile", headers=viewer).json()["current_room"]
+        assert room["id"] == 107340 and room["kind"] == "voice" and room["title"]
+    assert client.get(f"{API}/users/{target_id}/profile", headers=viewer).json()["current_room"] is None
+
+
 # ── Yayın odam ────────────────────────────────────────────────────────────────
 
 def test_my_rooms_dashboard_and_room_followers(client, muti, guest):

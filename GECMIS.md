@@ -9,6 +9,10 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
+**2026-12-09 (2) — (commit'lenmedi) Profil + CP, Anılar, Mesajlar yenilendi.** Kullanıcı: "profil hoşuma gitmedi, temamıza uygun güzelleşsin; hediye duvarı/vitrin/rozet/odada olsun ama göze sokulmasın, TopTop'taki gibi aşağıda sekmelerde; CP para kazandırıyorsa güzel entegre edelim; avatar solda kalsın". Yapılan: profil üstü (odadaysa dönen halka + "Odada" + oda şeridi, cam kartta Takipçi/Takip/Ziyaretçi, çipler, başkasında 🎁 hediye tuşu), CP kartı (atan 3D kalp, gün, **CP seviyesi 1-5 = birbirine gönderilen hediye coin'i**, boşsa küçük "CP teklif et" + onay paneli, gelen teklifler şerit → panel, "CP'yi sonlandır" menüde), yapışkan beş sekme (Anılar · Hediyeler · Vitrin · Rozetler · Hakkında). Anılar: kart zemini, tam genişlik görsel, "+ Takip", turkuaz Paylaş. Mesajlar: arama, 3D kısayollar, Çevrimiçi şeridi. Backend: `room_state.room_of`, profil ekstralarında `current_room` + `top_gifters`, `GET /users/{id}/couple`, CP seviyesi. Ben/Canlı işi de commit'lenmedi; kullanıcı kararı: **hepsi birlikte yayınlanacak** (onayla). **Sırada:** kullanıcının bakması → commit + push + sunucu güncellemesi.
+
+**2026-12-09 — (commit'lenmedi) Odalar · Ben ve Canlı yenilendi.** Kullanıcı: "Ben kısmını hiç beğenmedim, ikonlar çok kötü; Canlı'da kişilerin profil resmi görünsün, yayında olsunlar, çok güzel görünsün". Kararlar (kullanıcı seçti): Ben sadeleşsin, ikonlar 3D, Canlı yalnızca kameralı yayın, iki sütun dik kart. Yapılan: Ben = büyük Odam kartı (yoksa "Kendi odanı aç") → üç 3D ikonlu kısayol (Yayın odam 💎, Ajans, Yayıncı ol — durum alt yazıda, başvuramıyorsa dokununca kısa bildirim; `host-sheets.js` `hostCard` → `hostTileInfo`) → Son girdiklerim / Takip ettiklerim yazı sekmeleri, satır satır. Canlı = yayıncının fotoğrafı kartı kaplar (yoksa kapak, o da yoksa baş harf), CANLI rozeti + ses dalgası, 👁 izleyici, ad + bayrak + başlık; boşken 3D kamera boş ekranı; etkinlik şeridi kalktı. Backend: `room_service._live_room_ids` artık yalnızca yayındaki `kind="live"` odalar (sesli odalar Keşfet'te). Yeni 3D ikonlar `mic`, `video-camera`, `travel` (3dicons CC0). **Sırada:** kullanıcının bakması, onayla yayın; sonra Mesajlar, Profil.
+
 **2026-12-07 (3) — CANLIDA — Odalar · Keşfet yenilendi.** Kullanıcı örnek ekran gösterdi: "odalar listelensin, büyük kare görünmesin; Türkiye'ye basınca ülkeler listelensin". Yapılan (`rooms.js`): solda avatarım + ortada Ben/Keşfet/Canlı + arama (takvim/taç ikonları kalktı); iki sıralama kartı "Top Oda" (haftanın oda sıralaması ilk 3 kapak) ve "Zenginler" (ilk 3 avatar) → `#/leaderboard?kind=`; çipler yerine yazı sekmeleri: Tümü · ülke seçici (🇹🇷 Türkiye ▾ → bütün ülkeler listesi, odası olanlar sayıyla üstte; ilk açılışta kendi ülkemde oda varsa o seçili, "Tüm ülkeler" adreste `country=all`) · Oyun · PK · Sohbet · Müzik · Yeni İnsanlar; büyük kare "Popüler" kartları ve Keşfet'teki etkinlik şeridi kalktı, odalar yalnızca satır satır. 57 frontend + 13 tarayıcı testi geçiyor. **Sırada:** kullanıcının bakması, onayla yayın; sonra Mesajlar, Profil.
 
 **2026-12-07 (2) — CANLIDA (commit `7f072f7`) Mavi-siyah turkuaz tema, ana sayfa Etkinlikler → Önerilen arkadaşlar, oda temaları + 16 koltuk.** Kullanıcı: "yeşilimsi olmasın, TopTop'a benziyor; etkinlikler arkadaşlardan önce; arkadaşlar az görünsün, Arkadaş ara sayfası olsun; oyun ikonları oyun gibi dursun; oda teması tam görünsün, bulanıklık olmasın; koltuk 16, admin seçsin". Yapılan: tema mavi-siyah turkuaz (`--bg #08192a`, vurgu `#27cfd8`); oyun kartları kendi çizimimiz SVG + altın "OKEY 101" yazısı (Lilita One, OFL) `game-art.js`; ana sayfa sırası Oyunlar → Etkinlikler paneli (2 sütun) → Önerilen arkadaşlar (Tanışma odası + 4 yuvarlak avatarlı kart) → "Arkadaş ara" (`#/friends`: arama + Çevrimiçi/Yeni gelenler/Yakınımda). Çevrimiçi listesi boşsa son üyelerle dolar (canlıda liste boş görünüyordu). Oda: bulanık kapak kalktı; 4 ücretsiz fotoğraf teması (Poly Haven CC0: Samanyolu, Kızıl Gün Batımı, Şafak, Deniz Kıyısı — `frontend/assets/room-themes/`), teması olmayan oda Samanyolu; boş koltuk cam efekti kalktı. Oda üst bölümü sadeleşti (oda kartı + kalp, kupa satırı, sağ kenarda dikey Etkinlik/Sandık/Oyunlar, duyuru sohbette kart, 16 koltukta sahne düzeni 1 + 5×3). Koltuk: yeni oda 16, ayarlardan 8/12/16 (`seat_count`, azalınca fazladakiler iner), göç `5ea716a0b1c2` eski 8'likleri 16 yapar. **Sırada:** kullanıcının bakması, onayla commit + yayın; sonra Odalar/Mesajlar/Profil ekranları, animasyonlar.
@@ -203,6 +207,36 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 ---
 
 # Kayıtlar
+
+## 2026-12-09 (2) — Profil + CP entegrasyonu, Anılar, Mesajlar
+
+**Amaç:** Profil, Anılar, Mesajlar ekranlarını temaya uygun güzelleştirmek; profile hediye duvarı / vitrin / rozetler / "şu an odada" eklemek ama alt sekmelere koymak; CP'yi gelir getirecek şekilde güzel entegre etmek.
+
+**Ne yapıldı:**
+- Backend: `realtime/state.py` `room_of` (kullanıcı → en son girdiği oda; bellek içi `_user_room`, DEMO). `profile_service`: `current_room` (VIP 5 gizli ziyaret açıksa ya da engel varsa gösterilmez) ve `top_gifters` (gönderenin `gift_sent` defterinden ilk 3). `couple_service`: `CP_LEVELS` [0, 1k, 5k, 20k, 50k] → `level`, `next_level_coins`; `public_couple` + `GET /users/{id}/couple`. Şemalar `ProfileRoom`, `TopGifter`.
+- `frontend/js/screens/profile.js` baştan: üst bölüm, CP kartı (tam / küçük teklif / boş koltuk), teklif onay paneli, teklifler paneli, beş yapışkan sekme, profilden hediye (sohbete gider, `openGiftSheet`).
+- `moments.js`: kart düzeni, zaman ad satırında, "+ Takip". `messages.js`: arama (istemcide süzme), 3D kısayollar, Çevrimiçi şeridi.
+- `app.css`: eski `.cp-*`, `.profile-shortcut*`, `.profile-tabs`, `.gift-wall*` silindi; profil/CP/vitrin/hediye, Anılar ve Mesajlar blokları dosya sonunda. Vitrin sınıfları `vitrin-*` (`.showcase-card` başka yerde kullanılıyordu).
+- 3D ikonlar: `boy`, `notify-heart`, `zoom`, `heart`, `chat-text` (3dicons CC0).
+
+**Doğrulama:** 273 backend testi (yeni: CP seviyesi + herkese açık kart, profilde Odada + en çok gönderenler), kapsam %95, ruff temiz, 57 frontend, 18 tarayıcı testi (yeni `e2e/tests/social.spec.js`). Örnek veriyle ekran görüntüleri alındı.
+
+**Açık kalanlar:** Kullanıcı onayı ve (Ben/Canlı ile birlikte) yayın. Örnek verideki hediye kayıtlarında `gift_id` olmadığı için vitrin hesaplarında hediye duvarı boş görünür (gerçek hediyelerde dolu). Alt çubuktaki mor tonlar temaya henüz uymuyor.
+
+## 2026-12-09 — Odalar · Ben ve Canlı sekmeleri
+
+**Amaç:** Kullanıcı Ben sekmesini ve ikonlarını beğenmedi; Canlı sekmesinde yayındaki kişilerin fotoğraflarıyla güzel kartlar istedi.
+
+**Ne yapıldı:**
+- `frontend/js/screens/rooms.js`: Ben = `myRoomHero` (ya da `my-room-create`) → `shortcutTiles` (3D ikonlu üç kısayol) → `mine-tabs` (Son girdiklerim / Takip ettiklerim, `mineList`). Eski `promoTiles`, `recentStrip`, `eventStrip` silindi; Canlı'dan etkinlik şeridi ve `listEvents` isteği kalktı. `liveCard` dik 3:4 fotoğraf kart; boş ekran `liveEmpty`.
+- `frontend/js/screens/host-sheets.js`: `hostCard` yerine `hostTileInfo` (alt yazı + başvurabilir mi + bildirim metni).
+- `frontend/css/app.css`: eski `.promo-tile`, `.event-strip`, `.recent-room`, `.host-card`, eski `.live-card` kuralları silindi; yeni `.live-card*`, `.go-live-btn`, `.live-empty`, `.mine-*`, `.my-room-*`.
+- `backend/app/services/room_service.py`: Canlı listesi yalnızca kamerası açık `kind="live"` odalar, izleyiciye göre sıralı.
+- `frontend/assets/icons3d/`: `mic`, `video-camera`, `travel` (3dicons CC0, 160 px WebP).
+
+**Doğrulama:** 271 backend testi, ruff temiz, 57 frontend testi, yeni `e2e/tests/rooms.spec.js` (2 test) geçiyor. Örnek veriyle (3 kameralı yayın açılarak) telefon boyutunda ekran görüntüsü alındı.
+
+**Açık kalanlar:** Kullanıcı onayı ve yayın. Windows'ta bayrak emojisi harf (TR) görünüyor, telefonda bayrak.
 
 ## 2026-12-07 (2) — Mavi-siyah tema, Etkinlikler + Önerilen arkadaşlar, oda temaları, 16 koltuk
 

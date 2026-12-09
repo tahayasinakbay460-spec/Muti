@@ -237,32 +237,24 @@ async def can_enter(db: AsyncSession, room: Room, user_id: int) -> bool:
     return not needs_password(room, user_id, admin_ids)
 
 
-# Odalar > Canlı sekmesinde en fazla kaç aday oda taranır (bkz. _live_room_ids).
+# Odalar > Canlı sekmesinde en fazla kaç aday yayın odası taranır (bkz. _live_room_ids).
 LIVE_SCAN_LIMIT = 500
 
 
 async def _live_room_ids(candidates: list[Room]) -> list[int]:
     """
-    "Canlı" = şu an yayında olan kameralı yayınlar (en üstte) + koltuğunda (mikrofonda) en az bir kişi
-    olan sesli odalar; her grup kalabalıktan tenhaya. Yayını kapalı kameralı yayın odası görünmez.
-    Koltuklar veritabanında değil canlı depoda durduğu için filtre burada, Python'da yapılır.
-    DEMO KISAYOLU: aday odaları tek tek tarıyoruz; canlıda Redis'te "mikrofonu dolu odalar"
-    sıralı kümesi (sorted set) tutulur ve sayfa doğrudan oradan okunur.
+    "Canlı" = şu an kamerası açık olan yayınlar, kalabalıktan tenhaya. Sesli odalar burada görünmez
+    (2026-12-09 kullanıcı kararı: Canlı sekmesi yalnızca kameralı yayın; sesli odalar Keşfet'te).
+    Kimin yayında olduğu veritabanında değil canlı depoda durduğu için filtre burada, Python'da yapılır.
+    DEMO KISAYOLU: aday odaları tek tek tarıyoruz; canlıda Redis'te "yayındaki odalar" sıralı kümesi
+    (sorted set) tutulur ve sayfa doğrudan oradan okunur.
     """
-    if not candidates:
-        return []
-    candidate_ids = [room.id for room in candidates]
-    seats = await room_state.get_seats(candidate_ids)
-    counts = await room_state.listener_counts(candidate_ids)
     cameras = _camera_user_ids()
-
-    def is_live(room: Room) -> bool:
-        if room.kind == "live":
-            return room.id in cameras
-        return any(seat.user_id is not None for seat in seats.get(room.id, []))
-
-    live = [room.id for room in candidates if is_live(room)]
-    return sorted(live, key=lambda rid: (rid in cameras, counts.get(rid, 0)), reverse=True)
+    live = [room.id for room in candidates if room.kind == "live" and room.id in cameras]
+    if not live:
+        return []
+    counts = await room_state.listener_counts(live)
+    return sorted(live, key=lambda rid: counts.get(rid, 0), reverse=True)
 
 
 async def list_rooms(
@@ -274,6 +266,7 @@ async def list_rooms(
     if country:
         statement = statement.join(User, User.id == Room.host_id).where(User.country == country.upper())
     if category == "live":
+        statement = statement.where(Room.kind == "live")
         candidates = list(await db.scalars(statement.order_by(Room.id.desc()).limit(LIVE_SCAN_LIMIT)))
         for room in candidates:
             await room_state.ensure_room(room.id, room.seat_count)

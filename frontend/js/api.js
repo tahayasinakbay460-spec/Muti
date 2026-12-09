@@ -251,6 +251,7 @@ export const api = {
   listTasks: () => request('/tasks'),
   claimTask: (taskId) => request(`/tasks/${encodeURIComponent(taskId)}/claim`, { method: 'POST' }),
   getCouple: () => request('/couples/me'),
+  getUserCouple: (userId) => request(`/users/${userId}/couple`),
   proposeCouple: (userId) => request(`/couples/${userId}`, { method: 'POST' }),
   acceptCouple: (userId) => request(`/couples/${userId}/accept`, { method: 'POST' }),
   declineCouple: (userId) => request(`/couples/${userId}/request`, { method: 'DELETE' }),

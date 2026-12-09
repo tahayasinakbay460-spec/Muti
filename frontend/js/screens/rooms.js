@@ -1,18 +1,18 @@
 // Odalar sekmesi (alt çubuğun ortasındaki büyük düğme). Üç üst sekme:
-//   Ben    → Yayın odam + Ajans kutuları → yayıncılık kutusu ("Yayıncı ol") → Odam (büyük kart)
-//            → son girdiğim odalar (yan yana kayar) → takip ettiğim odalar
+//   Ben    → büyük "Odam" kartı (yoksa "Kendi odanı aç") → üç 3D ikonlu kısayol (Yayın odam, Ajans,
+//            Yayıncı ol) → "Son girdiklerim / Takip ettiklerim" yazı sekmeleri, odalar satır satır.
 //   Keşfet → iki sıralama kartı (Top Oda, Zenginler) → yazı sekmeleri: Tümü · ülke seçici (🇹🇷 Türkiye ▾,
 //            dokununca bütün ülkeler listelenir) · Oyun · PK · Sohbet...  → satır satır oda listesi, aşağı
 //            indikçe uzar. (2026-12-07: büyük kare "Popüler" kartları kullanıcı isteğiyle kalktı.)
-//   Canlı  → mikrofonunda şu an biri olan odalar, iki sütunlu kartlar, aşağı indikçe uzar.
-//            (Kameralı canlı yayın sonraki iş; şimdilik sesli odalar.)
+//   Canlı  → yalnızca şu an yayında olan kameralı yayınlar: iki sütun dik kart, yayıncının fotoğrafı
+//            kartı kaplar (2026-12-09 kullanıcı kararı; sesli odalar Keşfet'te).
 // Solda avatarım, sağ üstte arama. Oda açmak "Yayın odam" ekranından ya da Ben'den yapılır.
 import { api } from '../api.js';
 import { CATEGORY_LABELS } from '../config.js';
 import { COUNTRY_CODES, countryName, flagEmoji } from '../countries.js';
 import { esc, icon, avatarImg, formatCoins, formatCount, levelBadge, openSheet, toast } from '../ui.js';
 import { openCreateRoomSheet } from './create-room.js';
-import { hostCard, openAgencyContactSheet, openHostApplySheet } from './host-sheets.js';
+import { hostTileInfo, openAgencyContactSheet, openHostApplySheet } from './host-sheets.js';
 
 // Liste üstündeki filtreler. `pk` gerçek bir kategori değil: sunucu PK'si süren odaları verir.
 const FILTERS = [
@@ -56,20 +56,25 @@ function roomRow(room) {
     </a>`;
 }
 
-// Canlı sekmesi kartı: büyük kare kapak, sol altta 🔥 kişi sayısı, altında oda adı ve yayıncı
+// Canlı sekmesi kartı (dik 3:4): yayıncının profil fotoğrafı kartı kaplar; fotoğrafı yoksa yayın kapağı,
+// o da yoksa adının baş harfi renkli zeminde. Üstte CANLI + izleyici sayısı, altta ad, bayrak, başlık.
 function liveCard(room) {
-  const speakers = room.seats.filter((s) => s.user).length;
+  const host = room.host;
+  const photo = host.avatar_url || room.cover_url;
+  const hue = ((Number(host.id) || 0) * 47) % 360;
   return `
-    <a class="live-card" href="#/${room.kind === 'live' ? 'live' : 'room'}/${room.id}">
-      <span class="live-card-cover">
-        <img src="${esc(room.cover_url)}" alt="" loading="lazy" />
-        ${room.has_pk ? '<span class="pill pill-pk live-card-pk">PK</span>' : ''}
-        ${room.kind === 'live' ? '<span class="pill pill-live live-card-camera">🎥 Canlı yayın</span>' : ''}
-        <span class="live-card-heat">${icon('flame', 13)}${formatCount(room.listener_count)}</span>
-        ${room.kind === 'live' ? '' : `<span class="live-card-mic">${icon('mic', 12)}${speakers}</span>`}
+    <a class="live-card" href="#/live/${room.id}" style="--hue:${hue}deg">
+      ${photo ? `<img class="live-card-photo" src="${esc(photo)}" alt="" loading="lazy" />`
+        : `<span class="live-card-initial">${esc((host.display_name || '?').trim().charAt(0).toUpperCase())}</span>`}
+      <span class="live-card-top">
+        <span class="live-card-badge"><span class="eq"><i></i><i></i><i></i></span>CANLI</span>
+        <span class="live-card-viewers">${icon('eye', 13)}${formatCount(room.listener_count)}</span>
       </span>
-      <b>${esc(room.title)}</b>
-      <span class="live-card-host">${avatarImg(room.host, 'avatar-xs')}<span>${esc(room.host.display_name)}</span>${room.host.country ? `<i title="${esc(countryName(room.host.country))}">${flagEmoji(room.host.country)}</i>` : ''}</span>
+      ${room.has_pk ? '<span class="pill pill-pk live-card-pk">PK</span>' : ''}
+      <span class="live-card-foot">
+        <span class="live-card-name"><b>${esc(host.display_name)}</b>${host.country ? `<i title="${esc(countryName(host.country))}">${flagEmoji(host.country)}</i>` : ''}</span>
+        <small>${esc(room.title)}</small>
+      </span>
     </a>`;
 }
 
@@ -93,44 +98,7 @@ function rankBanners(topRooms, topRich) {
     </div>`;
 }
 
-// Etkinlik şeridi: süren etkinlikler yan yana kayar
-function eventStrip(events) {
-  const live = events.filter((e) => e.status !== 'ended').slice(0, 5);
-  if (!live.length) return '';
-  return `
-    <div class="event-strip">
-      ${live.map((e) => `
-        <a class="event-slide" href="#/event/${e.id}">
-          <i>${e.emoji}</i>
-          <span><b>${esc(e.title)}</b><small>${e.status === 'active' ? 'Sürüyor' : 'Yakında'} · 1. ödül 🪙 ${formatCoins(e.rewards[0] || 0)}</small></span>
-          ${icon('chevron-right', 16)}
-        </a>`).join('')}
-    </div>`;
-}
-
-// Yayın odam ve Ajans: yan yana iki renkli kutu. Ajansı olmayan için Ajans kutusu tanıtım panelini açar
-// (ajans kurmak müşteri hizmetleriyle konuşularak olur).
-function promoTiles(myRooms, agency) {
-  const diamonds = myRooms.reduce((sum, r) => sum + r.gift_diamonds, 0);
-  let agencyText = 'Katıl, aylık bonus kazan';
-  if (agency?.role === 'owner') agencyText = `${agency.dashboard.agency.name} · sahibisin`;
-  else if (agency?.role === 'member') agencyText = agency.agency.name;
-  else if (agency?.invite) agencyText = 'Yeni davetin var';
-  else if (agency?.application) agencyText = 'Başvurun bekliyor';
-  return `
-    <div class="promo-tiles">
-      <a class="promo-tile promo-tile-broadcast" href="#/my-rooms">
-        <span class="promo-tile-text"><b>Yayın odam</b><small>${myRooms.length ? `${myRooms.length} oda · 💎 ${formatCoins(diamonds)}` : 'Odanı aç, kazan'}</small></span>
-        <i>${icon('mic', 30)}</i>
-      </a>
-      <a class="promo-tile promo-tile-agency" href="#/agency" ${agency?.role || agency?.invite || agency?.application ? '' : 'data-action="agency-contact"'}>
-        <span class="promo-tile-text"><b>Ajans</b><small>${esc(agency?.role || agency?.invite || agency?.application ? agencyText : 'Ajans kur, komisyon kazan')}</small></span>
-        <i>${icon('building', 30)}</i>
-      </a>
-    </div>`;
-}
-
-// Ben sekmesindeki büyük "Odam" kartı: kapak arkada, üstünde ad, takipçi, elmas ve "Odama gir"
+// Ben sekmesindeki büyük "Odam" kartı: kapak arkada, üstünde ad, kişi / takipçi / elmas ve "Odama gir"
 function myRoomHero({ room, follower_count: followers, gift_diamonds: diamonds }) {
   return `
     <a class="my-room-hero" href="#/room/${room.id}">
@@ -140,60 +108,75 @@ function myRoomHero({ room, follower_count: followers, gift_diamonds: diamonds }
         <b>${esc(room.title)}</b>
         <span class="my-room-hero-stats">
           <span>${listenerCount(room)}</span>
-          <span>${formatCount(followers)} takipçi</span>
+          <span>${icon('heart', 13)}${formatCount(followers)}</span>
           <span>💎 ${formatCoins(diamonds)}</span>
         </span>
       </span>
-      <span class="btn btn-sm btn-primary my-room-hero-enter">Odama gir</span>
+      <span class="my-room-hero-enter">Odama gir ${icon('chevron-right', 15)}</span>
     </a>`;
 }
 
-// Son girdiğim odalar: küçük kare kapaklar yan yana kayar
-function recentStrip(rooms) {
+// Üç kısayol (3D ikonlu kare kartlar): Yayın odam (kazanç), Ajans, Yayıncı ol (başvuru durumu).
+// Ajansı olmayan için Ajans tanıtım panelini açar (ajans kurmak müşteri hizmetleriyle konuşularak olur).
+function shortcutTiles(myRooms, agency, hostStatus) {
+  const diamonds = myRooms.reduce((sum, r) => sum + r.gift_diamonds, 0);
+  const inAgency = agency?.role || agency?.invite || agency?.application;
+  let agencyHint = 'Komisyon kazan';
+  if (agency?.role === 'owner') agencyHint = 'Ajansın';
+  else if (agency?.role === 'member') agencyHint = agency.agency.name;
+  else if (agency?.invite) agencyHint = 'Yeni davetin var';
+  else if (agency?.application) agencyHint = 'Başvurun bekliyor';
+  const host = hostTileInfo(hostStatus);
   return `
-    <div class="recent-rooms">
-      ${rooms.map((room) => `
-        <a class="recent-room" href="#/room/${room.id}">
-          <span class="recent-room-cover"><img src="${esc(room.cover_url)}" alt="" loading="lazy" />${room.seats.some((s) => s.user) ? '<span class="recent-room-live"><span class="eq"><i></i><i></i><i></i></span></span>' : ''}</span>
-          <small>${esc(room.title)}</small>
-        </a>`).join('')}
+    <div class="mine-shortcuts">
+      <a class="mine-shortcut is-broadcast" href="#/my-rooms">
+        <img src="assets/icons3d/mic.webp" alt="" />
+        <b>Yayın odam</b><small>${myRooms.length ? `💎 ${formatCoins(diamonds)}` : 'Odanı aç, kazan'}</small>
+      </a>
+      <a class="mine-shortcut is-agency" href="#/agency" ${inAgency ? '' : 'data-action="agency-contact"'}>
+        <img src="assets/icons3d/travel.webp" alt="" />
+        <b>Ajans</b><small>${esc(agencyHint)}</small>
+      </a>
+      <button class="mine-shortcut is-host" data-action="host-tile" id="host-tile">
+        <img src="assets/icons3d/star.webp" alt="" />
+        <b>Yayıncı ol</b><small>${esc(host.hint)}</small>
+      </button>
     </div>`;
 }
 
-function mineView(myRooms, recent, followed, agency, hostStatus) {
+const MINE_LISTS = [
+  { id: 'recent', label: 'Son girdiklerim', empty: 'Henüz bir odaya girmedin. Keşfet\'ten bir oda seç.' },
+  { id: 'followed', label: 'Takip ettiklerim', empty: 'Henüz bir oda takip etmiyorsun. Odada kalbe dokunduğunda burada görünür.' },
+];
+
+function mineList(rooms, listId) {
+  const list = MINE_LISTS.find((l) => l.id === listId);
+  return rooms.map(roomRow).join('') || `<p class="room-list-empty">${esc(list.empty)}</p>`;
+}
+
+function mineView(myRooms, lists, listId, agency, hostStatus) {
   const [first, ...others] = myRooms;
   return `
-    ${promoTiles(myRooms, agency)}
-    <div class="host-card-wrap" id="host-card">${hostCard(hostStatus)}</div>
-    <section class="home-section">
-      <div class="section-head"><h2>Odam</h2><a href="#/my-rooms">Kazanç ve takipçiler ${icon('chevron-right', 13)}</a></div>
-      <div class="room-list">
-        ${first ? myRoomHero(first) : `
-          <button class="room-row room-row-create" data-action="create-room">
-            <span class="room-row-cover">${icon('plus', 26)}</span>
-            <span class="room-row-body"><b>Kendi odanı aç</b><small>Ad ve tür seç, odan hemen açılsın. Gelen hediyeler elmas olarak cüzdanına geçer.</small></span>
-          </button>`}
-        ${others.map(({ room }) => roomRow(room)).join('')}
-      </div>
-    </section>
-    <section class="home-section">
-      <div class="section-head"><h2>Son girdiğim odalar</h2><small>${recent.length || ''}</small></div>
-      ${recent.length ? recentStrip(recent) : '<p class="room-list-empty">Henüz bir odaya girmedin. Keşfet\'ten bir oda seç.</p>'}
-    </section>
-    <section class="home-section">
-      <div class="section-head"><h2>Takip ettiğim odalar</h2><small>${followed.length}</small></div>
-      <div class="room-list">
-        ${followed.map(roomRow).join('') || '<p class="room-list-empty">Henüz bir oda takip etmiyorsun. Odada "Takip Et"e dokunduğunda burada görünür.</p>'}
-      </div>
-    </section>`;
+    <div class="mine-top">
+      ${first ? myRoomHero(first) : `
+        <button class="my-room-hero my-room-create" data-action="create-room">
+          <span class="my-room-create-plus">${icon('plus', 28)}</span>
+          <span class="my-room-hero-body"><b>Kendi odanı aç</b><small>Ad ve tür seç, odan hemen açılsın. Gelen hediyeler elmas olarak cüzdanına geçer.</small></span>
+        </button>`}
+      ${others.length ? `<div class="room-list">${others.map(({ room }) => roomRow(room)).join('')}</div>` : ''}
+    </div>
+    ${shortcutTiles(myRooms, agency, hostStatus)}
+    <div class="text-tabs mine-tabs" id="mine-tabs">
+      ${MINE_LISTS.map((l) => `<button class="text-tab ${l.id === listId ? 'is-active' : ''}" data-mine-list="${l.id}">${l.label}<small>${lists[l.id].length || ''}</small></button>`).join('')}
+    </div>
+    <div class="room-list" id="mine-list">${mineList(lists[listId], listId)}</div>`;
 }
 
 export async function renderRooms(root, { query }) {
-  const [me, myRooms, agency, events, countries, topRooms, topRich] = await Promise.all([
+  const [me, myRooms, agency, countries, topRooms, topRich] = await Promise.all([
     api.getMe().catch(() => null),
     api.listMyRooms().catch(() => []),
     api.getMyAgency().catch(() => null),
-    api.listEvents().catch(() => []),
     api.listRoomCountries().catch(() => []),
     api.getLeaderboard('rooms', 'week').then((b) => b.entries).catch(() => []),
     api.getLeaderboard('rich', 'week').then((b) => b.entries).catch(() => []),
@@ -211,6 +194,8 @@ export async function renderRooms(root, { query }) {
   let loadToken = 0;
   let observer = null;
   let currentHostStatus = null;
+  let mineLists = { recent: [], followed: [] };
+  let mineListId = 'recent';
 
   root.innerHTML = `
     <header class="topbar rooms-head">
@@ -282,14 +267,25 @@ export async function renderRooms(root, { query }) {
 
   function paintLive() {
     body.innerHTML = `
-      <button class="go-live-btn" data-action="go-live">🎥 <span><b>Canlı yayın aç</b><small>Yüzünü göster, takipçilerin bildirim alsın</small></span>${icon('chevron-right', 18)}</button>
-      ${eventStrip(events)}
+      <button class="go-live-btn" data-action="go-live">
+        <img src="assets/icons3d/video-camera.webp" alt="" />
+        <span><b>Canlı yayın aç</b><small>Yüzünü göster, takipçilerin bildirim alsın</small></span>
+        ${icon('chevron-right', 18)}
+      </button>
       <div class="live-grid" id="room-list"></div>
       <div class="feed-sentinel" id="room-sentinel"></div>`;
   }
 
+  // Canlı sekmesi boşken: 3D kamera + kısa yazı + yayın aç tuşu
+  const liveEmpty = () => `
+    <div class="live-empty">
+      <img src="assets/icons3d/video-camera.webp" alt="" />
+      <b>Şu an yayında kimse yok</b>
+      <small>İlk yayını sen aç, takipçilerine bildirim gitsin.</small>
+      <button class="btn btn-primary" data-action="go-live">Yayın aç</button>
+    </div>`;
+
   function emptyText() {
-    if (tab === 'live') return 'Şu an yayında kimse yok. İlk yayını sen aç!';
     if (country && !rooms.length) return `${countryName(country)} için bu türde oda yok. Ülkeyi "Tüm ülkeler" yapıp bak.`;
     if (filter === 'pk') return 'Şu an PK yapan oda yok.';
     return filter === 'for_you' ? 'Şu an açık oda yok. İlk odayı sen aç!' : 'Bu türde şu an oda yok.';
@@ -313,7 +309,7 @@ export async function renderRooms(root, { query }) {
       if (page.length) {
         list.insertAdjacentHTML('beforeend', page.map(tab === 'live' ? liveCard : roomRow).join(''));
       } else if (!hasMore && !list.querySelector('.room-row, .live-card')) {
-        list.innerHTML = `<p class="room-list-empty">${esc(emptyText())}</p>`;
+        list.innerHTML = tab === 'live' ? liveEmpty() : `<p class="room-list-empty">${esc(emptyText())}</p>`;
       }
     } catch (error) {
       toast(error.message, 'error');
@@ -378,7 +374,8 @@ export async function renderRooms(root, { query }) {
       ]);
       if (tab !== 'mine') return;
       currentHostStatus = hostStatus;
-      body.innerHTML = mineView(myRooms, recent, followed, agency, hostStatus);
+      mineLists = { recent, followed };
+      body.innerHTML = mineView(myRooms, mineLists, mineListId, agency, hostStatus);
       return;
     }
     rooms = [];
@@ -402,11 +399,20 @@ export async function renderRooms(root, { query }) {
       event.preventDefault();
       openAgencyContactSheet({ isHost: Boolean(currentHostStatus?.is_host) });
     }
-    if (event.target.closest('[data-action="host-apply"]')) {
+    const mineTab = event.target.closest('[data-mine-list]');
+    if (mineTab && mineTab.dataset.mineList !== mineListId) {
+      mineListId = mineTab.dataset.mineList;
+      body.querySelectorAll('[data-mine-list]').forEach((b) => b.classList.toggle('is-active', b === mineTab));
+      body.querySelector('#mine-list').innerHTML = mineList(mineLists[mineListId], mineListId);
+      return;
+    }
+    if (event.target.closest('[data-action="host-tile"]')) {
+      const info = hostTileInfo(currentHostStatus);
+      if (!info.canApply) { if (info.message) toast(info.message); return; }
       openHostApplySheet((status) => {
         currentHostStatus = status;
-        const slot = body.querySelector('#host-card');
-        if (slot) slot.innerHTML = hostCard(status);
+        const hint = body.querySelector('#host-tile small');
+        if (hint) hint.textContent = hostTileInfo(status).hint;
       });
     }
   });

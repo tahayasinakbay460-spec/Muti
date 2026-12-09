@@ -107,10 +107,22 @@ def test_couple_propose_decline_refund_accept_and_one_cp_rule(client):
 
     # CP puanı: birbirlerine gönderdikleri hediyeler.
     client.post(f"{API}/gifts/send", headers=a, json={"receiver_id": b_id, "gift_id": 2})
-    assert client.get(f"{API}/couples/me", headers=b).json()["active"]["cp_coins"] == 20
+    active = client.get(f"{API}/couples/me", headers=b).json()["active"]
+    assert active["cp_coins"] == 20 and (active["level"], active["next_level_coins"]) == (1, 1000)
+
+    # Başkasının profilindeki CP kartı: herkes görür, bekleyen teklif görünmez
+    public = client.get(f"{API}/users/{a_id}/couple", headers=c).json()
+    assert public["partner"]["id"] == b_id and public["cp_coins"] == 20 and public["level"] == 1
+    assert client.get(f"{API}/users/{me(client, c)['id']}/couple", headers=a).json() is None
 
     broken = client.delete(f"{API}/couples/me", headers=b).json()
     assert broken["active"] is None and me(client, a)["cp_partner_id"] is None
+
+
+def test_cp_level_thresholds():
+    from app.services.couple_service import cp_level
+    assert cp_level(0) == (1, 1000) and cp_level(999) == (1, 1000) and cp_level(1000) == (2, 5000)
+    assert cp_level(50_000) == (5, None) and cp_level(10**9) == (5, None)
 
 
 # ── Sıralamalar ve etkinlikler ────────────────────────────────────────────────

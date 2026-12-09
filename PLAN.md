@@ -1,3 +1,64 @@
+# Plan: Profil + CP, Anılar, Mesajlar arayüzü (2026-12-09)
+
+Kullanıcı kararları: profilde avatar solda kalsın; Hediye duvarı, Kozmetik vitrini, Şu an odada, Rozetler olsun ama göze sokulmasın, TopTop gibi aşağıda sekmelerde dursun; CP kalsın, para kazandırdığı için güzel entegre edilsin. Yayın: Ben/Canlı dahil hepsi bitince birlikte.
+
+## 1. Profil (`profile.js`, `app.css`)
+- Üst: kapak (biraz kısa, alta doğru zemine eriyen), solda çerçeveli avatar; kişi bir odadaysa avatarın çevresinde canlı halka + altında "Odada" hapı (dokununca odaya girer). Sağda cam kartta Takipçi · Takip · Ziyaretçi.
+- Ad + onay + yayıncı; tek sıra çipler: Lv, VIP, bayrak, yaş; ID kopyala. Biyografi.
+- Tuşlar: kendimde Profili düzenle + Anı paylaş; başkasında Takip et (turkuaz dolu) · Mesaj · 🎁 Hediye.
+- Kendimde kısayollar 3D ikonlu ince kartlar (VIP, Cüzdan + bakiye, Mağaza, Görevler).
+- **CP kartı** (aşağıda) .
+- Yapışkan sekmeler (aşağı kayınca üste yapışır): **Anılar · Hediyeler · Vitrin · Rozetler · Hakkında**.
+  - Hediyeler: hediye duvarı ızgarası (ikon + adet) + "En çok gönderenler" ilk 3.
+  - Vitrin: taktığı çerçeve / giriş efekti / sohbet balonu / rozet büyük önizleme kartları, altında sahip oldukları (kendimdeyse dokununca tak/çıkar, "Mağaza" kartı).
+  - Rozetler: seviye ilerleme çubuğu + rozetler + başarılar (kilitli olanlar gri).
+  - Hakkında: istatistikler + bilgiler.
+
+## 2. CP entegrasyonu
+- Profilde pembe-mor degradeli **CP kartı**: iki avatar yan yana, ortada atan kalp, "12 gündür CP", **sevgi puanı** (birbirine gönderdikleri hediyeler) ve buna göre **CP seviyesi** (ör. 1-5, çubukla bir sonrakine kalan).
+- Başkasının profilinde CP'si yoksa ve ben de boştaysam: boş koltuklu kart "💍 CP teklif et · 520 coin" (menüye gömülü olmaktan çıkar).
+- Gelen teklif: profilde büyük kutu yerine CP kartının üstünde küçük "💍 2 CP teklifi" şeridi → panel açılır (Kabul / Reddet). Teklif bildirimi zaten bildirimlere gidiyor mu kontrol edilip yoksa eklenir.
+- Backend: herkese açık `GET /users/{id}/couple` (eş, kaç gündür, sevgi puanı, seviye); CP seviye eşikleri `couple_service`'te; test.
+
+## 3. "Şu an odada" ve en çok gönderenler (backend)
+- Profil ekstralarına `current_room` (oda id, ad, kapak): kişi bir odada dinleyiciyse. Oda durumu deposuna "kim hangi odada" eşlemesi eklenir (DEMO: bellek içi; Redis'e geçişe uygun arayüzle). VIP 5 "gizli ziyaret" açıksa gösterilmez.
+- Hediye duvarına "en çok gönderen ilk 3 kişi" (defterden).
+
+## 4. Anılar (`moments.js`)
+- Kart: avatar, ad, cinsiyet/yaş + Lv çipleri, sağ üstte zaman; takip et küçük "+ Takip" hapı.
+- Fotoğraf tam genişlik (tek fotoğraf 4:5, çok fotoğraf 2'li/3'lü ızgara), köşeler yuvarlak.
+- Alt şerit: ❤ (dokununca büyüyüp atan kalp animasyonu), 💬 yorum, Sohbet hapı.
+- "Paylaş" yüzen tuşu temanın turkuaz degradesine.
+
+## 5. Mesajlar (`messages.js`)
+- Üstte arama kutusu; altında "Çevrimiçi" yuvarlak avatar şeridi (yeşil nokta, dokununca sohbet).
+- Dört kısayol 3D ikonlu (3dicons CC0, eksikler indirilir).
+- Sohbet satırları: daha sade (rozetler küçük), okunmamışta ad kalın + turkuaz sayaç; boş ekran 3D sohbet ikonu.
+
+Doğrulama: backend testleri (CP, current_room, en çok gönderenler), frontend testleri, e2e (profil sekmeleri, CP teklif paneli, Anılar, Mesajlar), örnek veriyle ekran görüntüleri → kullanıcı onayı → hepsi birlikte commit + yayın (ayrı onayla).
+
+---
+
+# Plan: Odalar → Ben ve Canlı sekmeleri (2026-12-09)
+
+Kullanıcı kararları: Ben sadeleşsin; ikonlar 3D (3dicons, CC0); Canlı yalnızca kameralı yayın; iki sütun dik kart.
+
+**Ben sekmesi** (`rooms.js` `mineView`, `app.css`):
+1. En üstte büyük "Odam" kartı (kapak + oda adı, ID, dinleyici / takipçi / 💎, "Odama gir"). Odası yoksa aynı boyda "Kendi odanı aç" kartı.
+2. Altında tek satır kısayollar, 3D ikonlu: Yayın odam (kazanç) · Ajans · Yayıncı ol (başvuru durumu). Eski iki büyük kutu ve ayrı yayıncı kutusu kalkar.
+3. "Son girdiklerim / Takip ettiklerim" iki yazı sekmesi; odalar Keşfet'teki gibi satır satır (`roomRow`).
+4. 3D ikonlar: mic, video-camera, building/briefcase vb. → `assets/icons3d/` (160 px WebP, `CREDITS.md`'ye eklenir).
+
+**Canlı sekmesi**:
+1. Backend `room_service._live_room_ids`: yalnızca yayında olan kameralı yayınlar (sesli odalar çıkar); test güncellenir.
+2. Kart: yayıncının profil fotoğrafı kartı kaplar (dik 3:4), üstte kırmızı CANLI rozeti + ses dalgası, sağ üstte 👁 izleyici sayısı, altta karartma üstünde ad + bayrak + yayın başlığı, PK varsa PK rozeti. Fotoğrafı yoksa kapak, o da yoksa baş harfli renkli zemin.
+3. "Canlı yayın aç" tuşu kalır, kartlarla uyumlu yeni görünüm.
+4. Boşken: güzel bir boş ekran (3D kamera ikonu + "Şu an yayında kimse yok" + Yayın aç).
+
+Doğrulama: backend testleri, frontend testleri, e2e, tarayıcıda telefon boyutunda ekran görüntüsü → kullanıcı onayı → commit/yayın (ayrıca onayla).
+
+---
+
 # Plan: Arayüz yenileme (2026-12-05'ten itibaren)
 
 Hedef: yayınlanacak ürün; arayüz "doğal" ve kaliteli. Yalnızca ücretsiz, ticari kullanıma açık görseller (tercihen CC0 / kamu malı).

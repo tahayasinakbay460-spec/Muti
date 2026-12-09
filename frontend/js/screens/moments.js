@@ -1,6 +1,6 @@
 // Anılar: paylaşım akışı. Üstte "Benim" (takip ettiklerim) / "Önerilen" sekmeleri ve zil.
-//   Kart: solda avatar; sağda ad + rozetler + yaş/seviye çipleri, takip et (+) ve menü;
-//   altında yazı, küçük yuvarlatılmış görsel, zaman; en altta beğeni ve yorum sayıları, sağda "Sohbet".
+//   Kart (2026-12-09): yuvarlak köşeli zemin; üstte avatar, ad + rozetler, yaş/seviye çipleri + zaman,
+//   "+ Takip" ve menü; altında yazı ve tam genişlik görsel; en altta beğeni, yorum ve "Sohbet".
 //   Görsele çift dokununca beğenilir (kalp patlaması). Yorumlar alttan açılan panelde.
 //   Sağ altta yüzen + düğmesi yeni anı paylaşır.
 // Akış `mountMomentFeed` ile kurulur; Anılar sekmesi onu çizer, profil yalnızca kart ve davranışları kullanır.
@@ -28,10 +28,10 @@ function momentCard(moment) {
         <div class="post-author">
           <a href="#/profile/${user.id}"><b>${esc(user.display_name)}</b>${verifiedMark(user)}${vipBadge(user.vip_level)}</a>
           <span class="post-chips">
-            ${user.age ? `<i class="chip-age">${user.age}</i>` : ''}<i class="chip-level">Lv.${user.level}</i>
+            ${user.age ? `<i class="chip-age">${user.age}</i>` : ''}<i class="chip-level">Lv.${user.level}</i><small class="post-time">${timeAgo(moment.created_at)}</small>
           </span>
         </div>
-        ${moment.is_mine || user.is_following ? '' : `<button class="post-follow" data-follow-author="${user.id}" aria-label="Takip et">${icon('user-plus', 17)}</button>`}
+        ${moment.is_mine || user.is_following ? '' : `<button class="post-follow" data-follow-author="${user.id}" aria-label="Takip et">${icon('plus', 14)} Takip</button>`}
         <button class="icon-btn icon-btn-plain" data-moment-menu="${moment.id}" aria-label="Seçenekler">${icon('more', 18)}</button>
       </header>
       <div class="post-content">
@@ -41,7 +41,6 @@ function momentCard(moment) {
             <img src="${esc(moment.image_url)}" alt="" loading="lazy" />
             <span class="post-burst">${icon('heart', 72)}</span>
           </div>` : ''}
-        <small class="post-time">${timeAgo(moment.created_at)}</small>
         <div class="post-actions">
           <button class="post-action ${moment.is_liked ? 'is-liked' : ''}" data-like="${moment.id}" aria-label="Beğen">${icon('heart', 22)}<span data-like-count="${moment.id}">${formatCount(moment.like_count)}</span></button>
           <button class="post-action" data-comments="${moment.id}" aria-label="Yorumlar">${icon('comment', 22)}<span data-comment-count="${moment.id}">${formatCount(moment.comment_count)}</span></button>

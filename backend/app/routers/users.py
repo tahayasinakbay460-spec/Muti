@@ -100,9 +100,9 @@ async def get_user(user_id: int, viewer_id: CurrentUserId, db: DbSession):
 
 
 @router.get("/{user_id}/profile", response_model=ProfileExtras)
-async def get_profile_extras(user_id: int, _viewer_id: CurrentUserId, db: DbSession):
-    """Profilin "Hakkında" bölümü: sayılar ve başarı rozetleri (gerçek verilerden hesaplanır)."""
-    return await profile_service.get_profile_extras(db, user_id)
+async def get_profile_extras(user_id: int, viewer_id: CurrentUserId, db: DbSession):
+    """Profilin alt sekmeleri: sayılar, başarı rozetleri, şu an bulunduğu oda, en çok hediye gönderenler."""
+    return await profile_service.get_profile_extras(db, user_id, viewer_id)
 
 
 @router.get("/{user_id}/moments", response_model=list[MomentOut])

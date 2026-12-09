@@ -85,25 +85,18 @@ export function openAgencyContactSheet({ isHost }) {
   });
 }
 
-// Ben sekmesindeki yayıncılık kutusu (durumuna göre)
-export function hostCard(status) {
-  if (!status) return '';
-  if (status.is_host) {
-    return `<div class="host-card is-host"><i>🎙️</i><span><b>Onaylı yayıncısın</b><small>Ajanslara katılabilirsin; kameralı yayın yakında.</small></span></div>`;
-  }
+// Ben sekmesindeki "Yayıncı ol" kısayolunun alt yazısı ve dokununca ne olacağı (durumuna göre):
+// başvurabiliyorsa başvuru paneli açılır, değilse `message` kısa bildirim olarak gösterilir.
+export function hostTileInfo(status) {
+  if (!status) return { hint: 'Başvur, rozet al', canApply: false, message: '' };
+  if (status.is_host) return { hint: 'Onaylı yayıncısın', canApply: false, message: 'Onaylı yayıncısın. Canlı yayın açabilir, ajanslara katılabilirsin.' };
   const application = status.application;
-  if (application?.status === 'pending') {
-    return `<div class="host-card"><i>⏳</i><span><b>Yayıncı başvurun inceleniyor</b><small>Karar verilince bildirim gelecek.</small></span></div>`;
-  }
-  if (!status.can_apply && !application) {
-    return `<div class="host-card"><i>🔒</i><span><b>Yayıncı olmak için hesap oluştur</b><small>Misafir hesaplar başvuramaz.</small></span></div>`;
-  }
+  if (application?.status === 'pending') return { hint: 'İnceleniyor', canApply: false, message: 'Yayıncı başvurun inceleniyor. Karar verilince bildirim gelecek.' };
+  if (!status.can_apply && !application) return { hint: 'Hesap gerekli', canApply: false, message: 'Yayıncı olmak için hesap oluştur. Misafir hesaplar başvuramaz.' };
   if (!status.can_apply) {
     const when = status.reapply_after ? new Date(status.reapply_after).toLocaleDateString('tr-TR') : '';
-    return `<div class="host-card"><i>📝</i><span><b>Başvurun reddedildi</b><small>${application?.review_note ? `${esc(application.review_note)} · ` : ''}${when ? `${when} sonra tekrar başvurabilirsin.` : ''}</small></span></div>`;
+    const note = application?.review_note ? `${application.review_note}. ` : '';
+    return { hint: 'Başvuru reddedildi', canApply: false, message: `Başvurun reddedildi. ${note}${when ? `${when} sonra tekrar başvurabilirsin.` : ''}` };
   }
-  return `
-    <button class="host-card host-card-cta" data-action="host-apply">
-      <i>🎙️</i><span><b>Yayıncı ol</b><small>Başvur, onaylanınca rozet al ve ajanslara katıl.</small></span>${icon('chevron-right', 18)}
-    </button>`;
+  return { hint: 'Başvur, rozet al', canApply: true, message: '' };
 }

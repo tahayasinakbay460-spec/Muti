@@ -25,6 +25,16 @@ from app.services import notification_service, user_service, wallet_service
 
 PROPOSAL_PRICE = 520   # coin ("yüzük")
 
+# CP seviyesi: ikisinin birbirine gönderdiği hediyelerin coin toplamı ("sevgi puanı") bu eşikleri
+# geçtikçe yükselir. Neden? Çiftler seviye atlamak için birbirine hediye gönderir: gelir getiren kısım bu.
+CP_LEVELS = [0, 1_000, 5_000, 20_000, 50_000]
+
+
+def cp_level(coins: int) -> tuple[int, int | None]:
+    """(seviye, bir sonraki seviyenin eşiği). En üst seviyede eşik None."""
+    level = max(i + 1 for i, need in enumerate(CP_LEVELS) if coins >= need)
+    return level, CP_LEVELS[level] if level < len(CP_LEVELS) else None
+
 
 def _pair(a: int, b: int) -> tuple[int, int]:
     return (a, b) if a < b else (b, a)
@@ -50,9 +60,34 @@ async def _cp_coins(db: AsyncSession, a: int, b: int) -> int:
 async def _present(db: AsyncSession, couple: Couple, viewer_id: int) -> CoupleOut:
     partner_id = couple.user_high_id if couple.user_low_id == viewer_id else couple.user_low_id
     partner = await user_service.present_user(db, await user_service.get_user(db, partner_id), viewer_id)
+    coins = await _cp_coins(db, viewer_id, partner_id)
+    level, next_level = cp_level(coins)
     return CoupleOut(
         partner=partner, status=couple.status, requested_by_me=couple.requested_by == viewer_id,
-        since=as_utc(couple.accepted_at or couple.created_at), cp_coins=await _cp_coins(db, viewer_id, partner_id),
+        since=as_utc(couple.accepted_at or couple.created_at), cp_coins=coins, level=level, next_level_coins=next_level,
+    )
+
+
+async def public_couple(db: AsyncSession, user_id: int, viewer_id: int) -> CoupleOut | None:
+    """
+    Başkasının profilindeki CP kartı: eşi, kaç gündür birlikte, sevgi puanı ve seviye.
+    Yalnızca kabul edilmiş CP görünür; bekleyen teklifler iki kişiye özeldir.
+    """
+    user = await user_service.get_user(db, user_id)
+    if user.cp_partner_id is None:
+        return None
+    low, high = _pair(user_id, user.cp_partner_id)
+    couple = await db.scalar(
+        select(Couple).where(Couple.user_low_id == low, Couple.user_high_id == high, Couple.status == "active")
+    )
+    if couple is None:
+        return None
+    partner = await user_service.present_user(db, await user_service.get_user(db, user.cp_partner_id), viewer_id)
+    coins = await _cp_coins(db, user_id, user.cp_partner_id)
+    level, next_level = cp_level(coins)
+    return CoupleOut(
+        partner=partner, status="active", requested_by_me=False, since=as_utc(couple.accepted_at or couple.created_at),
+        cp_coins=coins, level=level, next_level_coins=next_level,
     )
 
 

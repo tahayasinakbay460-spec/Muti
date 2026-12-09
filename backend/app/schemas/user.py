@@ -114,10 +114,26 @@ class ProfileStats(BaseModel):
     gifts_received_diamonds: int  # bugüne kadar hediyelerden kazandığı elmas
 
 
+class ProfileRoom(BaseModel):
+    """Profildeki "Odada" şeridi: kişinin şu an bulunduğu oda (dokununca oraya gidilir)."""
+    id: int
+    title: str
+    cover_url: str | None
+    kind: str                 # "voice" (sesli oda) ya da "live" (kameralı yayın): hangi ekranın açılacağı
+
+
+class TopGifter(BaseModel):
+    """Bu kişiye en çok hediye gönderenlerden biri (profildeki Hediyeler sekmesi)."""
+    user: UserOut
+    coins: int                # bugüne kadar bu kişiye hediyeye harcadığı coin
+
+
 class ProfileExtras(BaseModel):
-    """Profilin "Hakkında" bölümü: veritabanındaki gerçek sayılardan hesaplanır (bkz. profile_service)."""
+    """Profilin alt sekmeleri: veritabanındaki gerçek sayılardan hesaplanır (bkz. profile_service)."""
     stats: ProfileStats
     achievements: list[Achievement]
+    current_room: ProfileRoom | None = None
+    top_gifters: list[TopGifter] = []
 
 
 class VisitorOut(BaseModel):

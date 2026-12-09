@@ -152,6 +152,10 @@ class RoomStateStore(ABC):
         """Kullanıcının bu odaya açık bir bağlantısı var mı?"""
 
     @abstractmethod
+    async def room_of(self, user_id: int) -> int | None:
+        """Kullanıcının şu an bulunduğu oda (en son girdiği, hâlâ bağlı olduğu); yoksa None. Profildeki "Odada"."""
+
+    @abstractmethod
     async def room_ranks(self, room_ids: list[int]) -> dict[int, int]:
         """Odaların dinleyici sayısına göre sırası (1 = en kalabalık)."""
 
@@ -185,6 +189,8 @@ class InMemoryRoomStateStore(RoomStateStore):
         # oda → { kullanıcı → açık bağlantı sayısı }. Aynı kişi iki sekmeden
         # bağlanabilir; onu iki kişi saymamak için bağlantıları kişi başına tutuyoruz.
         self._listeners: dict[int, dict[int, int]] = {}
+        # kullanıcı → en son girdiği oda (profildeki "Odada"). Her odayı tek tek taramamak için ayrı tutulur.
+        self._user_room: dict[int, int] = {}
         self._last_seen: dict[int, float] = {}
         # (tür, oda, kullanıcı) → kısıtlamanın bittiği an. Türler: "ban", "chat_mute", "seat_invite".
         self._timed: dict[tuple[str, int, int], float] = {}
@@ -346,6 +352,7 @@ class InMemoryRoomStateStore(RoomStateStore):
     async def add_listener(self, room_id: int, user_id: int) -> bool:
         connections = self._listeners.setdefault(room_id, {})
         connections[user_id] = connections.get(user_id, 0) + 1
+        self._user_room[user_id] = room_id
         return connections[user_id] == 1
 
     async def remove_listener(self, room_id: int, user_id: int) -> bool:
@@ -355,6 +362,13 @@ class InMemoryRoomStateStore(RoomStateStore):
             connections[user_id] = remaining
             return False
         connections.pop(user_id, None)
+        if self._user_room.get(user_id) == room_id:
+            # Başka bir odada hâlâ bağlıysa (iki sekme) oraya düşer, yoksa "odada değil"
+            other = next((rid for rid, users in self._listeners.items() if user_id in users), None)
+            if other is None:
+                self._user_room.pop(user_id, None)
+            else:
+                self._user_room[user_id] = other
         return True
 
     def _count(self, room_id: int) -> int:
@@ -369,6 +383,9 @@ class InMemoryRoomStateStore(RoomStateStore):
 
     async def is_in_room(self, room_id: int, user_id: int) -> bool:
         return user_id in self._listeners.get(room_id, {})
+
+    async def room_of(self, user_id: int) -> int | None:
+        return self._user_room.get(user_id)
 
     async def room_ranks(self, room_ids: list[int]) -> dict[int, int]:
         # DEMO KISAYOLU: her çağrıda bütün odaları sıralıyoruz. Oda sayısı büyüyünce
@@ -396,7 +413,9 @@ class InMemoryRoomStateStore(RoomStateStore):
     # ── Oda kapanınca ─────────────────────────────────────────────────────────
     async def drop_room(self, room_id: int) -> None:
         self._seats.pop(room_id, None)
-        self._listeners.pop(room_id, None)
+        for user_id in self._listeners.pop(room_id, {}):
+            if self._user_room.get(user_id) == room_id:
+                self._user_room.pop(user_id, None)
         self._mic_blocks.pop(room_id, None)
         self._chat.pop(room_id, None)
         self.demo_listener_base.pop(room_id, None)

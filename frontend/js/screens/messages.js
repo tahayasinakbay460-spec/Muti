@@ -1,19 +1,22 @@
-// Mesajlar: üstte Arkadaşlık istekleri / Bildirimler / Ziyaretçiler kutucukları, altında sohbet listesi.
-// Birebir sohbet ekranında sağ üstteki üç nokta: profili gör, engelle, şikâyet et.
+// Mesajlar (2026-12-09): üstte arama, dört 3D ikonlu kısayol (Arkadaşlık isteği / Etkinlik / Bildirim /
+// Ziyaretçi), "Çevrimiçi" yuvarlak avatar şeridi (takip ettiklerim + sohbet ettiklerim; dokununca sohbet),
+// altında sohbet listesi. Birebir sohbet ekranında sağ üstteki üç nokta: profili gör, engelle, şikâyet et.
 // İkisi de kişiye özel kanaldaki `message:new` olayını dinler: yeni mesaj sayfa yenilemeden görünür.
 import { api } from '../api.js';
-import { esc, icon, avatarImg, formatCount, timeAgo, openSheet, toast, vipBadge, levelBadge } from '../ui.js';
+import { esc, icon, avatarImg, formatCount, timeAgo, openSheet, toast, vipChip, levelChip } from '../ui.js';
 import { onInbox, getUnreadNotificationCount } from '../inbox.js';
 import { openReportSheet } from './report.js';
 
-// Yuvarlak kısayol: renkli daire içinde simge, sağ üstte sayı rozeti, altında ad
-function shortcut({ href, iconName, label, count, tone }) {
+// Kısayol: renkli kare içinde 3D ikon, sağ üstte sayı rozeti, altında ad
+function shortcut({ href, img, label, count, tone }) {
   return `
     <a class="inbox-shortcut tone-${tone}" href="${href}">
-      <span class="inbox-shortcut-icon">${icon(iconName, 22)}${count ? `<i class="tab-badge">${count > 99 ? '99+' : count}</i>` : ''}</span>
+      <span class="inbox-shortcut-icon"><img src="assets/icons3d/${img}.webp" alt="" />${count ? `<i class="tab-badge">${count > 99 ? '99+' : count}</i>` : ''}</span>
       <span>${label}</span>
     </a>`;
 }
+
+const ONLINE_LIMIT = 20;
 
 export async function renderMessages(root) {
   root.innerHTML = `
@@ -21,45 +24,103 @@ export async function renderMessages(root) {
       <h1 class="page-title">Mesajlar</h1>
       <div class="topbar-actions"><a class="icon-btn" href="#/explore?mode=people&focus=1" aria-label="Kişi bul">${icon('user-plus', 20)}</a></div>
     </header>
+    <label class="inbox-search">${icon('search', 18)}<input type="search" id="inbox-search" placeholder="Sohbetlerde ara" autocomplete="off" /></label>
     <div class="inbox-shortcuts" id="inbox-shortcuts"></div>
+    <section class="online-strip-wrap" id="online-wrap" hidden>
+      <h2 class="inbox-sub">Çevrimiçi <small id="online-count"></small></h2>
+      <div class="online-strip" id="online-strip"></div>
+    </section>
+    <h2 class="inbox-sub">Sohbetler</h2>
     <div class="conversation-list" id="conversation-list"></div>`;
   const listEl = root.querySelector('#conversation-list');
   const shortcutsEl = root.querySelector('#inbox-shortcuts');
+  const searchEl = root.querySelector('#inbox-search');
 
   async function loadShortcuts() {
     // Rozet = son bakıştan beri YENİ olanlar (toplam değil). Ekran açılınca sunucuda sıfırlanır.
     // Sayılar kritik değil: gelmezse kutucuklar sayısız görünür.
     const badges = await api.getInboxBadges().catch(() => ({}));
     shortcutsEl.innerHTML = [
-      shortcut({ href: '#/requests', iconName: 'user-plus', label: 'Arkadaşlık isteği', count: badges.requests, tone: 'green' }),
-      shortcut({ href: '#/events', iconName: 'trophy', label: 'Etkinlik', count: badges.events, tone: 'blue' }),
-      shortcut({ href: '#/notifications', iconName: 'bell', label: 'Bildirim', count: getUnreadNotificationCount(), tone: 'gold' }),
-      shortcut({ href: '#/visitors', iconName: 'eye', label: 'Ziyaretçi', count: badges.visitors, tone: 'pink' }),
+      shortcut({ href: '#/requests', img: 'boy', label: 'Arkadaşlık isteği', count: badges.requests, tone: 'green' }),
+      shortcut({ href: '#/events', img: 'trophy', label: 'Etkinlik', count: badges.events, tone: 'blue' }),
+      shortcut({ href: '#/notifications', img: 'notify-heart', label: 'Bildirim', count: getUnreadNotificationCount(), tone: 'gold' }),
+      shortcut({ href: '#/visitors', img: 'zoom', label: 'Ziyaretçi', count: badges.visitors, tone: 'pink' }),
     ].join('');
   }
 
   let conversations = [];
+  const row = (c) => `
+    <div class="conversation ${c.unread_count ? 'is-unread' : ''}">
+      <a class="conversation-link" href="#/chat/${c.id}" aria-label="${esc(c.user.display_name)} ile sohbet"></a>
+      <span class="conversation-avatar">${avatarImg(c.user, 'avatar-md')}${c.user.is_online ? '<span class="online-dot"></span>' : ''}</span>
+      <span class="conversation-body">
+        <b><span class="conversation-name">${esc(c.user.display_name)}</span>${vipChip(c.user.vip_level)}${levelChip(c.user.level)}</b>
+        <small>${c.last_message ? `${c.last_message.from_me ? 'Sen: ' : ''}${esc(c.last_message.text)}` : 'Sohbeti başlat'}</small>
+      </span>
+      <span class="conversation-meta">
+        <small>${esc(c.last_message?.time || '')}</small>
+        ${c.unread_count ? `<i class="unread">${c.unread_count > 99 ? '99+' : c.unread_count}</i>` : ''}
+      </span>
+      <button class="conversation-more" data-conversation-menu="${c.id}" aria-label="Seçenekler">${icon('more', 18)}</button>
+    </div>`;
+
+  function paintList() {
+    const query = searchEl.value.trim().toLocaleLowerCase('tr');
+    const shown = query
+      ? conversations.filter((c) => `${c.user.display_name} ${c.user.username}`.toLocaleLowerCase('tr').includes(query))
+      : conversations;
+    if (shown.length) {
+      listEl.innerHTML = shown.map(row).join('');
+    } else if (query) {
+      listEl.innerHTML = '<p class="member-empty">Bu adla bir sohbet yok.</p>';
+    } else {
+      listEl.innerHTML = `
+        <div class="profile-empty">
+          <img src="assets/icons3d/chat-text.webp" alt="" />
+          <p>Henüz mesajın yok. Bir profile girip "Mesaj" ile sohbet başlat.</p>
+        </div>`;
+    }
+  }
+
   async function load() {
     conversations = await api.listConversations();
-    // Satırın tamamı sohbete götüren bir bağlantı; sağdaki üç nokta (profil, engelle, şikâyet) onun üstünde durur
-    listEl.innerHTML = conversations.length ? conversations.map((c) => `
-        <div class="conversation">
-          <a class="conversation-link" href="#/chat/${c.id}" aria-label="${esc(c.user.display_name)} ile sohbet"></a>
-          <span class="conversation-avatar">${avatarImg(c.user, 'avatar-md')}${c.user.is_online ? '<span class="online-dot"></span>' : ''}</span>
-          <span class="conversation-body">
-            <b>${esc(c.user.display_name)}${vipBadge(c.user.vip_level)}${levelBadge(c.user.level)}</b>
-            <small>${c.last_message ? `${c.last_message.from_me ? 'Sen: ' : ''}${esc(c.last_message.text)}` : 'Sohbeti başlat'}</small>
-          </span>
-          <span class="conversation-meta">
-            <small>${esc(c.last_message?.time || '')}</small>
-            ${c.unread_count ? `<i class="unread">${c.unread_count}</i>` : ''}
-          </span>
-          <button class="conversation-more" data-conversation-menu="${c.id}" aria-label="Seçenekler">${icon('more', 18)}</button>
-        </div>`).join('') : '<div class="empty"><p>Henüz mesajın yok. Bir profile girip "Mesaj" ile sohbet başlat.</p></div>';
+    paintList();
   }
-  await Promise.all([load(), loadShortcuts()]);
 
-  listEl.addEventListener('click', (event) => {
+  // Çevrimiçi şeridi: sohbet ettiklerim + takip ettiklerim içinden şu an çevrimiçi olanlar
+  async function loadOnline() {
+    const me = await api.getMe().catch(() => null);
+    const following = me ? await api.listUserFollowing(me.id).catch(() => []) : [];
+    const people = new Map();
+    for (const user of [...conversations.map((c) => c.user), ...following]) {
+      if (user.is_online && !people.has(user.id)) people.set(user.id, user);
+    }
+    const online = [...people.values()].slice(0, ONLINE_LIMIT);
+    const wrap = root.querySelector('#online-wrap');
+    if (!online.length) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    root.querySelector('#online-count').textContent = online.length;
+    root.querySelector('#online-strip').innerHTML = online.map((u) => `
+      <button class="online-person" data-chat-with="${u.id}">
+        <span class="online-person-avatar">${avatarImg(u)}<i></i></span>
+        <small>${esc(u.display_name)}</small>
+      </button>`).join('');
+  }
+
+  await Promise.all([load(), loadShortcuts()]);
+  loadOnline();
+  searchEl.addEventListener('input', paintList);
+
+  root.addEventListener('click', async (event) => {
+    const person = event.target.closest('[data-chat-with]');
+    if (person) {
+      try {
+        location.hash = `#/chat/${await api.openConversationWith(Number(person.dataset.chatWith))}`;
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+      return;
+    }
     const button = event.target.closest('[data-conversation-menu]');
     if (!button) return;
     const conversation = conversations.find((c) => c.id === Number(button.dataset.conversationMenu));
