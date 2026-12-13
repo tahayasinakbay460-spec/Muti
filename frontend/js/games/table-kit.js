@@ -52,6 +52,26 @@ export function seatCard({ match, ctx, seat, style = '', cls = '', tags = '', ac
     </button>`;
 }
 
+// Sırası olanın fotoğrafının üstünde sayı + azalan halka (bilardo, batak). Saniyede 10 kez çağrılır; yalnızca
+// iki değer değişir, HTML yeniden yazılmaz: halka bu yüzden akarak azalır. Kalan saniyeyi döner (gizliyse 0).
+export const LOW_SECONDS = 8;
+export const clockHtml = (seat) => `<span class="bi-clock" data-clock="${seat}" hidden><b></b></span>`;
+export function paintClocks(layer, match, show) {
+  const total = match.move_seconds;
+  const left = show ? Math.max(0, Math.min(total, (new Date(match.deadline) - Date.now()) / 1000)) : 0;
+  layer.querySelectorAll('[data-clock]').forEach((el) => {
+    const on = Boolean(show) && Number(el.dataset.clock) === match.state.turn;
+    if (el.hidden === on) el.hidden = !on;
+    if (!on) return;
+    el.style.setProperty('--left', (left / total).toFixed(4));
+    el.classList.toggle('is-mid', left <= total / 2 && left > LOW_SECONDS);
+    el.classList.toggle('is-low', left <= LOW_SECONDS);
+    const text = String(Math.ceil(left));
+    if (el.firstElementChild.textContent !== text) el.firstElementChild.textContent = text;
+  });
+  return left;
+}
+
 // ── Ahşap masa tuşları (Batak'tan başlayarak) ─────────────────────────────────
 // Emoji yerine çizgi ikon, ceviz zemin + pirinç halka (kart masası malzemesi). Üstte yalnızca Ayarlar;
 // sohbet ve mikrofon oyuncunun kendi plakasının yanında (parmak oraya yakın).

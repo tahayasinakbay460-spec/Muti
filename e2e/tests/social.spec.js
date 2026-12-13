@@ -31,25 +31,28 @@ test('Ben sayfası: üst kart, biyografi, düzenle, menü; Anılarım herkese a�
   await expect(page.locator('#profile-tabs')).toBeVisible();
 });
 
-test('Profil: beş sekme, boş CP koltuğu', async ({ page }) => {
+test('Profil: üç sekme; ID ve eşyalar Hakkında sekmesinde', async ({ page }) => {
   await page.goto('/#/profile');
   await page.locator('.me-tile', { hasText: 'Anılarım' }).click();
-  await expect(page.locator('.cp-card.is-empty')).toContainText('CP koltuğun boş');
-  for (const tab of ['gifts', 'showcase', 'badges', 'about', 'posts']) {
+  await expect(page.locator('#profile-tabs button')).toHaveCount(3);
+  for (const tab of ['gifts', 'posts', 'about']) {
     await page.locator(`#profile-tabs [data-tab="${tab}"]`).click();
     await expect(page.locator(`#profile-tabs [data-tab="${tab}"]`)).toHaveClass(/is-active/);
   }
-  await page.locator('#profile-tabs [data-tab="showcase"]').click();
-  await expect(page.locator('.vitrin-card')).toHaveCount(4);
-  await page.locator('#profile-tabs [data-tab="badges"]').click();
-  await expect(page.locator('.achievement').first()).toBeVisible();
+  await expect(page.locator('[data-action="copy-id"]')).toBeVisible();
+  await expect(page.locator('.frame-shop')).toBeVisible();
 });
 
-test('Başkasının profili: hediye tuşu ve CP teklif paneli', async ({ page, request }) => {
+test('Başkasının profili: hediye tuşu, CP teklifi menüde', async ({ page, request }) => {
   const other = await newGuest(request);
   await page.goto(`/#/profile/${other.user.id}`);
   await expect(page.locator('[data-action="gift"]').first()).toBeVisible();
-  await page.locator('[data-cp="propose"]').click();
+  // CP durumu sayfa açıldıktan sonra gelir: menüyü satır görünene kadar yeniden aç
+  await expect(async () => {
+    await page.locator('[data-action="menu"]').click();
+    await expect(page.locator('[data-menu="cp"]')).toBeVisible({ timeout: 800 });
+  }).toPass({ timeout: 10_000 });
+  await page.locator('[data-menu="cp"]').click();
   await expect(page.locator('[data-confirm-propose]')).toBeVisible();
 });
 

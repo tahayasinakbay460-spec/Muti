@@ -4,7 +4,8 @@
 2. Ludo masası: yeni tahta, akıcı hareket, 3D zar (yapıldı, yerelde).
 3. Okey: masa kalır, küçük değişiklikler (kullanıcıyla konuşulacak).
 4. Bilardo: dik masa, yeni fizik, süre sayacı, kalan toplar, güç kutusu (yapıldı, yerelde).
-   Diğer masalar sırayla: Tavla, Batak, Kelime, Dört Bağla, Taş-Kağıt-Makas.
+   Batak: turkuaz masa, akan süre, sürükleyerek atma (yapıldı, yerelde).
+   Diğer masalar sırayla: Tavla, Kelime, Dört Bağla, Taş-Kağıt-Makas.
 5. Karar bekleyen: bahis, özel masa (Oluştur / Ara).
 
 ---

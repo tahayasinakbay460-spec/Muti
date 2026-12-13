@@ -9,6 +9,8 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
+**2026-12-13 — (commit'lenmedi) Profil sadeleşti, Batak masası yenilendi.** Kullanıcı: "karşı tarafın profili çok kötü görünüyor, sadeleştirelim; aynı ambiyansı başka oyunlara da yapalım, mesela Batak". Profil: ortada fotoğraf + ad + tek satır bilgi, iki tuş + hediye, üç sekme (Anılar / Hediyeler / Hakkında); ID, başarılar ve eşyalar Hakkında'da, CP teklifi ⋮ menüsünde. Oyundaki oyuncu paneli küçük kart. Batak: turkuaz masa, fotoğrafta akan süre, 10 tuşlu ihale paneli, kartı masaya sürükleyerek atma. Sırada: Tavla, Kelime, Dört Bağla, Taş-Kağıt-Makas; Okey'de küçük değişiklik.
+
 **2026-12-13 — Ludo'da otomatik oynama kalktı, bilardo hızlandı.** Kullanıcı canlıda denedi: "Ludo kendisi yürüyor, istemiyorum", "bilardo çok güzel ama klon gibi, fizik biraz hantal". Yapılan: Ludo'da tek taş oynanabilse bile oyuncu oynatır; süre (15 → 20 sn) dolunca yalnızca sıra geçer, yerine oynanmaz (3 kez üst üste = bot geçer). Bilardo temposu: hız ×1,4, sürtünme ×2 (ortalama vuruş 3,5 → 2,6 sn), isteka ve rakip vuruşu daha çabuk. Masa kendi kimliğimizde: lacivert cila, ışıklı turkuaz şerit, çuhada MUTI. Tempo ayarı: `billiards_physics.py` baştaki sabitler.
 
 **2026-12-13 — (canlıda, 52dfd5f) Bilardo baştan yapıldı.** Kullanıcı TopTop bilardosunun 4 görüntüsünü gönderdi: "bu kalite, bu süre, kalan toplar profilin altında, yandaki bar, bizim temada". Yapılan: dik ekran; turkuaz çuha + siyah deri kenar; küre gibi dönen toplar (WebGL shader); fotoğrafın üstünde akan 30 sn sayacı, süre dolunca "Faul" + rakip top elde; her oyuncunun altında kalan topları ve Düz/Çizgili etiketi; sağda isteka güç kutusu, altta ince nişan cetveli, solda falso (2026-12-06'da kaldırılmıştı, referans görüntüde olduğu için geri geldi). Fizik motoru yenilendi (`billiards_physics.py`): kayma → yuvarlanma, gerçek takip/geri çekme, cep çeneleri, temas anına geri sarma, çarpışma anlarında ek kare (`times`). Top yarıçapı 28.5 → 37 mm (telefonda görünsün). Rakibin nişanı canlı: `play:aim` (yalnızca gösterim, kaydedilmez). Sonuç paneli son top durunca açılır (`resultReady`). **Açık:** gerçek telefonda denenmedi.
@@ -215,6 +217,21 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 ---
 
 # Kayıtlar
+
+## 2026-12-13 — Sade profil ve yeni Batak masası
+
+**Amaç:** Kullanıcı başkasının profilini ve Batak'ı beğenmedi; bilardo/Ludo ambiyansı istendi.
+
+**Yapılan:**
+- `profile.js` + `.pf-*`: kutular, çipler, pembe CP kartı ve beş sekme yerine ortalı sade düzen, üç sekme. CP'si olanda tek satır (dokununca kart), teklif ⋮ menüsünde, gelen teklifte Kabul / Reddet satırı.
+- `player-sheet.js` + `.gp-*`: fotoğraf, ad, tek satır bilgi, iki eşit tuş.
+- `batak-textures.js` `paintTable`, `batak-board.js` `batakLayout` baştan; eli alan kart öne çıkar; kart sürükleyip masaya bırakınca atılır (iki kez dokunmak da çalışır; sunucu kabul etmezse `release()` ile ele döner).
+- `batak.js`: oyuncular çerçevenin üstünde, köşe rozeti = aldığı el (ihalecide 2/5), ihale ve koz paneli, duyuru kutusu, el sonu tablosu, alt sohbet çubuğu. Süre sayacı `table-kit.js` `paintClocks` oldu (bilardo ile ortak).
+- `app.css` içinden kullanılmayan stiller silindi.
+
+**Doğrulama:** bota karşı üç ekran boyutunda (390×844, 375×667, 360×640) birer el oynandı, atılan 13 kartın hepsi gitti. Frontend ve e2e testleri geçti; yeni e2e: küçük telefonda ihale paneli oyuncu adlarını kapatmaz. Backend değişmedi.
+
+**Açık kalan:** gerçek telefonda deneme; CP teklifi menüde olduğu için daha az görünür (kullanıcı isterse öne alınır).
 
 ## 2026-12-09 (3) — "Ben" sayfası (alt çubuktaki Profil sekmesi)
 

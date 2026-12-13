@@ -166,6 +166,23 @@ test('batak: sohbet ve ses tuşları tepki verir', async ({ page }) => {
   await expect(page.locator('.bg-settings-sheet [data-set="sound"]')).not.toHaveAttribute('aria-checked', before);
 });
 
+// 2026-12-13: yeni masa. Küçük telefonda da ihale paneli yandaki oyuncuların adını kapatmaz, 10 tuş da ekranda kalır.
+test('batak: ihale paneli yandaki oyuncuları kapatmaz (küçük telefon)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startBotMatch(page, 'batak');
+  const strip = page.locator('.bt-strip');
+  await expect(strip).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(300);
+  // Hepsi tek anda ölçülür: balonlar kaybolurken koltuklar yeniden yazılır, ayrı ayrı ölçmek ara sıra boşa düşer.
+  // (Üç bot da pas derse ihale bana kalır ve 10 sayı yerine 4 koz tuşu çıkar; yerleşim kuralı aynıdır.)
+  const m = await page.evaluate(() => {
+    const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+    return { panel: [box('.bt-strip').top, box('.bt-strip').bottom], sides: [1, 3].map((pos) => box(`.bt-seat.pos-${pos}`).bottom), me: box('.bt-seat.pos-0').top };
+  });
+  for (const bottom of m.sides) expect(bottom, 'yandaki oyuncunun adı panelin altında').toBeLessThanOrEqual(m.panel[0] + 1);
+  expect(m.panel[1], 'panel benim kartıma biniyor').toBeLessThanOrEqual(m.me);
+});
+
 // 2026-12-05: "ihale ekranı 4 kere kapanıp açılıyor". Sebep: her yeni durumda (her bot ihalesinde, balon
 // kaybolunca) oyun alanı sıfırdan yazılıyor, şerit silinip yeniden doğuyor ve açılış animasyonu tekrar oynuyordu.
 // Sıra bendeyken hiçbir şeye basmazsam şerit AYNI eleman olarak yerinde kalmalı.

@@ -2,19 +2,19 @@
 // kartları sunucu karıştırır ve dağıtır, hangi kartın atılabileceğini sunucu söyler.
 //
 // İKİ KAT:
-//   1) Masa motoru (batak-board.js, PixiJS): çuha, elimdeki kartlar, rakiplerin kart arkaları, ortadaki el.
-//   2) HTML katı (bu dosya): sol üstte el/koz/ihale bilgisi, sağ üstte Ayarlar (ses, şikâyet, oyundan çık),
-//      oyuncu kartları (ihale, aldığı el, puan), benim plakamın yanında sohbet + mikrofon,
-//      elin hemen üstünde ihale / koz şeridi (masanın ortasını kapatmaz), el sonu puan tablosu, durum yazısı.
-// Kart atmak: karta bir kez dokun (yukarı kalkar), bir kez daha dokun ya da ortaya dokun → atılır.
-import { esc, avatarImg, toast } from '../ui.js';
+//   1) Masa motoru (batak-board.js, PixiJS): turkuaz masa, elimdeki kartlar, rakiplerin kart arkaları, ortadaki el.
+//   2) HTML katı (bu dosya): üstte geri / durum yazısı / Ayarlar, iki köşede el ve koz bilgisi, oyuncular
+//      (fotoğrafın üstünde akan süre, köşesinde aldığı el), ihale / koz paneli, duyurular, el sonu tablosu, altta sohbet çubuğu.
+// Kart atmak: karta dokun (kalkar) + bir daha dokun; ya da kartı masaya sürükle.
+import { esc, avatarImg, icon, toast } from '../ui.js';
 import { playTick, playTurn, useSounds, unlock } from './sound.js';
 import { createBatakBoard, batakLayout } from './batak-board.js';
 import { SUIT_NAME, SUIT_SYMBOL, isRed } from './batak-textures.js';
-import { BUBBLE_MS, kitClick, seatActions, seatCard, setHtml, settingsButton } from './table-kit.js';
+import { BUBBLE_MS, LOW_SECONDS, bottomBar, clockHtml, cornerTop, kitClick, paintClocks, setHtml } from './table-kit.js';
 
 const LONG_KEY = 'muti_batak_long';
 const SUMMARY_MS = 4200;
+const NOTICE_MS = 2300;
 
 let ctx = null;
 let tableEl = null;
@@ -36,6 +36,9 @@ let sentFor = null;
 let seenHistory = null;
 let summary = null;            // el sonu tablosu { entry, until }
 let seenEvent = 0;
+let notice = null;             // masanın ortasındaki kısa duyuru { title, text }
+let noticeTimer = null;
+let lastTick = 0;
 const bubbles = {};
 const bidBubbles = {};          // koltuk → { text, until } (ihale sırasında "6" / "Pas")
 
@@ -81,25 +84,44 @@ function announce(s) {
     seenEvent = e.no;
     if (e.kind === 'bid') bidBubbles[e.seat] = { text: String(e.value), until: Date.now() + 2600 };
     else if (e.kind === 'pass') bidBubbles[e.seat] = { text: 'Pas', until: Date.now() + 2600 };
-    else if (e.kind === 'forced') toast(`Herkes pas dedi: ihale ${nameOf(e.seat)} oyuncusuna 5'ten kaldı`);
-    else if (e.kind === 'trump') toast(`${nameOf(e.seat)} kozu seçti: ${SUIT_SYMBOL[e.suit]} ${SUIT_NAME[e.suit]}`);
+    else if (e.kind === 'forced') showNotice('Herkes pas dedi', e.seat === match.me ? "İhale sana 5'ten kaldı" : `İhale 5'ten kaldı: ${nameOf(e.seat)}`);
+    else if (e.kind === 'trump') showNotice(`Koz ${SUIT_NAME[e.suit]} ${SUIT_SYMBOL[e.suit]}`, `${nameOf(e.seat)} · ihale ${s.high_bid}`);
   }
   setTimeout(() => { if (match) paintLayer(); }, 2700);
 }
 
-function seatTags(seat) {
+function showNotice(title, text) {
+  notice = { title, text };
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { notice = null; if (match) paintLayer(); }, NOTICE_MS);
+}
+
+// Fotoğrafın köşesindeki rozet: ihalede verdiği sayı / Pas, oyunda aldığı el (ihalecide "aldığı/ihale", altın)
+function seatBadge(seat) {
   const s = match.state;
-  const tags = [];
   if (s.phase === 'bid') {
-    const bid = s.bids[seat];
-    if (bid === 0) tags.push('<em class="bt-tag is-pass">Pas</em>');
-    else if (bid) tags.push(`<em class="bt-tag is-bid">${bid}</em>`);
-  } else if (s.bidder === seat) {
-    tags.push(`<em class="bt-tag is-bid">İhale ${s.high_bid}</em>`);
+    if (s.bids[seat] === 0) return '<em class="bt-badge is-pass">Pas</em>';
+    return s.bids[seat] ? `<em class="bt-badge is-bid">${s.bids[seat]}</em>` : '';
   }
-  if (s.phase === 'play' || s.phase === 'over') tags.push(`<em class="bt-tag is-tricks">El ${s.tricks[seat]}</em>`);
-  tags.push(`<em class="bt-tag is-score ${s.scores[seat] < 0 ? 'is-neg' : ''}">${s.scores[seat]}</em>`);
-  return tags.join('');
+  if (s.bidder === seat) return `<em class="bt-badge is-bid">${s.tricks[seat]}/${s.high_bid}</em>`;
+  return s.phase === 'trump' ? '' : `<em class="bt-badge">${s.tricks[seat]}</em>`;
+}
+
+function seatHtml(seat, allBubbles) {
+  const s = match.state;
+  const p = match.players[seat];
+  const rel = relOf(seat);
+  const at = L.seats[rel];
+  const bubble = allBubbles[seat]?.until > Date.now() ? allBubbles[seat].text : '';
+  const inVoice = !p.is_bot && (ctx?.voice?.state.joined || []).includes(p.id);
+  const away = !p.is_bot && (s.away || []).includes(seat);
+  return `
+    <button class="bt-seat pos-${rel} ${match.status === 'playing' && s.turn === seat ? 'is-turn' : ''}" data-player="${seat}"
+      style="left:${at.x}px;top:${at.y - L.av / 2}px;--av:${L.av}px" aria-label="${esc(p.display_name)} profili">
+      <span class="bt-avatar">${avatarImg(p, 'avatar-sm')}${clockHtml(seat)}${seatBadge(seat)}${inVoice ? '<em class="okx-mic">🎙</em>' : ''}</span>
+      <span class="bt-who"><b>${esc(seat === match.me ? 'Sen' : p.is_bot ? 'Bot' : p.display_name)}</b><small class="${s.scores[seat] < 0 ? 'is-neg' : ''}">${away ? 'Uzakta' : `${s.scores[seat]} puan`}</small></span>
+      ${bubble ? `<span class="okx-bubble bt-bubble">${esc(bubble)}</span>` : ''}
+    </button>`;
 }
 
 function paintLayer() {
@@ -107,58 +129,51 @@ function paintLayer() {
   const s = match.state;
   const allBubbles = { ...bubbles };
   Object.entries(bidBubbles).forEach(([seat, b]) => { if (b.until > Date.now()) allBubbles[seat] = b; });
-  const cards = [0, 1, 2, 3].map((seat) => {
-    const rel = relOf(seat);
-    const p = L.seats[rel];
-    const style = rel === 0 ? `left:${p.x}px;top:${p.y - 22}px` : `left:${p.x - L.seatW / 2}px;top:${p.y - L.seatH / 2}px;width:${L.seatW}px`;
-    return seatCard({
-      match, ctx, seat, bubbles: allBubbles, style, cls: `bt-seat pos-${rel}`,
-      active: match.status === 'playing' && s.turn === seat, tags: seatTags(seat),
-    });
-  }).join('');
-  const info = `
-    <div class="bt-info" style="top:12px">
-      <span class="okx-chip is-small">El ${s.hand_no}/${s.hands_total}</span>
-      ${s.trump !== null && s.trump !== undefined ? `<span class="okx-chip is-small bt-trump">Koz ${suitHtml(s.trump)}</span>` : ''}
-      ${s.bidder !== null && s.bidder !== undefined && s.phase !== 'bid' ? `<span class="okx-chip is-small">İhale ${esc(nameOf(s.bidder))} · ${s.high_bid}</span>` : ''}
-    </div>`;
-  const strip = panelHtml();
+  const hasTrump = s.trump !== null && s.trump !== undefined;
   setHtml(mainEl, `
-    ${info}
-    ${settingsButton('position:absolute;top:10px;right:10px')}
-    ${cards}
-    ${seatActions(ctx, match, `right:12px;top:${L.seats[0].y - 22}px`)}
-    <p class="bt-status" style="top:${strip ? stripTop() - 26 : L.seats[0].y - 50}px">${statusText(match)}</p>
+    ${cornerTop({ height: L.top, left: `<button class="kit-btn" data-action="back" aria-label="Geri">${icon('chevron-left', 22)}</button>` })}
+    <p class="bi-status bt-status" style="height:${L.top}px"><span>${statusText(match)}</span></p>
+    <div class="bt-info is-left" style="top:${L.top + 2}px"><small>El</small><b>${s.hand_no}/${s.hands_total}</b></div>
+    ${hasTrump ? `<div class="bt-info is-right" style="top:${L.top + 2}px"><small>Koz</small><b class="bt-trump ${isRed(s.trump) ? 'is-red' : ''}" aria-label="${SUIT_NAME[s.trump]}">${SUIT_SYMBOL[s.trump]}</b></div>` : ''}
+    ${[0, 1, 2, 3].map((seat) => seatHtml(seat, allBubbles)).join('')}
+    ${notice ? `<div class="bi-notice" style="top:${L.mid}px"><b>${esc(notice.title)}</b><span>${esc(notice.text)}</span></div>` : ''}
+    ${bottomBar(ctx, match, `height:${L.bar}px`)}
     ${board ? '' : '<p class="okx-loading">Masa hazırlanıyor…</p>'}`);
-  // Konum dıştaki kutuda: ekran boyutu değişince şerit yeniden yazılmaz, yalnızca kutu kayar
-  stripEl.style.cssText = `position:absolute;left:0;right:0;top:${stripTop()}px`;
-  setHtml(stripEl, strip);
+  // Konum dıştaki kutuda: ekran boyutu değişince panel yeniden yazılmaz, yalnızca kutu kayar
+  stripEl.style.cssText = `position:absolute;left:0;right:0;bottom:${L.H - (L.seats[0].y - L.av / 2 - 14)}px`;
+  setHtml(stripEl, panelHtml());
   setHtml(summaryEl, summaryHtml());
+  paintClock();
 }
 
-// İhale ve koz seçimi: elimin hemen üstünde tek satır şerit. Masanın ortasını ve rakipleri kapatmaz;
-// ihale turu her bana geldiğinde aynı yerde belirir (göz alışır). Yalnızca verilebilecek ihaleler gösterilir.
-const stripTop = () => L.seats[0].y - 22 - 62;
+function paintClock() {
+  if (!match || !layerEl) return;
+  const show = match.status === 'playing' && match.deadline;
+  const left = paintClocks(layerEl, match, show);
+  if (show && myTurn() && left > 0 && left <= LOW_SECONDS && Math.ceil(left) !== lastTick) {
+    lastTick = Math.ceil(left);
+    playTick();
+  }
+}
 
+// İhale ve koz seçimi: benim fotoğrafımın hemen üstünde, masanın boş alt yarısında. Sayıların yeri hiç değişmez
+// (verilemeyecek ihaleler soluk durur): parmak her turda aynı tuşu aynı yerde bulur.
 function panelHtml() {
   const s = match.state;
   if (match.status !== 'playing' || !myTurn()) return '';
   if (s.phase === 'bid') {
     const min = s.min_bid || 5;
-    const values = [];
-    for (let v = min; v <= 13; v++) values.push(v);
     return `
-      <div class="bt-strip" role="group" aria-label="İhale ver">
-        <div class="bt-chips">${values.map((v) => `<button class="bt-chip" data-bt-bid="${v}">${v}</button>`).join('')}</div>
+      <div class="bt-strip is-bid" role="group" aria-label="İhale ver">
+        ${[5, 6, 7, 8, 9, 10, 11, 12, 13].map((v) => `<button class="bt-chip" data-bt-bid="${v}" ${v < min ? 'disabled' : ''}>${v}</button>`).join('')}
         <button class="bt-chip is-pass" data-bt-bid="0">Pas</button>
       </div>`;
   }
   if (s.phase === 'trump') {
     return `
-      <div class="bt-strip" role="group" aria-label="Koz seç">
-        <span class="bt-strip-label">Koz<small>${s.high_bid}</small></span>
-        <div class="bt-chips is-suits">${[0, 1, 2, 3].map((suit) => `
-          <button class="bt-chip is-suit ${isRed(suit) ? 'is-red' : ''}" data-bt-trump="${suit}" aria-label="${SUIT_NAME[suit]}">${SUIT_SYMBOL[suit]}</button>`).join('')}</div>
+      <div class="bt-strip is-trump" role="group" aria-label="Koz seç">
+        ${[0, 1, 2, 3].map((suit) => `
+          <button class="bt-chip is-suit ${isRed(suit) ? 'is-red' : ''}" data-bt-trump="${suit}"><i>${SUIT_SYMBOL[suit]}</i>${SUIT_NAME[suit]}</button>`).join('')}
       </div>`;
   }
   return '';
@@ -167,15 +182,15 @@ function panelHtml() {
 function summaryHtml() {
   if (!summary || summary.until < Date.now() || match.status !== 'playing') return '';
   const e = summary.entry;
-  const head = `${e.hand}. el bitti · ${esc(nameOf(e.bidder))} ${e.made ? 'ihalesini tutturdu ✅' : 'battı ❌'}`;
-  // Yeni elde ihale/koz sırası bendeyse tablo panelin üstünü kapatmasın: tek satırlık şerit olur
-  if (panelHtml()) return `<p class="bt-summary-strip" style="top:${L.seats[0].y - 22 - 98}px">${head}</p>`;
+  // Yeni elde ihale/koz sırası bendeyse tablo paneli kapatmasın
+  if (panelHtml()) return '';
+  const mine = e.bidder === match.me;
   return `
-    <div class="bt-summary" data-bt-summary>
-      <h3>${head}</h3>
-      <p>İhale ${e.bid} · Koz ${suitHtml(e.trump)}</p>
+    <div class="bt-summary" data-bt-summary style="top:${L.mid}px">
+      <h3 class="${e.made ? '' : 'is-bad'}">${e.made ? (mine ? 'İhaleni tutturdun!' : 'İhale tuttu') : (mine ? 'Battın!' : 'İhale battı')}</h3>
+      <p>${esc(nameOf(e.bidder))} · ihale ${e.bid} · koz ${suitHtml(e.trump)}</p>
       <table>${[0, 1, 2, 3].map((seat) => `
-        <tr class="${seat === match.me ? 'is-me' : ''}"><td>${esc(nameOf(seat))}${seat === e.bidder ? ' 🏷️' : ''}</td>
+        <tr class="${seat === match.me ? 'is-me' : ''}"><td>${avatarImg(match.players[seat], 'avatar-xs')}${esc(nameOf(seat))}</td>
           <td>${e.tricks[seat]} el</td><td class="${e.gains[seat] < 0 ? 'is-neg' : 'is-pos'}">${e.gains[seat] > 0 ? '+' : ''}${e.gains[seat]}</td>
           <td><b>${match.state.scores[seat]}</b></td></tr>`).join('')}</table>
     </div>`;
@@ -190,7 +205,7 @@ function statusText(m) {
   }
   if (s.phase === 'bid') return '<b>Sıra sende:</b> ihale ver ya da pas de';
   if (s.phase === 'trump') return '<b>Kozu seç</b>';
-  return s.trick.length ? '<b>Sıra sende:</b> kartını seç, tekrar dokununca atılır' : '<b>Eli sen açıyorsun:</b> bir kart seç';
+  return s.trick.length ? '<b>Sıra sende:</b> kartını masaya sürükle' : '<b>Eli sen açıyorsun:</b> bir kart seç';
 }
 
 // ── Hamleler ────────────────────────────────────────────────────────────────
@@ -281,17 +296,13 @@ function attach(root, options) {
   tableEl = document.createElement('div');
   tableEl.className = 'bt-table';
   layerEl = document.createElement('div');
-  layerEl.className = 'okx-layer bt-layer';
+  layerEl.className = 'okx-layer lu-layer bt-layer';
   layerEl.innerHTML = '<div></div><div></div><div></div>';
   [mainEl, stripEl, summaryEl] = layerEl.children;
   tableEl.append(layerEl);
   tableEl.addEventListener('click', onClick);
   tableEl.addEventListener('pointerdown', unlock, { passive: true });
-  tickTimer = setInterval(() => {
-    if (!myTurn() || !match.deadline) return;
-    const left = (new Date(match.deadline) - Date.now()) / 1000;
-    if (left > 0 && left < 5) playTick();
-  }, 1000);
+  tickTimer = setInterval(paintClock, 100);
   return () => {
     clearInterval(tickTimer);
     board?.destroy();
@@ -311,11 +322,14 @@ function attach(root, options) {
     seenHistory = null;
     seenEvent = 0;
     summary = null;
+    clearTimeout(noticeTimer);
+    notice = null;
   };
 }
 
 function onError() {
   sentFor = null;
+  board?.release();
   if (match) paint();
 }
 

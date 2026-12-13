@@ -1,4 +1,4 @@
-// Batak dokuları: yeşil çuha masa, kart yüzleri (52), kart arkası, gölge.
+// Batak dokuları: gece mavisi çerçeveli turkuaz masa (bilardo ve Ludo ile aynı aile), kart yüzleri (52), kart arkası, gölge.
 // Kart yüzleri gerçek iskambil çizimlerinden gelir: assets/cards/deck.webp (Byron Knoll "Vector Playing Cards",
 // kamu malı; kaynak ve lisans assets/cards/CREDITS.md). Tek bir resimde 52 kart yan yana durur ("atlas"):
 // satır = renk (maça, kupa, karo, sinek), sütun = değer (2..A). Neden tek resim: telefon 52 ayrı dosya yerine
@@ -59,32 +59,73 @@ function roundRect(g, x, y, w, h, r) {
   g.closePath();
 }
 
-// ── Masa: koyu yeşil çuha, ortası aydınlık, ince tüy dokusu, ortada soluk yazı ─────
-export function paintFelt(W, H, center) {
+// ── Masa: cilalı gece mavisi çerçeve, içinde ışıklı şerit, turkuaz çuha, ortada MUTI yazısı ─────
+// T: { x, y, w, h, r, rail } çuhanın alanı; çerçeve bunun dışına taşar. Zemin (oda) CSS'te: .bt-table
+export function paintTable(W, H, T) {
   const { c, g } = canvas(W, H);
-  const grad = g.createRadialGradient(center.x, center.y, 20, center.x, center.y, Math.max(W, H) * 0.75);
-  grad.addColorStop(0, '#3aa055');
-  grad.addColorStop(0.55, '#237a3c');
-  grad.addColorStop(1, '#0f4421');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, W, H);
-  // Çuha tüyü: binlerce küçük açık/koyu nokta
-  const rand = seeded(42);
-  for (let i = 0; i < W * H * 0.06; i++) {
-    g.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)';
-    g.fillRect(rand() * W, rand() * H, 1, 1);
-  }
-  // Ortada masa çizgisi (oval) ve soluk oyun adı
-  g.strokeStyle = 'rgba(255,255,255,0.06)';
-  g.lineWidth = 1.5;
-  g.beginPath();
-  g.ellipse(center.x, center.y, Math.min(W * 0.42, 190), Math.min(H * 0.2, 150), 0, 0, Math.PI * 2);
+  const cx = T.x + T.w / 2;
+  const cy = T.y + T.h / 2;
+  const ring = (pad) => roundRect(g, T.x - pad, T.y - pad, T.w + pad * 2, T.h + pad * 2, T.r + pad);
+  g.save();
+  g.shadowColor = 'rgba(0, 0, 0, 0.65)';
+  g.shadowBlur = 26 * RES;
+  g.shadowOffsetY = 10 * RES;
+  ring(T.rail);
+  g.fillStyle = '#0a2639';
+  g.fill();
+  g.restore();
+  const lacquer = g.createLinearGradient(T.x, T.y, T.x + T.w, T.y + T.h);
+  [[0, '#1d5573'], [0.2, '#0d2f47'], [0.48, '#164864'], [0.62, '#0a2639'], [0.85, '#10374f'], [1, '#1a4d69']].forEach(([at, color]) => lacquer.addColorStop(at, color));
+  ring(T.rail);
+  g.fillStyle = lacquer;
+  g.fill();
+  g.strokeStyle = 'rgba(190, 245, 250, 0.28)';
+  g.lineWidth = 1.2;
+  ring(T.rail - 0.6);
   g.stroke();
-  g.font = `900 ${Math.round(Math.min(W, H) * 0.11)}px Arial Black, Arial, sans-serif`;
+  // Çuha
+  const cloth = g.createRadialGradient(cx, cy, T.w * 0.05, cx, cy, Math.max(T.w, T.h) * 0.62);
+  [[0, '#27b4bd'], [0.45, '#148f9d'], [0.8, '#0c697b'], [1, '#084f61']].forEach(([at, color]) => cloth.addColorStop(at, color));
+  g.save();
+  ring(0);
+  g.fillStyle = cloth;
+  g.fill();
+  g.clip();
+  const rand = seeded(42);
+  for (let i = 0; i < (T.w * T.h) / 12; i++) {
+    g.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(0,30,40,0.06)';
+    g.fillRect(T.x + rand() * T.w, T.y + rand() * T.h, 0.9, 0.9);
+  }
+  // Çerçevenin çuhaya düşen gölgesi
+  g.strokeStyle = 'rgba(0, 24, 34, 0.5)';
+  g.shadowColor = 'rgba(0, 20, 30, 0.9)';
+  g.shadowBlur = 14 * RES;
+  g.lineWidth = 3;
+  ring(1);
+  g.stroke();
+  g.restore();
+  // Işıklı şerit
+  g.save();
+  g.shadowColor = '#4fe9ee';
+  g.shadowBlur = 9 * RES;
+  g.strokeStyle = '#7df3f2';
+  g.lineWidth = 1.6;
+  ring(2.5);
+  g.stroke();
+  g.restore();
+  // İç dikiş ve yazı
+  g.strokeStyle = 'rgba(210, 255, 255, 0.13)';
+  g.lineWidth = 1.2;
+  ring(-16);
+  g.stroke();
+  g.font = `${Math.round(T.w * 0.2)}px "Lilita One", sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(0,0,0,0.12)';
-  g.fillText('BATAK', center.x, center.y);
+  g.fillStyle = 'rgba(0, 50, 66, 0.17)';
+  g.fillText('MUTI', cx, cy);
+  g.strokeStyle = 'rgba(210, 255, 255, 0.12)';
+  g.lineWidth = 1;
+  g.strokeText('MUTI', cx, cy);
   return c;
 }
 
@@ -216,7 +257,7 @@ function paintAtlasFace(w, h, card) {
   return c;
 }
 
-// Kart arkası: beyaz kenar, içinde koyu mor zemin + ince altın çerçeve + sık elmas deseni,
+// Kart arkası: beyaz kenar, içinde petrol-turkuaz zemin + ince buz mavisi çerçeve + sık elmas deseni,
 // ortada yuvarlak amblem (Muti'nin M'si). Gerçek iskambil arkalarındaki gibi simetrik ve sakin.
 export function paintCardBack(w, h) {
   const { c, g } = canvas(w, h);
@@ -231,8 +272,8 @@ export function paintCardBack(w, h) {
   const iw = w - m * 2;
   const ih = h - m * 2;
   const bg = g.createLinearGradient(0, m, 0, h - m);
-  bg.addColorStop(0, '#5a2bc4');
-  bg.addColorStop(1, '#2a0f73');
+  bg.addColorStop(0, '#1aa3b1');
+  bg.addColorStop(1, '#07364a');
   g.fillStyle = bg;
   roundRect(g, m, m, iw, ih, r * 0.6);
   g.fill();
@@ -249,20 +290,20 @@ export function paintCardBack(w, h) {
   }
   g.restore();
   // İç altın çerçeve
-  g.strokeStyle = 'rgba(240,200,110,0.85)';
+  g.strokeStyle = 'rgba(185,250,252,0.75)';
   g.lineWidth = Math.max(1, w * 0.018);
   roundRect(g, m + w * 0.045, m + w * 0.045, iw - w * 0.09, ih - w * 0.09, r * 0.4);
   g.stroke();
   // Ortadaki amblem
   const er = w * 0.2;
   const em = g.createRadialGradient(w / 2 - er * 0.3, h / 2 - er * 0.3, er * 0.1, w / 2, h / 2, er);
-  em.addColorStop(0, '#ffe7a8');
-  em.addColorStop(1, '#c89530');
+  em.addColorStop(0, '#d9ffff');
+  em.addColorStop(1, '#5ccfd8');
   g.fillStyle = em;
   g.beginPath();
   g.arc(w / 2, h / 2, er, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = '#3b1596';
+  g.fillStyle = '#063246';
   g.font = `900 ${Math.round(er * 1.15)}px Georgia, "Times New Roman", serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';

@@ -1,10 +1,10 @@
-// Herkese açık profil (#/profile/:id; alt çubuktaki Profil sekmesi ise "Ben" sayfası, me.js). Solda avatar
-// (odadaysa canlı halka + "Odada"), sağda Takipçi / Takip / Ziyaretçi; altında ad, çipler, biyografi, tuşlar, CP kartı.
-// En altta yapışkan sekmeler: Anılar · Hediyeler · Vitrin · Rozetler · Hakkında. (2026-12-09 kullanıcı isteği:
-// hediye duvarı, vitrin, rozetler göze sokulmasın, TopTop'taki gibi aşağı kaydırınca sekmelerde dursun.)
+// Herkese açık profil (#/profile/:id; alt çubuktaki Profil sekmesi ise "Ben" sayfası, me.js).
+// 2026-12-13 kullanıcı isteğiyle sadeleşti: ortada avatar + ad + tek satır bilgi, sayılar düz yazı, iki tuş + hediye,
+// üç sekme (Anılar · Hediyeler · Hakkında). Vitrin, rozetler ve ID "Hakkında"da; CP teklifi ⋮ menüsünde.
+// CP'si olanda tek satır görünür, dokununca kart açılır.
 import { api } from '../api.js';
 import { ADMIN_URL } from '../config.js';
-import { esc, icon, avatarImg, formatCoins, formatCount, joinParts, vipBadge, levelBadge, toast, openSheet, daysLeft, openPhotoViewer, userName } from '../ui.js';
+import { esc, icon, avatarImg, formatCoins, formatCount, joinParts, toast, openSheet, daysLeft, openPhotoViewer, userName } from '../ui.js';
 import { countryName, flagEmoji } from '../countries.js';
 import { openEditProfileSheet } from './edit-profile.js';
 import { openGiftSheet } from './gift-sheet.js';
@@ -16,8 +16,6 @@ const KIND_LABELS = { frame: 'Çerçeve', entry_effect: 'Giriş efekti', chat_bu
 const TABS = [
   { id: 'posts', label: 'Anılar' },
   { id: 'gifts', label: 'Hediyeler' },
-  { id: 'showcase', label: 'Vitrin' },
-  { id: 'badges', label: 'Rozetler' },
   { id: 'about', label: 'Hakkında' },
 ];
 const daysSince = (iso) => Math.max(1, Math.ceil((Date.now() - new Date(iso)) / 86400000));
@@ -99,62 +97,48 @@ export async function renderProfile(root, { params }) {
   const room = extras.current_room;
   const roomHref = room ? `#/${room.kind === 'live' ? 'live' : 'room'}/${room.id}` : '';
 
-  const chips = [
-    levelBadge(user.level), vipBadge(user.vip_level),
-    user.country ? `<span class="badge badge-soft" title="${esc(countryName(user.country))}">${flagEmoji(user.country)} ${esc(countryName(user.country))}</span>` : '',
-    user.age ? `<span class="badge badge-soft">${user.age} yaş</span>` : '',
-  ].join('');
+  const facts = joinParts([
+    `Seviye ${user.level}`, user.vip_level ? `VIP ${user.vip_level}` : '', user.is_host ? 'Yayıncı' : '',
+    user.country ? countryName(user.country) : '', user.age ? `${user.age} yaş` : '',
+  ]);
 
   root.innerHTML = `
-    <div class="profile-ig">
-      <div class="profile-cover ${user.cover_url ? 'has-photo' : ''}" style="--hue:${((Number(user.id) || 0) * 47) % 360}deg">
+    <div class="pf">
+      <div class="pf-cover">
         ${user.cover_url
           ? `<img src="${esc(user.cover_url)}" alt="Kapak fotoğrafı" data-view-photo />`
-          : user.is_me ? `<button class="profile-cover-add" data-action="edit">${icon('image', 16)} Kapak fotoğrafı ekle</button>` : ''}
+          : user.is_me ? `<button data-action="edit">${icon('image', 16)} Kapak fotoğrafı ekle</button>` : ''}
       </div>
-      <header class="topbar profile-topbar">
+      <header class="pf-bar">
         <a class="icon-btn icon-btn-plain" href="${user.is_me ? '#/profile' : '#/home'}" data-back aria-label="Geri">${icon('chevron-left', 22)}</a>
-        <button class="profile-handle" data-action="copy-id">@${esc(user.username)} <small class="${user.vanity_id ? 'vanity-id' : ''}">ID ${user.vanity_id || user.id} ${icon('copy', 12)}</small></button>
         <button class="icon-btn icon-btn-plain" data-action="menu" aria-label="Menü">${icon('more', 20)}</button>
       </header>
 
-      <div class="profile-top">
-        <div class="profile-avatar-wrap ${room ? 'is-in-room' : ''}">
-          <div class="profile-avatar ${esc(user.frame || '')}" id="profile-avatar">
-            ${user.avatar_url ? `<button class="profile-avatar-btn" data-view-photo="${esc(user.avatar_url)}" aria-label="Profil fotoğrafını büyüt">${avatarImg(user)}</button>` : avatarImg(user)}${user.is_online && !room ? '<span class="online-dot"></span>' : ''}
-          </div>
-          ${room ? `<a class="profile-in-room" href="${roomHref}" title="${esc(room.title)}"><span class="eq"><i></i><i></i><i></i></span>Odada</a>` : ''}
+      <section class="pf-head">
+        <div class="profile-avatar ${esc(user.frame || '')}" id="profile-avatar">
+          ${user.avatar_url ? `<button class="profile-avatar-btn" data-view-photo="${esc(user.avatar_url)}" aria-label="Profil fotoğrafını büyüt">${avatarImg(user)}</button>` : avatarImg(user)}${user.is_online ? '<span class="online-dot"></span>' : ''}
         </div>
-        <div class="profile-counts">
-          <button data-follow-list="followers"><b>${formatCount(user.followers_count)}</b><small>Takipçi</small></button>
-          <button data-follow-list="following"><b>${formatCount(user.following_count)}</b><small>Takip</small></button>
-          ${user.is_me ? `<a href="#/visitors"><b>${formatCount(user.visitors_count)}</b><small>Ziyaretçi</small></a>`
-            : `<span><b>${formatCount(user.visitors_count)}</b><small>Ziyaretçi</small></span>`}
+        <h1>${userName(user)}${user.is_verified ? `<span class="verified">${icon('verified', 17)}</span>` : ''}</h1>
+        <p class="pf-facts">${esc(facts)}</p>
+        ${user.bio ? `<p class="pf-bio">${esc(user.bio)}</p>` : ''}
+        <div class="pf-counts">
+          <button data-follow-list="followers"><b>${formatCount(user.followers_count)}</b> takipçi</button>
+          <button data-follow-list="following"><b>${formatCount(user.following_count)}</b> takip</button>
+          ${user.is_me ? `<a href="#/visitors"><b>${formatCount(user.visitors_count)}</b> ziyaretçi</a>` : ''}
         </div>
-      </div>
+        <div class="pf-actions">
+          ${user.is_me
+            ? `<button class="btn btn-soft" data-action="edit">Profili düzenle</button>
+               <button class="btn btn-primary" data-action="compose">Anı paylaş</button>`
+            : `<button class="btn ${user.is_following ? 'btn-soft' : 'btn-primary'}" data-action="follow">${user.is_following ? 'Takiptesin' : 'Takip et'}</button>
+               <button class="btn btn-soft" data-action="message">Mesaj</button>
+               <button class="btn btn-soft pf-gift" data-action="gift" aria-label="Hediye gönder">${icon('gift', 20)}</button>`}
+        </div>
+        ${room ? `<a class="pf-row" href="${roomHref}"><span class="eq"><i></i><i></i><i></i></span><span>Şu an <b>${esc(room.title)}</b> odasında</span>${icon('chevron-right', 16)}</a>` : ''}
+        <div id="cp-slot"></div>
+      </section>
 
-      <div class="profile-bio-block">
-        <h1>${userName(user)} ${user.is_verified ? `<span class="verified">${icon('verified', 16)}</span>` : ''}${user.is_host ? '<span class="host-badge" title="Onaylı yayıncı">🎙️ Yayıncı</span>' : ''}</h1>
-        <div class="profile-badges">${chips}</div>
-        ${user.bio ? `<p class="profile-bio">${esc(user.bio)}</p>` : ''}
-        <p class="profile-meta">${esc(joinParts([user.city, `${user.joined_days} gündür Muti'de`]))}</p>
-        ${room ? `<a class="profile-room-strip" href="${roomHref}"><span class="eq"><i></i><i></i><i></i></span><span>Şu an <b>${esc(room.title)}</b> odasında</span>${icon('chevron-right', 16)}</a>` : ''}
-      </div>
-
-      <div class="profile-actions ${user.is_me ? '' : 'is-other'}">
-        ${user.is_me
-          ? `<button class="btn btn-soft" data-action="edit">${icon('edit', 16)} Profili düzenle</button>
-             <button class="btn btn-primary" data-action="compose">${icon('plus', 16)} Anı paylaş</button>`
-          : `<button class="btn ${user.is_following ? 'btn-soft' : 'btn-primary'}" data-action="follow">${user.is_following ? 'Takiptesin' : 'Takip et'}</button>
-             <button class="btn btn-soft" data-action="message">${icon('chat', 16)} Mesaj</button>
-             <button class="btn btn-gift" data-action="gift" aria-label="Hediye gönder"><img src="assets/icons3d/gift.webp" alt="" /></button>`}
-      </div>
-
-      <!-- VIP / Cüzdan / Mağaza / Görevler kısayolları Ben sayfasında (me.js); burada tekrar etmez -->
-
-      <div id="cp-slot"></div>
-
-      <nav class="profile-tabs" id="profile-tabs">
+      <nav class="pf-tabs" id="profile-tabs">
         ${TABS.map((t) => `<button class="${t.id === activeTab ? 'is-active' : ''}" data-tab="${t.id}">${t.label}${t.id === 'posts' ? ` <small id="moment-count">${moments.length || ''}</small>` : ''}</button>`).join('')}
       </nav>
       <div id="tab-panel" class="profile-panel"></div>
@@ -176,21 +160,6 @@ export async function renderProfile(root, { params }) {
         </button>`).join('')}
       ${user.is_me ? '<a class="frame-item frame-shop" href="#/store"><span class="owned-icon">🛍️</span><b>Mağaza</b><small>Yeni eşya al</small></a>' : ''}
     </div>`;
-
-  // Vitrin: takılı dört eşya büyük kartlarda (çerçeve avatarla, balon örnek yazıyla önizlenir)
-  const showcaseCard = (kind) => {
-    const item = items.find((i) => i.kind === kind && i.is_equipped);
-    let preview = '<span class="vitrin-emoji is-none">—</span>';
-    if (item && kind === 'frame') preview = `<span class="frame-preview ${esc(item.style)}">${avatarImg(user)}</span>`;
-    else if (item && kind === 'chat_bubble') preview = `<span class="vitrin-bubble ${esc(item.style)}">Merhaba 👋</span>`;
-    else if (item) preview = `<span class="vitrin-emoji">${item.emoji}</span>`;
-    return `
-      <div class="vitrin-card ${item ? 'is-on' : ''}">
-        ${preview}
-        <b>${esc(item ? item.name : KIND_LABELS[kind])}</b>
-        <small>${item ? KIND_LABELS[kind] : (user.is_me ? 'Takılı değil' : 'Yok')}</small>
-      </div>`;
-  };
 
   // En çok gönderenler: 2. solda, 1. ortada (büyük), 3. sağda
   const podium = (gifters) => {
@@ -234,45 +203,31 @@ export async function renderProfile(root, { params }) {
           </div>`}`;
     },
 
-    showcase: () => `
-      <div class="vitrin-grid">${['frame', 'entry_effect', 'chat_bubble', 'badge'].map(showcaseCard).join('')}</div>
-      <h3 class="sub-title">${user.is_me ? 'Eşyalarım' : 'Eşyaları'} <small>${items.length}${user.is_me && items.length ? ' · dokun: tak / çıkar' : ''}</small></h3>
-      ${ownedGrid()}
-      ${!items.length && !user.is_me ? '<p class="member-empty">Henüz eşyası yok.</p>' : ''}`,
-
-    badges: () => {
-      const badges = items.filter((i) => i.kind === 'badge');
+    about: () => {
+      const unlocked = extras.achievements.filter((a) => a.is_unlocked);
+      const worn = items.filter((i) => i.is_equipped);
+      const row = (label, value) => (value ? `<div><dt>${label}</dt><dd>${value}</dd></div>` : '');
       return `
-        ${levelProgress(user)}
-        ${badges.length ? `
-          <h3 class="sub-title">Rozetler <small>${badges.length}</small></h3>
-          <div class="badge-wall">${badges.map((b) => `
-            <span class="badge-wall-item ${b.is_equipped ? 'is-on' : ''}" title="${esc(b.name)}"><i>${b.emoji}</i><small>${esc(b.name)}</small></span>`).join('')}
-          </div>` : ''}
-        <h3 class="sub-title">Başarılar <small>${extras.achievements.filter((a) => a.is_unlocked).length} / ${extras.achievements.length}</small></h3>
-        <div class="achievement-grid">
-          ${extras.achievements.map((a) => `
-            <div class="achievement ${a.is_unlocked ? 'is-unlocked' : ''}">
-              <i>${a.emoji}</i><b>${esc(a.name)}</b><small>${esc(a.detail)}</small>
-            </div>`).join('')}
-        </div>`;
+        <dl class="about">
+          ${row('Kullanıcı adı', `@${esc(user.username)}`)}
+          ${row('ID', `<button class="pf-id ${user.vanity_id ? 'vanity-id' : ''}" data-action="copy-id">${user.vanity_id || user.id} ${icon('copy', 13)}</button>`)}
+          ${row('Ülke', user.country && `${flagEmoji(user.country)} ${esc(countryName(user.country))}`)}
+          ${row('Şehir', esc(user.city || ''))}
+          ${row('Arkadaş', formatCount(user.friends_count))}
+          ${row('Üyelik', `${user.joined_days} gün`)}
+          ${row('Gönderdiği hediye', `🪙 ${formatCoins(extras.stats.gifts_sent_coins)}`)}
+          ${row('Aldığı hediye', `💎 ${formatCoins(extras.stats.gifts_received_diamonds)}`)}
+        </dl>
+        ${user.is_me ? levelProgress(user) : ''}
+        ${unlocked.length ? `
+          <h3 class="sub-title">Başarılar <small>${unlocked.length} / ${extras.achievements.length}</small></h3>
+          <div class="pf-medals">${unlocked.map((a) => `<span title="${esc(a.detail)}"><i>${a.emoji}</i>${esc(a.name)}</span>`).join('')}</div>` : ''}
+        ${user.is_me ? `
+          <h3 class="sub-title">Eşyalarım <small>${items.length ? 'dokun: tak / çıkar' : ''}</small></h3>${ownedGrid()}`
+          : worn.length ? `
+          <h3 class="sub-title">Kullandığı eşyalar</h3>
+          <div class="pf-medals">${worn.map((i) => `<span title="${KIND_LABELS[i.kind] || ''}"><i>${i.emoji}</i>${esc(i.name)}</span>`).join('')}</div>` : ''}`;
     },
-
-    about: () => `
-      <div class="about-stats">
-        <span><b>🪙 ${formatCoins(extras.stats.gifts_sent_coins)}</b><small>Gönderdiği hediye</small></span>
-        <span><b>💎 ${formatCoins(extras.stats.gifts_received_diamonds)}</b><small>Aldığı hediye</small></span>
-        <span><b>${extras.stats.rooms_count}</b><small>Odası</small></span>
-      </div>
-      <dl class="about">
-        <div><dt>Kullanıcı adı</dt><dd>@${esc(user.username)}</dd></div>
-        <div><dt>Ülke</dt><dd>${user.country ? `${flagEmoji(user.country)} ${esc(countryName(user.country))}` : '—'}</dd></div>
-        <div><dt>Şehir</dt><dd>${esc(user.city || '—')}</dd></div>
-        <div><dt>Yaş</dt><dd>${user.age || '—'}</dd></div>
-        <div><dt>VIP</dt><dd>${user.vip_level ? `VIP ${user.vip_level}` : 'Yok'}</dd></div>
-        <div><dt>Arkadaş</dt><dd>${formatCount(user.friends_count)}</dd></div>
-        <div><dt>Üyelik</dt><dd>${user.joined_days} gün</dd></div>
-      </dl>`,
   };
 
   function showTab(tabId) {
@@ -316,40 +271,39 @@ export async function renderProfile(root, { params }) {
       ${right}
     </div>`;
   const cpFace = (person) => `<a class="cp-face" href="#/profile/${person.id}">${avatarImg(person)}</a>`;
-  const emptySeat = '<span class="cp-face is-empty">?</span>';
 
-  function cpCardHtml() {
-    const shown = user.is_me ? myCp?.active : theirCp;
+  // Tek satır: CP'si varsa kiminle olduğu; bana teklif ettiyse kabul/ret. Boşsa hiçbir şey görünmez.
+  const shownCp = () => (user.is_me ? myCp?.active : theirCp);
+
+  function cpRowHtml() {
+    const shown = shownCp();
     if (shown) {
-      return `
-        <div class="cp-card">
-          ${cpPair(cpFace(user), cpFace(shown.partner))}
-          <b class="cp-names">${esc(user.display_name)} <i>&amp;</i> ${esc(shown.partner.display_name)}</b>
-          <small class="cp-days">💞 ${daysSince(shown.since)} gündür CP</small>
-          ${cpLevelBar(shown)}
-        </div>`;
+      return `<button class="pf-row" data-cp="card">${avatarImg(shown.partner, 'avatar-xs')}<span><b>${esc(shown.partner.display_name)}</b> ile CP · ${daysSince(shown.since)} gün</span>${icon('chevron-right', 16)}</button>`;
     }
-    if (user.is_me) {
-      return `
-        <div class="cp-card is-empty is-compact">
-          ${cpPair(cpFace(user), emptySeat)}
-          <b class="cp-names">CP koltuğun boş</b>
-          <small class="cp-days">Beğendiğin birinin profilinden 💍 CP teklif et</small>
-        </div>`;
-    }
-    // Başkasının profili, onun CP'si yok: ben de boştaysam teklif et / bekleyen teklif
-    if (!myCp || myCp.active) return '';
-    const outgoing = myCp.outgoing.some((r) => r.partner.id === user.id);
-    const incoming = myCp.incoming.some((r) => r.partner.id === user.id);
-    let action = `<button class="btn btn-cp" data-cp="propose">💍 CP teklif et · 🪙 ${formatCount(myCp.proposal_price)}</button>`;
-    if (outgoing) action = `<small class="cp-days">Teklifin yanıt bekliyor</small><button class="btn btn-sm btn-soft" data-cp="decline" data-partner="${user.id}">Teklifi geri çek</button>`;
-    if (incoming) action = `<small class="cp-days">Sana CP teklif etti 💍</small><span class="cp-answer"><button class="btn btn-sm btn-primary" data-cp="accept" data-partner="${user.id}">Kabul</button><button class="btn btn-sm btn-soft" data-cp="decline" data-partner="${user.id}">Reddet</button></span>`;
+    if (user.is_me || !myCp?.incoming.some((r) => r.partner.id === user.id)) return '';
     return `
-      <div class="cp-card is-empty is-compact">
-        ${cpPair(cpFace(me), cpFace(user))}
-        <b class="cp-names">${esc(me.display_name)} <i>&amp;</i> ${esc(user.display_name)}?</b>
-        ${action}
-      </div>`;
+      <div class="pf-row"><span>Sana CP teklif etti 💍</span>
+        <button class="btn btn-sm btn-primary" data-cp="accept" data-partner="${user.id}">Kabul</button>
+        <button class="btn btn-sm btn-soft" data-cp="decline" data-partner="${user.id}">Reddet</button></div>`;
+  }
+
+  function openCpCard() {
+    const shown = shownCp();
+    openSheet(`
+      <div class="cp-card">
+        ${cpPair(cpFace(user), cpFace(shown.partner))}
+        <b class="cp-names">${esc(user.display_name)} <i>&amp;</i> ${esc(shown.partner.display_name)}</b>
+        <small class="cp-days">💞 ${daysSince(shown.since)} gündür CP</small>
+        ${cpLevelBar(shown)}
+      </div>`);
+  }
+
+  // ⋮ menüsündeki CP satırı (başkasının profilinde, ikimiz de boştaysak)
+  function cpMenuItem() {
+    if (user.is_me || !myCp || myCp.active || theirCp || myCp.incoming.some((r) => r.partner.id === user.id)) return '';
+    return myCp.outgoing.some((r) => r.partner.id === user.id)
+      ? `<button data-menu="cp-cancel">${icon('heart', 20)} CP teklifini geri çek</button>`
+      : `<button data-menu="cp">${icon('heart', 20)} CP teklif et</button>`;
   }
 
   // Bana gelen / benim gönderdiğim teklifler: büyük kutu yerine küçük şerit, dokununca panel
@@ -357,7 +311,7 @@ export async function renderProfile(root, { params }) {
     if (!user.is_me || !myCp) return '';
     if (!myCp.incoming.length && !myCp.outgoing.length) return '';
     const text = myCp.incoming.length ? `${myCp.incoming.length} CP teklifin var` : 'CP teklifin yanıt bekliyor';
-    return `<button class="cp-strip" data-cp="requests"><span>💍</span><b>${text}</b>${icon('chevron-right', 16)}</button>`;
+    return `<button class="pf-row" data-cp="requests"><span>💍 <b>${text}</b></span>${icon('chevron-right', 16)}</button>`;
   }
 
   async function renderCp() {
@@ -366,8 +320,7 @@ export async function renderProfile(root, { params }) {
     } catch {
       return;
     }
-    const html = `${cpRequestStrip()}${cpCardHtml()}`;
-    cpSlot.innerHTML = html ? `<section class="cp-section">${html}</section>` : '';
+    cpSlot.innerHTML = `${cpRequestStrip()}${cpRowHtml()}`;
   }
 
   function openCpRequests() {
@@ -415,7 +368,7 @@ export async function renderProfile(root, { params }) {
     const button = event.target.closest('[data-cp]');
     if (!button) return;
     const kind = button.dataset.cp;
-    if (kind === 'propose') { confirmPropose(); return; }
+    if (kind === 'card') { openCpCard(); return; }
     if (kind === 'requests') { openCpRequests(); return; }
     button.disabled = true;
     const partnerId = Number(button.dataset.partner);
@@ -468,14 +421,19 @@ export async function renderProfile(root, { params }) {
              <a href="#/settings" data-close>${icon('edit', 20)} Ayarlar</a>
              ${myCp?.active ? '<button data-menu="breakup">💔 CP\'yi sonlandır</button>' : ''}
              <button data-menu="logout" class="is-danger">${icon('logout', 20)} Çıkış yap</button>`
-          : `<button data-menu="block">${icon('lock', 20)} ${user.is_blocked ? 'Engeli kaldır' : 'Engelle'}</button>
+          : `${cpMenuItem()}
+             <button data-menu="block">${icon('lock', 20)} ${user.is_blocked ? 'Engeli kaldır' : 'Engelle'}</button>
              <button data-menu="report" class="is-danger">${icon('close', 20)} Şikâyet et</button>`}
       </div>`);
     sheet.el.addEventListener('click', async (event) => {
       const item = event.target.closest('[data-menu]');
       if (!item) return;
       sheet.close();
-      if (item.dataset.menu === 'breakup') {
+      if (item.dataset.menu === 'cp') {
+        confirmPropose();
+      } else if (item.dataset.menu === 'cp-cancel') {
+        await api.declineCouple(user.id).then(renderCp).catch((error) => toast(error.message, 'error'));
+      } else if (item.dataset.menu === 'breakup') {
         try {
           await api.breakUpCouple();
           toast('CP sonlandırıldı');
@@ -521,7 +479,7 @@ export async function renderProfile(root, { params }) {
         const frame = items.find((i) => i.kind === 'frame' && i.is_equipped);
         avatarEl.className = `profile-avatar ${frame ? frame.style : ''}`;
         toast(selected.is_equipped ? `${selected.name} çıkarıldı` : `${selected.name} takıldı`, 'success');
-        return showTab('showcase');
+        return showTab('about');
       } catch (error) {
         return toast(error.message, 'error');
       }

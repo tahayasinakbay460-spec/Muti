@@ -1,8 +1,8 @@
-// Batak masa motoru (PixiJS; okey/tavla/ludo ile aynı yöntem). Çuha masa, elimdeki kartlar (iki sıra yelpaze),
+// Batak masa motoru (PixiJS; okey/tavla/ludo ile aynı yöntem). Turkuaz masa, elimdeki kartlar (iki sıra yelpaze),
 // rakiplerin kart arkaları, ortadaki el (atılan dört kart). Kartlar kayarak gider: dağıtımda ortadan ele,
 // atılınca elden ya da rakibin yerinden ortaya, el bitince eli alanın tarafına toplanır.
 // Kural yok: hangi kartın atılabileceğini sunucu söyler (`legal`); motor çizer ve dokunuşu bildirir.
-import { RES, loadDeck, paintCardBack, paintCardFace, paintCardShadow, paintFelt, rankOf, suitOf } from './batak-textures.js';
+import { RES, loadDeck, paintCardBack, paintCardFace, paintCardShadow, paintTable, rankOf, suitOf } from './batak-textures.js';
 import { cardSounds } from './sound.js';
 
 const PIXI_URL = 'https://cdn.jsdelivr.net/npm/pixi.js@8.9.2/dist/pixi.min.mjs';
@@ -21,48 +21,54 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const sortHand = (hand) => [...hand].sort((a, b) => SUIT_ORDER.indexOf(suitOf(a)) - SUIT_ORDER.indexOf(suitOf(b)) || rankOf(a) - rankOf(b));
 
 // ── Ölçüler ────────────────────────────────────────────────────────────────
+// Yukarıdan aşağı: üst satır → karşıdaki oyuncu (çerçevenin üstünde) → masa → ben (çerçevenin altında) → elim → sohbet çubuğu
 export function batakLayout(W, H) {
-  const top = 46;
-  const cw = Math.round(clamp((W - 20) / 4.6, 52, 100));
+  const top = 52;
+  const bar = 58;
+  const cw = Math.round(clamp(Math.min((W - 20) / 4.6, H * 0.105), 52, 100));
   const ch = Math.round(cw * 1.45);
-  const rowB = H - 10 - ch / 2;               // öndeki (alt) sıra
+  const rowB = H - bar - 12 - ch / 2;         // öndeki (alt) sıra
   const rowA = rowB - ch * 0.52;              // arkadaki (üst) sıra
   const handTop = rowA - ch / 2;
-  const seatW = Math.min(104, W * 0.26);
-  const seatH = 84;
-  const mid = (top + seatH + 6 + handTop - 40) / 2 + 6;
-  const tw = Math.round(cw * 0.9);
-  const th = Math.round(tw * 1.45);
+  const av = H < 720 ? 48 : 56;               // oyuncu fotoğrafı
+  const rail = 11;
+  // Seçilen kart ch*0.28 yukarı kalkar: benim fotoğrafım ondan da yukarıda durur, yoksa karta dokunuş bana gider
+  const meY = handTop - ch * 0.28 - av / 2 - 4;
+  const table = { x: 44, y: top + av / 2 + 6, w: W - 88, rail };
+  table.h = meY - rail - table.y;
+  table.r = Math.min(table.w / 2, table.h / 2, 120);
+  const mid = table.y + table.h * 0.46;
+  // Kısa ekranda yandakiler biraz yukarı çıkar: ihale paneli (en fazla ~118 px) isimlerini kapatmasın
+  const sideY = Math.min(mid, meY - av - 14 - 118 - 40);
   const cx = W / 2;
   const seats = [
-    // ben (sol, elin üstünde). Seçilen kart ch*0.28 yukarı kalkar: kart, kalkan kartın üstüne binmesin
-    // (binerse karta dokunuş oyuncu kartına gider, kart atılamaz)
-    { x: 12, y: handTop - ch * 0.28 - 34 },
-    { x: W - 8 - seatW / 2, y: mid },                                // sağ
-    { x: W / 2, y: top + 6 + seatH / 2 },                            // üst
-    { x: 8 + seatW / 2, y: mid },                                    // sol
+    { x: cx, y: meY },
+    { x: W - 40, y: sideY },
+    { x: cx, y: top + av / 2 },
+    { x: 40, y: sideY },
   ];
+  const tw = Math.round(cw * 0.9);
+  const th = Math.round(tw * 1.45);
   const trick = [
-    { x: cx, y: mid + th * 0.4 },
-    { x: cx + tw * 0.78, y: mid },
-    { x: cx, y: mid - th * 0.4 },
-    { x: cx - tw * 0.78, y: mid },
+    { x: cx, y: mid + th * 0.36 + 8 },
+    { x: cx + tw * 0.66, y: mid + 8 },
+    { x: cx, y: mid - th * 0.36 + 8 },
+    { x: cx - tw * 0.66, y: mid + 8 },
   ];
-  // Rakiplerin kart arkaları: avatarın arkasından masanın ortasına doğru açılan küçük yelpaze
-  // (elde tutulan kartlar gibi). `rot` = yelpazenin baktığı yön (0 = yukarı; sağdaki rakip sola bakar)
-  const bw = Math.round(cw * 0.42);
+  // Rakiplerin kart arkaları: fotoğrafın arkasından masaya doğru açılan küçük yelpaze (0 = yukarı bakar)
+  const bw = Math.round(av * 0.56);
   const backs = [
     null,
-    { x: seats[1].x - 6, y: seats[1].y - 8, rot: -Math.PI / 2 },
-    { x: seats[2].x, y: seats[2].y + seatH / 2 + 22, rot: Math.PI },   // isim plakasının altından aşağı sarkar
-    { x: seats[3].x + 6, y: seats[3].y - 8, rot: Math.PI / 2 },
+    { x: seats[1].x - av * 0.12, y: sideY, rot: -Math.PI / 2 },
+    { x: cx, y: seats[2].y + av * 0.34, rot: Math.PI },
+    { x: seats[3].x + av * 0.12, y: sideY, rot: Math.PI / 2 },
   ];
-  return { W, H, top, cw, ch, rowA, rowB, handTop, seatW, seatH, mid, tw, th, cx, seats, trick, backs, bw };
+  return { W, H, top, bar, av, cw, ch, rowA, rowB, handTop, table, mid, tw, th, cx, seats, trick, backs, bw };
 }
 
 export async function createBatakBoard(callbacks) {
   // Kart resimleri masayla birlikte yüklenir; yavaş ağda en fazla 4 sn beklenir, sonra kodla çizilen kartlarla açılır
-  const [PIXI] = await Promise.all([loadPixi(), Promise.race([loadDeck(), wait(4000)])]);
+  const [PIXI] = await Promise.all([loadPixi(), Promise.race([Promise.all([loadDeck(), document.fonts?.load('40px "Lilita One"').catch(() => {})]), wait(4000)])]);
   const board = new BatakBoard(PIXI, callbacks);
   await board.init();
   return board;
@@ -103,6 +109,10 @@ class BatakBoard {
     this.handLayer.zIndex = 3;
     stage.addChild(this.felt, this.backsLayer, this.trickLayer, this.handLayer);
     stage.on('pointerdown', (e) => this.down(e));
+    stage.on('globalpointermove', (e) => this.move(e));
+    stage.on('pointerup', (e) => this.up(e));
+    stage.on('pointerupoutside', (e) => this.up(e));
+    stage.on('pointercancel', () => this.release());
     this.app.ticker.add((ticker) => this.tick(ticker.deltaMS));
     this.resize(360, 640);
   }
@@ -132,7 +142,7 @@ class BatakBoard {
     const old = this.tex;
     const make = (c) => Texture.from(c);
     this.tex = {
-      felt: make(paintFelt(W, H, { x: L.cx, y: L.mid })),
+      felt: make(paintTable(W, H, L.table)),
       faces: {},                                   // ihtiyaç oldukça çizilir
       back: make(paintCardBack(L.cw, L.ch)),
       shadow: make(paintCardShadow(L.cw, L.ch)),
@@ -206,6 +216,8 @@ class BatakBoard {
           for (const t of s.last_trick.cards) {
             if (!this.trickCards.some((x) => x.card === t.card)) await this.playIn(t.seat, t.card, fast);
           }
+          // Eli alan kart öne çıkar, diğerleri hafif kararır: kimin aldığı bir bakışta görülür
+          this.trickCards.forEach((t) => { t.won = t.seat === s.last_trick.winner; t.lost = !t.won; });
           await wait(fast ? 120 : SHOW_TRICK_MS);
           await this.collect(s.last_trick.winner, fast);
           this.shown.lastTrick = lastJson;
@@ -286,6 +298,7 @@ class BatakBoard {
       if (!h) return;
       h.z = spot.z;
       h.rot = spot.rot;
+      if (h.held) return;                        // parmakta ya da masaya bırakıldı, sunucunun cevabı bekleniyor
       if (animate && (Math.abs(h.x - spot.x) > 1 || Math.abs(h.y - spot.y) > 1)) {
         h.anim = { from: [h.x, h.y], to: [spot.x, spot.y], start: this.time, ms: 220 };
       } else if (!h.anim) {
@@ -395,7 +408,7 @@ class BatakBoard {
       const n = Math.min(counts[seat] || 0, 7);   // 13 kartın hepsi değil: yelpaze dolu görünsün yeter
       const spot = this.L.backs[rel];
       const bw = this.L.bw;
-      const spread = 0.16;
+      const spread = 0.17;
       for (let i = 0; i < n; i++) {
         const s = new Sprite(this.tex.back);
         s.anchor.set(0.5, 0.92);                  // kartın alt ucu etrafında döner: yelpaze
@@ -426,15 +439,15 @@ class BatakBoard {
         }
       }
       const ok = !choosing || legal.has(card);
-      const wantLift = choosing && ok ? (this.selected === card ? this.L.ch * 0.28 : this.L.ch * 0.08) : 0;
+      const wantLift = h.held ? 0 : choosing && ok ? (this.selected === card ? this.L.ch * 0.28 : this.L.ch * 0.08) : 0;
       h.lift += (wantLift - h.lift) * Math.min(1, dt / 70);
       h.sprite.position.set(x, y - h.lift);
       h.shadow.position.set(x + 2, y - h.lift + 4);
-      h.sprite.rotation = h.rot || 0;
-      h.shadow.rotation = h.rot || 0;
-      h.sprite.tint = ok ? 0xffffff : 0x8a8a8a;
-      h.sprite.zIndex = (h.z ?? 0) * 2 + 1 + (this.selected === card ? 500 : 0);
-      h.shadow.zIndex = (h.z ?? 0) * 2 + (this.selected === card ? 500 : 0);
+      h.sprite.rotation = h.held ? 0 : h.rot || 0;
+      h.shadow.rotation = h.sprite.rotation;
+      h.sprite.tint = ok ? 0xffffff : 0x7f99a8;
+      h.sprite.zIndex = (h.z ?? 0) * 2 + 1 + (h.held || this.selected === card ? 500 : 0);
+      h.shadow.zIndex = (h.z ?? 0) * 2 + (h.held || this.selected === card ? 500 : 0);
     });
     this.trickCards.forEach((t) => {
       let { x, y } = t;
@@ -450,6 +463,10 @@ class BatakBoard {
         if (t.anim.fade) alpha = 1 - k * 0.8;
         if (k >= 1 && !t.anim.fade) t.anim = null;
       }
+      t.pop = (t.pop || 0) + ((t.won ? 1 : 0) - (t.pop || 0)) * Math.min(1, dt / 90);
+      scale *= 1 + t.pop * 0.1;
+      t.sprite.tint = t.lost ? 0x9fb4bf : 0xffffff;
+      if (t.won) { t.sprite.zIndex = 99; t.shadow.zIndex = 98; }
       t.sprite.position.set(x, y);
       t.sprite.setSize(this.L.cw * scale, this.L.ch * scale);
       t.sprite.rotation = t.tilt;
@@ -475,20 +492,16 @@ class BatakBoard {
     return best;
   }
 
+  // Dokun: kart kalkar, ikinci dokunuş atar. Sürükle: masaya doğru bırakınca atılır, ele bırakınca geri döner.
   down(e) {
-    if (!this.model) return;
+    if (!this.model || this.drag) return;
     const p = e.global;
     const hit = this.hitCard(p);
     if (!hit) {
       // Seçili kart varken ortaya dokunmak da atar
       const L = this.L;
-      if (this.selected !== null && Math.abs(p.y - L.mid) < L.th && Math.abs(p.x - L.cx) < L.tw * 1.4) {
-        const card = this.selected;
-        this.selected = null;
-        this.cb.onCard?.(card);
-      } else {
-        this.selected = null;
-      }
+      if (this.selected !== null && Math.abs(p.y - L.mid) < L.th && Math.abs(p.x - L.cx) < L.tw * 1.4) this.throwCard(this.selected);
+      else this.selected = null;
       return;
     }
     const legal = new Set(this.cb.legal?.() || []);
@@ -496,12 +509,50 @@ class BatakBoard {
       this.cb.onBlocked?.(hit.card);
       return;
     }
-    if (this.selected === hit.card) {
-      this.selected = null;
-      this.cb.onCard?.(hit.card);
+    this.drag = { h: hit, id: e.pointerId, x: p.x, y: p.y, dx: p.x - hit.x, dy: p.y - (hit.y - hit.lift), moved: false };
+  }
+
+  move(e) {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.id) return;
+    if (this.handCards.get(d.h.card) !== d.h) { this.drag = null; return; }   // el bu arada değişti
+    const p = e.global;
+    if (!d.moved && Math.hypot(p.x - d.x, p.y - d.y) < 9) return;
+    d.moved = true;
+    d.h.held = true;
+    d.h.lift = 0;
+    d.h.anim = null;
+    d.h.x = p.x - d.dx;
+    d.h.y = p.y - d.dy;
+  }
+
+  up(e) {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.id) return;
+    this.drag = null;
+    if (this.handCards.get(d.h.card) !== d.h) return;
+    const { card } = d.h;
+    if (d.moved) {
+      const legal = new Set(this.cb.legal?.() || []);      // sürüklerken sıra / süre değişmiş olabilir
+      if (d.h.y < this.L.handTop && legal.has(card)) this.throwCard(card);
+      else this.release();
+    } else if (this.selected === card) {
+      this.throwCard(card);
     } else {
-      this.selected = hit.card;
+      this.selected = card;
       cardSounds.deal();
     }
+  }
+
+  throwCard(card) {
+    this.selected = null;
+    this.cb.onCard?.(card);
+  }
+
+  // Parmaktaki / bekleyen kart ele döner (sunucu kabul etmediyse de çağrılır)
+  release() {
+    this.drag = null;
+    this.handCards.forEach((h) => { h.held = false; });
+    if (this.model) this.layoutHand();
   }
 }

@@ -8,13 +8,12 @@
 import { esc, avatarImg, icon, toast } from '../ui.js';
 import { BALL_COLORS, createBilliardsBoard } from './billiards-board.js';
 import { playTick, playTurn, useSounds, unlock } from './sound.js';
-import { BUBBLE_MS, kitClick, setHtml, cornerTop, bottomBar, settingsButton } from './table-kit.js';
+import { LOW_SECONDS, clockHtml, paintClocks, BUBBLE_MS, kitClick, setHtml, cornerTop, bottomBar, settingsButton } from './table-kit.js';
 
 const SOLIDS = [1, 2, 3, 4, 5, 6, 7];
 const STRIPES = [9, 10, 11, 12, 13, 14, 15];
 const GROUP_NAME = { solid: 'düz', stripe: 'çizgili' };
 const FINE = 0.0011;              // cetvel: bir piksel kaydırma = bu kadar radyan (~0,06°)
-const LOW_SECONDS = 8;
 
 let ctx = null;
 let tableEl = null;
@@ -65,7 +64,7 @@ function playerColumn(seat, side) {
     <div class="bi-side is-${side} ${active ? 'is-turn' : ''}" style="width:${L.col}px;top:${L.outer.y + 4}px" data-seat="${seat}">
       <button class="bi-avatar" data-player="${seat}" aria-label="${esc(p.display_name)} profili">
         ${avatarImg(p, 'avatar-sm')}
-        <span class="bi-clock" data-clock="${seat}" hidden><b></b></span>
+        ${clockHtml(seat)}
         ${inVoice ? '<em class="okx-mic">🎙</em>' : ''}
       </button>
       <b class="bi-name">${esc(isMe ? 'Sen' : p.is_bot ? 'Bot' : p.display_name)}</b>
@@ -118,24 +117,12 @@ function announce(kind, title, text = '') {
 function paintClock() {
   if (!match || !layerEl) return;
   const show = match.status === 'playing' && match.deadline && !busy() && !board?.strike;
-  const left = show ? clampSeconds((new Date(match.deadline) - Date.now()) / 1000) : 0;
-  layerEl.querySelectorAll('[data-clock]').forEach((el) => {
-    const on = Boolean(show) && Number(el.dataset.clock) === match.state.turn;
-    if (el.hidden === on) el.hidden = !on;
-    if (!on) return;
-    el.style.setProperty('--left', (left / match.move_seconds).toFixed(4));
-    el.classList.toggle('is-mid', left <= match.move_seconds / 2 && left > LOW_SECONDS);
-    el.classList.toggle('is-low', left <= LOW_SECONDS);
-    const text = String(Math.ceil(left));
-    if (el.firstElementChild.textContent !== text) el.firstElementChild.textContent = text;
-  });
+  const left = paintClocks(layerEl, match, show);
   if (show && myTurnOf(match) && left > 0 && left <= LOW_SECONDS && Math.ceil(left) !== lastTick) {
     lastTick = Math.ceil(left);
     playTick();
   }
 }
-
-const clampSeconds = (v) => Math.max(0, Math.min(match.move_seconds, v));
 
 // ── Tuşlar: güç, cetvel, falso ───────────────────────────────────────────────
 function buildControls() {
