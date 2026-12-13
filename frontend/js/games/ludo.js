@@ -21,6 +21,7 @@ let L = null;
 let match = null;
 let wasMyTurn = false;
 let tickTimer = null;
+let seenTimeout = null;          // süre dolma uyarısı bir kez çıksın
 let sentFor = null;              // aynı tur için iki kez göndermeyelim
 const bubbles = {};
 
@@ -48,6 +49,10 @@ function paint() {
   paintLayer();
   if (myTurn() && !wasMyTurn && match.status === 'playing') playTurn();
   wasMyTurn = myTurn();
+  const last = match.state.last;
+  const late = last?.timeout ? match.state.turn_no : null;
+  if (late !== null && late !== seenTimeout && last.seat === match.me) toast('Süren doldu, sıra geçti');
+  seenTimeout = late;
 }
 
 function paintLayer() {
@@ -77,7 +82,7 @@ function paintLayer() {
 }
 
 function statusText(m) {
-  if (m.status !== 'playing') return '';
+  if (m.status !== 'playing' || !board) return '';      // tahta yüklenmeden "zara dokun" deme: dokunuş boşa gider
   const s = m.state;
   const color = `<i class="lu-dot" style="background:${COLOR_CSS[s.colors[m.me]]}"></i>`;
   // Zar dönerken sonucu yazmayalım: sayıyı zar göstersin (animasyon bitince onSettled yeniden yazar)
@@ -88,7 +93,7 @@ function statusText(m) {
   }
   if (rolling) return '&nbsp;';
   if (s.phase === 'roll') return `${color}<b>Sıra sende!</b> Zara dokun ${s.sixes ? `(${s.sixes}. altı)` : ''}`;
-  return `${color}<b>${s.dice}</b> geldi. Parlayan taşlardan birini seç.`;
+  return `${color}<b>${s.dice}</b> geldi. ${s.legal.length > 1 ? 'Parlayan taşlardan birini seç.' : 'Parlayan taşına dokun, yürüsün.'}`;
 }
 
 // ── Hamleler ────────────────────────────────────────────────────────────────

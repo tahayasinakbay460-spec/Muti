@@ -18,10 +18,10 @@ const loadPixi = () => (pixiLoading ||= import(PIXI_URL));
 
 export const TABLE = { w: 2540, h: 1270, r: 37 };
 const HOLES = [[-14, -14], [1270, -44], [2554, -14], [-14, 1284], [1270, 1314], [2554, 1284]];
-const LOCAL_STRIKE_MS = 80;          // bırakınca isteka beyaza bu sürede ilerler (sunucu cevabını beklemeden)
-const LEAD = { turn: 420, pull: 360, strike: 90 };      // rakibin vuruşu: isteka döner, geri çekilir, vurur (ms)
+const LOCAL_STRIKE_MS = 55;          // bırakınca isteka beyaza bu sürede ilerler (sunucu cevabını beklemeden)
+const LEAD = { turn: 300, pull: 240, strike: 60 };      // rakibin vuruşu: isteka döner, geri çekilir, vurur (ms)
 const DROP_MS = 260;                 // cebe düşme
-const AIM_DRAG = 0.75;               // masada sürükleyerek nişan: parmağın döndüğü açının bu kadarı
+const AIM_DRAG = 0.9;                // masada sürükleyerek nişan: parmağın döndüğü açının bu kadarı
 const AIM_SEND_MS = 90;              // nişanım rakibe en sık bu aralıkla gider
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -213,6 +213,7 @@ class BilliardsBoard {
     stage.on('pointerup', (e) => this.up(e));
     stage.on('pointerupoutside', () => { this.press = null; });
     this.app.ticker.add((ticker) => this.tick(ticker.deltaMS));
+    await document.fonts?.load?.('40px "Lilita One"').catch(() => {});      // çuhadaki yazı için
     this.balls = createBallMeshes(this.P);
     this.balls.forEach((b) => { b.spin = facing(); b.uniforms.uSpin = b.spin; this.ballLayer.addChild(b.mesh); });
     this.ballShadows = this.balls.map(() => {

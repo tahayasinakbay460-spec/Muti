@@ -41,7 +41,9 @@ def test_piece_leaves_home_only_with_six():
     assert state["turn"] == 1 and state["pieces"][0] == [-1] * 4          # oynanacak taş yok: sıra geçti
     state = board()
     engine.apply(state, 0, "roll", Dice(6))
-    # Dört taş da evde: hepsi aynı sonuç, sunucu kendisi çıkarır; 6 attığı için yine atar
+    # Sunucu taşı kendisi oynatmaz: oyuncu seçer; 6 attığı için yine atar
+    assert state["phase"] == "move" and state["pieces"][0] == [-1] * 4
+    engine.apply(state, 0, {"piece": 2})
     assert state["pieces"][0].count(0) == 1 and state["turn"] == 0 and state["phase"] == "roll"
 
 
@@ -91,7 +93,9 @@ def test_exact_roll_to_finish_and_extra_turn():
 def test_last_piece_home_wins():
     state = board()
     state["pieces"][0] = [53, FINISH, FINISH, FINISH]
-    outcome = engine.apply(state, 0, "roll", Dice(3))                     # tek seçenek: kendisi oynar
+    assert not engine.apply(state, 0, "roll", Dice(3)).finished           # tek taş kalsa da oyuncu oynatır
+    assert state["phase"] == "move" and state["pieces"][0][0] == 53
+    outcome = engine.apply(state, 0, {"piece": 0})
     assert outcome.finished and outcome.winner == 0
     assert state["result"]["winner"] == 0
 
@@ -116,9 +120,14 @@ def test_duo_table_uses_opposite_colors():
     assert state["turn"] == 0
 
 
-def test_timeout_plays_for_player_then_marks_away():
+def test_timeout_only_passes_turn_then_marks_away():
     state = board()
-    for _ in range(3):
+    state["pieces"][0] = [5, 10, -1, -1]
+    engine.apply(state, 0, "roll", Dice(4))
+    engine.on_timeout(state)
+    assert state["pieces"][0] == [5, 10, -1, -1] and state["turn"] == 1 and state["phase"] == "roll"
+    assert engine.abandoned(state) == []
+    for _ in range(2):
         state["turn"] = 0
         state["phase"] = "roll"
         engine.on_timeout(state)

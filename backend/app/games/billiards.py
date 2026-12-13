@@ -31,7 +31,7 @@ SOLIDS = set(range(1, 8))
 STRIPES = set(range(9, 16))
 HEAD_X = W / 4                       # başlangıç çizgisi (açılışta beyaz bunun solunda)
 FOOT = (W * 3 / 4, H / 2)            # üçgenin tepesi
-AIM_SECONDS = 1.6                    # rakibin istekasının dönüp vurması ekranda bu kadar sürer
+AIM_SECONDS = 1.1                    # rakibin istekasının dönüp vurması ekranda bu kadar sürer
 BOT_NOISE = {"easy": 2.4, "normal": 1.0, "hard": 0.35}     # bot nişan sapması (derece)
 
 
@@ -169,9 +169,9 @@ class Billiards(GameEngine):
         if 0 in pocketed:
             foul = "Beyaz top cebe girdi"
         elif sim["first_hit"] is None:
-            foul = "Hiçbir topa değmedin"
+            foul = "Beyaz hiçbir topa değmedi"
         elif not was_break and sim["first_hit"] not in legal:
-            foul = "Önce 8'e değdin" if sim["first_hit"] == 8 else "Önce kendi grubundan bir topa değmelisin"
+            foul = "Beyaz önce 8'e değdi" if sim["first_hit"] == 8 else "Beyaz önce yanlış gruptan topa değdi"
         elif not was_break and not objects and not sim["rail_after"]:
             foul = "Vuruştan sonra hiçbir top banda gitmedi"
         state["shot_no"] += 1
@@ -187,7 +187,7 @@ class Billiards(GameEngine):
             objects = [b for b in objects if b != 8]
         elif 8 in pocketed:
             if foul or not cleared_before:
-                why = foul or "8'i grubunu bitirmeden soktun"
+                why = foul or "Grup bitmeden sokuldu"
                 outcome = self._finish(state, other, f"{why}: 8 cebe girdi")
             else:
                 outcome = self._finish(state, seat, "8'i soktu")
@@ -249,7 +249,7 @@ class Billiards(GameEngine):
 
     def bot_pace(self, state: dict) -> float:
         # Maç yöneticisinin düşünme süresi (ortalama ~1.25 sn) × bu çarpan: toplar durana kadar bekle
-        return (self.extra_seconds(state) + 1.5) / 1.25
+        return (self.extra_seconds(state) + 0.8) / 1.25
 
     # ── Bot ─────────────────────────────────────────────────────────────────
     def bot_move(self, state: dict, seat: int, rng: random.Random) -> dict:

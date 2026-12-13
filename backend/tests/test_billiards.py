@@ -91,7 +91,7 @@ def test_wrong_ball_first_is_foul():
 def test_no_contact_is_foul():
     state = state_with(table(b0=(600, 635), b1=(1800, 300)))
     engine.apply(state, 0, {"angle": math.pi / 2, "power": 0.05})
-    assert state["shot"]["foul"] == "Hiçbir topa değmedin"
+    assert state["shot"]["foul"] == "Beyaz hiçbir topa değmedi"
 
 
 def test_early_eight_loses_and_eight_after_group_wins():
@@ -129,9 +129,9 @@ def test_break_placement_must_be_behind_head_string():
 def test_spin_follow_and_draw():
     """Düz vuruşta beyaz: üst falsoyla topun peşinden gider, alt falsoyla geri döner."""
     balls = table(b0=(800, 635), b1=(1100, 635))
-    follow = simulate(balls, 2500, 0.0, (0, 1))["balls"][0][0]
-    stun = simulate(balls, 2500, 0.0, (0, 0))["balls"][0][0]
-    draw = simulate(balls, 2500, 0.0, (0, -1))["balls"][0][0]
+    follow = simulate(balls, 3800, 0.0, (0, 1))["balls"][0][0]
+    stun = simulate(balls, 3800, 0.0, (0, 0))["balls"][0][0]
+    draw = simulate(balls, 3800, 0.0, (0, -1))["balls"][0][0]
     assert draw < 700 < stun < follow
 
 

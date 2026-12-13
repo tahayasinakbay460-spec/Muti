@@ -18,8 +18,8 @@ KURALLAR:
   - Güvenli kareler (her rengin çıkış karesi + çıkıştan 8 ileri yıldızlı kare) üzerinde yeme olmaz.
   - Bitişe tam sayıyla girilir (56'yı aşan zarla o taş oynanmaz). Taşı bitiren bir kez daha atar.
   - Dört taşını ilk bitiren kazanır (tek kazanan).
-  - Oynanabilecek taş yoksa sıra kendiliğinden geçer; oynanabilecek bütün seçenekler aynı sonuca
-    çıkıyorsa (ör. evdeki dört taştan biri) ya da tek seçenek varsa sunucu kendisi oynar.
+  - Oynanabilecek taş yoksa sıra kendiliğinden geçer. Oynanabilecek tek taş olsa bile sunucu kendisi
+    oynatmaz: taşı her zaman oyuncu oynatır. Süre dolarsa yalnızca sıra geçer.
 """
 import random
 
@@ -57,7 +57,7 @@ class Ludo(GameEngine):
     name = "ludo"
     title = "Ludo"
     players = 4
-    move_seconds = 15
+    move_seconds = 20
     options = {"duo": False}           # True: iki kişilik masa (karşılıklı iki renk)
 
     def seats(self, options: dict) -> int:
@@ -162,8 +162,7 @@ class Ludo(GameEngine):
                 state["last"] = {"seat": seat, "die": die, "piece": None, "burned": True}
                 self._next_turn(state)
                 return CONTINUE
-        options = self._distinct(state, seat, self.legal(state, seat, die))
-        if not options:
+        if not self.legal(state, seat, die):
             state["last"] = {"seat": seat, "die": die, "piece": None, "no_move": True}
             self._event(state, seat, "pass", die=die)
             if die == 6:
@@ -171,15 +170,12 @@ class Ludo(GameEngine):
             else:
                 self._next_turn(state)
             return CONTINUE
-        if len(options) == 1:
-            # Tek seçenek: beklemeden oynanır (dokunmaya gerek yok)
-            return self._move(state, seat, options[0], auto=True)
         state["phase"] = "move"
         state["last"] = {"seat": seat, "die": die, "piece": None, "pending": True}
         state["turn_no"] += 1
         return CONTINUE
 
-    def _move(self, state: dict, seat: int, piece: int, auto: bool = False) -> Outcome:
+    def _move(self, state: dict, seat: int, piece: int) -> Outcome:
         die = state["dice"]
         start = state["pieces"][seat][piece]
         target = target_of(start, die)
@@ -188,7 +184,7 @@ class Ludo(GameEngine):
             state["pieces"][other][i] = -1
         state["pieces"][seat][piece] = target
         state["last"] = {"seat": seat, "die": die, "piece": piece, "from": start, "to": target,
-                         "captured": victims, "forced": auto}
+                         "captured": victims}
         self._event(state, seat, "move", piece=piece, frm=start, to=target)
         if victims:
             self._event(state, seat, "capture", victims=victims)
@@ -206,21 +202,16 @@ class Ludo(GameEngine):
 
     # ── Süre ─────────────────────────────────────────────────────────────
     def on_timeout(self, state: dict) -> Outcome:
-        """Süre doldu: tur oyuncunun yerine oynanır (zar atılır, en iyi taş oynatılır). Üst üste
-        MAX_IDLE_TURNS kez olursa oyuncu `away` olur; maç yöneticisi yerine bot oturtur."""
+        """Süre doldu: sıra geçer. Oyuncunun yerine ne zar atılır ne taş oynatılır (kullanıcı kararı,
+        2026-12-13). Üst üste MAX_IDLE_TURNS kez olursa oyuncu `away` olur; maç yöneticisi yerine bot oturtur."""
         seat = state["turn"]
-        idle = state["idle"][seat] + 1
-        outcome = self.apply(state, seat, self.bot_move(state, seat, SECURE_RNG, level="normal"), SECURE_RNG)
-        if not outcome.finished and state["turn"] == seat and state["phase"] == "move":
-            # Zar atıldı ve seçim gerekiyor: taşı da oyuncunun yerine oynat
-            outcome = self.apply(state, seat, self.bot_move(state, seat, SECURE_RNG, level="normal"), SECURE_RNG)
-        if state["last"]:
-            state["last"]["auto"] = True
-        if not outcome.finished:
-            state["idle"][seat] = idle
-            if idle >= MAX_IDLE_TURNS and seat not in state["away"]:
-                state["away"] = [*state["away"], seat]
-        return outcome
+        state["last"] = {"seat": seat, "die": state["dice"], "piece": None, "timeout": True}
+        self._event(state, seat, "timeout")
+        state["idle"][seat] += 1
+        if state["idle"][seat] >= MAX_IDLE_TURNS and seat not in state["away"]:
+            state["away"] = [*state["away"], seat]
+        self._next_turn(state)
+        return CONTINUE
 
     def abandoned(self, state: dict) -> list[int]:
         return list(state.get("away", []))

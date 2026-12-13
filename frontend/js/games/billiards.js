@@ -152,7 +152,7 @@ function buildControls() {
   const power = controlsEl.querySelector('.bi-power');
   let pull = null;
   const setPower = (value) => {
-    board?.setPower(value ** 1.25);                            // başta yavaş artar: hafif vuruş kolay ayarlanır
+    board?.setPower(value ** 1.1);                             // başta biraz yavaş artar: hafif vuruş kolay ayarlanır
     power.style.setProperty('--p', value.toFixed(3));
     power.setAttribute('aria-valuenow', Math.round(value * 100));
   };

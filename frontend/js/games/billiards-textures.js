@@ -1,4 +1,4 @@
-// Bilardo dokuları: masa (deri çerçeve, altın şerit, turkuaz çuha, bantlar, cepler), isteka, numara atlası ve
+// Bilardo dokuları: masa (cilalı çerçeve, ışıklı turkuaz şerit, çuhada MUTI yazısı, bantlar, cepler), isteka, numara atlası ve
 // topları gerçek küre gibi döndüren gölgelendirici (shader). Resim dosyası yok, hepsi kodla çizilir.
 //
 // TOPLAR NEDEN SHADER? Düz resim döndürülürse top "kayan pul" gibi görünür. Burada her pikselin kürenin
@@ -58,29 +58,14 @@ export function paintTable(W, H, T, rail, k, headX) {
   g.fillStyle = '#0c1114';
   g.fill();
   g.restore();
-  // Siyah deri çerçeve
+  // Cilalı gece mavisi çerçeve
   g.save();
   roundRect(g, ox, oy, ow, oh, radius);
   g.clip();
-  const leather = g.createLinearGradient(ox, 0, ox + ow, 0);
-  leather.addColorStop(0, '#2b3438');
-  leather.addColorStop(0.06, '#161c1f');
-  leather.addColorStop(0.5, '#20282b');
-  leather.addColorStop(0.94, '#161c1f');
-  leather.addColorStop(1, '#2b3438');
-  g.fillStyle = leather;
+  const lacquer = g.createLinearGradient(ox, oy, ox + ow, oy + oh);
+  [[0, '#1d5573'], [0.18, '#0d2f47'], [0.45, '#123f5b'], [0.6, '#0a2639'], [0.85, '#10374f'], [1, '#1a4d69']].forEach(([at, c2]) => lacquer.addColorStop(at, c2));
+  g.fillStyle = lacquer;
   g.fillRect(ox, oy, ow, oh);
-  // Deri gözenekleri
-  const grains = Math.round((ow * oh) / 22);
-  for (let i = 0; i < grains; i++) {
-    const x = ox + Math.random() * ow;
-    const y = oy + Math.random() * oh;
-    if (x > T.x && x < T.x + T.w && y > T.y && y < T.y + T.h) continue;
-    g.fillStyle = i % 2 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.3)';
-    g.beginPath();
-    g.ellipse(x, y, 0.5 + Math.random() * 0.9, 0.4 + Math.random() * 0.5, Math.random() * 3, 0, 7);
-    g.fill();
-  }
   g.restore();
   g.lineWidth = 1.2;
   g.strokeStyle = 'rgba(190, 245, 250, 0.28)';
@@ -99,6 +84,18 @@ export function paintTable(W, H, T, rail, k, headX) {
     g.fillStyle = i % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(0,30,40,0.06)';
     g.fillRect(T.x + Math.random() * T.w, T.y + Math.random() * T.h, 0.8, 0.8);
   }
+  // Çuhaya işlenmiş yazımız
+  g.save();
+  g.translate(T.x + T.w / 2, T.y + T.h * 0.53);
+  g.font = `${Math.round(T.w * 0.27)}px "Lilita One", sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(0, 50, 66, 0.17)';
+  g.fillText('MUTI', 0, 0);
+  g.strokeStyle = 'rgba(210, 255, 255, 0.12)';
+  g.lineWidth = 1;
+  g.strokeText('MUTI', 0, 0);
+  g.restore();
   // Başlangıç çizgisi ve üçgen noktası
   const hy = T.y + T.h - headX * k;
   const line = g.createLinearGradient(T.x, 0, T.x + T.w, 0);
@@ -112,7 +109,7 @@ export function paintTable(W, H, T, rail, k, headX) {
   g.arc(T.x + T.w / 2, T.y + T.h * 0.25, 1.8, 0, 7);
   g.fill();
 
-  // Cepler: önce deri/metal yuva, sonra delik
+  // Cepler: önce metal yuva, sonra delik
   const side = T.h / 2;
   const cj = CORNER_JAW * k;
   const sj = SIDE_JAW * k;
@@ -181,12 +178,12 @@ export function paintTable(W, H, T, rail, k, headX) {
     cushion([[x + s * d, mid + sj - tight], [x + s * d, bot - cj + slant], [x, bot - cj], [x, mid + sj]], x + s * d, 0, x, 0);
   });
 
-  // Altın şeritler (cep yuvasıyla derinin birleştiği yer) ve dikişler
-  const gold = g.createLinearGradient(ox, oy, ox + ow, oy + oh);
-  gold.addColorStop(0, '#ffe9a6');
-  gold.addColorStop(0.5, '#c8922e');
-  gold.addColorStop(1, '#ffe08a');
-  g.strokeStyle = gold;
+  // Gümüş-turkuaz şeritler (cep yuvasıyla çerçevenin birleştiği yer)
+  const metal = g.createLinearGradient(ox, oy, ox + ow, oy + oh);
+  metal.addColorStop(0, '#e8ffff');
+  metal.addColorStop(0.5, '#4fb6c4');
+  metal.addColorStop(1, '#c9f6f8');
+  g.strokeStyle = metal;
   g.lineCap = 'round';
   g.lineWidth = Math.max(1.4, rail * 0.07);
   const strip = (x0, y0, x1, y1) => {
@@ -203,18 +200,20 @@ export function paintTable(W, H, T, rail, k, headX) {
     });
     [-1, 1].forEach((v) => strip(x - s * rail * 0.94, mid + v * (sj + rail * 0.3), x - s * rail * 0.5, mid + v * (sj + rail * 0.18)));
   });
-  g.lineCap = 'butt';
-  g.setLineDash([3, 2.4]);
-  g.lineWidth = 0.9;
-  g.strokeStyle = 'rgba(225, 240, 240, 0.3)';
-  const stitch = rail * 0.16;
-  strip(L + a + 4, oy + stitch, Rr - a - 4, oy + stitch);
-  strip(L + a + 4, oy + oh - stitch, Rr - a - 4, oy + oh - stitch);
-  [ox + stitch, ox + ow - stitch].forEach((x) => {
+  // Işıklı turkuaz şerit: çerçevenin dış kenarı boyunca
+  g.save();
+  g.lineWidth = Math.max(1.2, rail * 0.06);
+  g.strokeStyle = '#5ff4f0';
+  g.shadowColor = '#25d9dc';
+  g.shadowBlur = rail * 0.4 * RES;
+  const neon = rail * 0.13;
+  strip(L + a + 4, oy + neon, Rr - a - 4, oy + neon);
+  strip(L + a + 4, oy + oh - neon, Rr - a - 4, oy + oh - neon);
+  [ox + neon, ox + ow - neon].forEach((x) => {
     strip(x, top + a + 4, x, mid - sj - rail * 0.45);
     strip(x, mid + sj + rail * 0.45, x, bot - a - 4);
   });
-  g.setLineDash([]);
+  g.restore();
   // İnci işaretler: nişan için ölçü noktaları
   const pearl = (x, y) => {
     const r = Math.max(1.7, rail * 0.085);

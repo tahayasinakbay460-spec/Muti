@@ -4,6 +4,7 @@ export const GAME_RULES = {
   ludo: [
     'Evdeki taş yalnızca 6 ile çıkar. 6 atan bir kez daha atar; üst üste üçüncü 6 yanar.',
     'Rakibin taşının üstüne tam gelirsen onu evine yollar, bir kez daha atarsın.',
+    'Zarı sen atar, taşını sen oynatırsın. 20 saniyede oynamazsan sıra geçer.',
     'Yıldızlı kareler ve renkli çıkış kareleri güvenlidir: orada taş yenmez.',
     'Bitişe tam sayıyla girilir. Dört taşını ilk bitiren kazanır.',
   ],

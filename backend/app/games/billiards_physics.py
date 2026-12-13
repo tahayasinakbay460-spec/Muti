@@ -9,6 +9,9 @@ yalnızca oynatır.
 BİRİMLER: milimetre ve saniye. Oyun alanı 2540 × 1270 mm (9 ft masa). Top yarıçapı gerçekte 28.5 mm;
 telefonda rahat görülsün diye 37 mm (cepler de aynı oranda büyük). Koordinat: sol üst köşe (0, 0), x sağa, y aşağı.
 
+TEMPO: Hızlar ve sürtünmeler gerçeğin yaklaşık 1,4 / 2 katıdır. Gerçek masa küçük ekranda ağır çekim gibi
+görünüyordu; ikisi birlikte artınca toplar aynı yolu gider ama daha çabuk. Son sürünme de kısa kesilir (`STOP`).
+
 MODEL (2026-12-13'te yenilendi; gerçek topun davranışı):
 - KAYMA → YUVARLANMA: İstekayla tam ortadan vurulan top önce çuhada kayar, sürtünme onu döndürür, dönüşü
   hızına yetişince yuvarlanmaya başlar. `roll` = topun dönüşünün karşılık geldiği hız. `roll` ile hız aynıysa
@@ -27,13 +30,13 @@ W, H = 2540.0, 1270.0
 R = 37.0
 FPS = 30
 MAX_SECONDS = 16.0
-MIN_SPEED, MAX_SPEED = 260.0, 9000.0     # vuruş gücü 0 → 1 (mm/sn)
+MIN_SPEED, MAX_SPEED = 420.0, 12500.0     # vuruş gücü 0 → 1 (mm/sn)
 
-SLIDE = 2300.0         # kayma sürtünmesi (mm/sn²)
-ROLL = 150.0           # yuvarlanırken sabit yavaşlama (mm/sn²)
-DRAG = 0.34            # yuvarlanırken hızla orantılı yavaşlama (1/sn)
-SIDE_DECAY = 900.0     # yan falsonun çuhada sönmesi (mm/sn²)
-STOP = 7.0             # bunun altındaki hız = durdu
+SLIDE = 4600.0         # kayma sürtünmesi (mm/sn²)
+ROLL = 300.0           # yuvarlanırken sabit yavaşlama (mm/sn²)
+DRAG = 0.42            # yuvarlanırken hızla orantılı yavaşlama (1/sn)
+SIDE_DECAY = 1700.0     # yan falsonun çuhada sönmesi (mm/sn²)
+STOP = 22.0             # bunun altındaki hız = durdu
 E_BALL = 0.95          # top-top esneklik
 E_RAIL = 0.80          # bant esneklik
 RAIL_GRIP = 0.16       # bandın sürtünmesi (yan falsoyu yola çeviren)
