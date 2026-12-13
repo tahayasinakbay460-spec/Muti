@@ -533,6 +533,18 @@ class PlayManager:
         for uid in receivers:
             await self._send(uid, events.PLAY_CHAT, {"match_id": match.match_id, "message": message})
 
+    async def aim(self, user_id: int, aim: events.PlayAimIn) -> None:
+        """Sırası olanın nişanını masadaki diğer gerçek oyunculara iletir (kaydedilmez, kuralı etkilemez)."""
+        match = self.matches.get(self.user_match.get(user_id, ""))
+        if match is None or match.status != "playing" or not match.engine.shares_aim:
+            return
+        seat = match.seat_of(user_id)
+        if seat is None or seat not in match.engine.to_move(match.state):
+            return
+        for uid in match.humans():
+            if uid != user_id:
+                await self._send(uid, events.PLAY_AIM, {"match_id": match.match_id, "seat": seat, **aim.model_dump()})
+
     def on_disconnect(self, user_id: int) -> None:
         """Kişinin son bağlantısı koptu: sıradan çıkar (maç sürer; oynamazsa süre kuralı işler)."""
         if not user_hub.is_connected(user_id):

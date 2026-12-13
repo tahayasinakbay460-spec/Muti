@@ -1,3 +1,31 @@
+# Plan: Oyunları güzelleştirme (2026-12-13)
+
+1. Bütün oyunların giriş ekranı: turkuaz-siyah tema, 3D görsel, kabartmalı tuşlar (yapıldı, yerelde).
+2. Ludo masası: yeni tahta, akıcı hareket, 3D zar (yapıldı, yerelde).
+3. Okey: masa kalır, küçük değişiklikler (kullanıcıyla konuşulacak).
+4. Bilardo: dik masa, yeni fizik, süre sayacı, kalan toplar, güç kutusu (yapıldı, yerelde).
+   Diğer masalar sırayla: Tavla, Batak, Kelime, Dört Bağla, Taş-Kağıt-Makas.
+5. Karar bekleyen: bahis, özel masa (Oluştur / Ara).
+
+---
+
+# Plan: Profil sekmesi → "Ben" sayfası (2026-12-09)
+
+Kullanıcı kararları: alt çubuktaki Profil'e basınca vitrin profil değil, sesli sohbet uygulamalarındaki gibi düzenli bir "Ben" sayfası açılsın. Başkasının profili (`#/profile/:id`) olduğu gibi kalır. Kendi sayfamda seviye / ülke / yaş / "kaç gündür Muti'de" / biyografi GEREKSİZ (kullanıcı ekran görüntüsüyle söyledi). Coin/elmas büyük kartları yok (kullanıcı: tekrar etmesin). Üst: renkli kart. Menü: 4'lü 3D ikon ızgarası. Ekler: VIP afişi, günlük giriş hatırlatıcı, CP mini kartı.
+
+Yeni ekran `frontend/js/screens/me.js`, `#/profile` (sekme) bunu açar; `#/profile/:id` (kendi id'm dahil) bugünkü profil.
+1. **Üst kart** (turkuaz-lacivert degrade): avatar (çerçevesiyle), ad + onay işareti, `ID 102938` kopyala; sağda "Profilim ›" → `#/profile/<id>` (herkesin gördüğü). Sağ üstte ⚙ Ayarlar.
+2. **Sayılar** tek sırada: Takip · Takipçi · Ziyaretçi · Arkadaş (dokununca ilgili liste).
+3. **Günlük giriş şeridi** yalnızca bugünkü ödül alınmadıysa: "🎁 Bugünün ödülü: 30 coin · Al".
+4. **VIP afişi** (altın): VIP'sen "VIP 3 · bir sonrakine 1.240 puan" + çubuk; değilsen "VIP ol · ayrıcalıkları gör".
+5. **CP mini satırı** yalnızca CP varsa: iki küçük avatar + kalp, "Ada ile 11 gündür · CP Lv.5" ›; teklif varsa "💍 1 CP teklifi".
+6. **Menü ızgarası** (4 sütun, 3D ikon + ad, gerekiyorsa küçük sayı): Cüzdan (bakiye küçük yazı) · Mağaza · Görevler · Yayın odam · Ajans · Sıralama · Etkinlikler · Anılarım (+ yayıncıysa / bayi ise ilgili kutu).
+7. **Alt satırlar**: Ayarlar · Yönetim paneli (personelse) · Çıkış.
+
+Eksik 3D ikonlar aynı kaynaktan (3dicons CC0). Doğrulama: e2e (Ben sayfası öğeleri, "Profilim" geçişi), frontend testleri, ekran görüntüsü → onay → yayın (ayrı onayla).
+
+---
+
 # Plan: Profil + CP, Anılar, Mesajlar arayüzü (2026-12-09)
 
 Kullanıcı kararları: profilde avatar solda kalsın; Hediye duvarı, Kozmetik vitrini, Şu an odada, Rozetler olsun ama göze sokulmasın, TopTop gibi aşağıda sekmelerde dursun; CP kalsın, para kazandırdığı için güzel entegre edilsin. Yayın: Ben/Canlı dahil hepsi bitince birlikte.

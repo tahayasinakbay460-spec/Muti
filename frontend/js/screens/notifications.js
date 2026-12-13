@@ -8,14 +8,16 @@ const TYPE_ICONS = {
   agency_application: '🏢', agency_joined: '🏢', agency_invite: '🏢',
 };
 
-// Bildirime dokununca gidilecek yer
+// Bildirime dokununca gidilecek yer. Anı / seviye bildirimleri kendi herkese açık profilime gider
+// (#/profile artık "Ben" sayfası; anılar orada değil).
+let myProfileHref = '#/profile';
 function targetHref(notification) {
   if (notification.data?.live_room_id) return `#/live/${notification.data.live_room_id}`;
   if (notification.data?.room_id) return `#/room/${notification.data.room_id}`;
   if (notification.type.startsWith('agency_')) return '#/agency';
-  if (notification.type === 'moment_like' || notification.type === 'moment_comment') return '#/profile';
+  if (notification.type === 'moment_like' || notification.type === 'moment_comment') return myProfileHref;
   if (notification.actor) return `#/profile/${notification.actor.id}`;
-  if (notification.type === 'level_up') return '#/profile';
+  if (notification.type === 'level_up') return myProfileHref;
   return null;
 }
 
@@ -33,7 +35,8 @@ function notificationRow(n) {
 }
 
 export async function renderNotifications(root) {
-  const notifications = await api.listNotifications();
+  const [notifications, me] = await Promise.all([api.listNotifications(), api.getMe().catch(() => null)]);
+  if (me) myProfileHref = `#/profile/${me.id}`;
 
   root.innerHTML = `
     <header class="topbar">

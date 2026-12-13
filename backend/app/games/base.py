@@ -46,6 +46,8 @@ class GameEngine:
     players: int = 2          # kaç kişilik
     move_seconds: int = 30    # hamle süresi; dolunca `on_timeout`
 
+    shares_aim: bool = False  # sırası olanın nişanı rakibe canlı gösterilsin mi (bilardo, `play:aim`)
+
     # Masa kuralı seçenekleri: {ad: varsayılan}. Oyuncu sıraya girerken seçer; aynı seçeneği isteyenler eşleşir.
     options: dict = {}
 

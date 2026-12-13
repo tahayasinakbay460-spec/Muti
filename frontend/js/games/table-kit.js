@@ -60,9 +60,8 @@ export function settingsButton(style = '') {
   return `<button class="kit-btn kit-settings" data-kit-settings style="${style}" aria-label="Ayarlar">${icon('settings', 21)}</button>`;
 }
 
-// Benim plakamın yanındaki tuşlar: sohbet (okunmamış sayısıyla) ve mikrofon durumu
-export function seatActions(ctx, match, style = '') {
-  const unread = ctx?.unread?.() || 0;
+// Mikrofonun durumuna göre tuş(lar): kapalı, katıl, bağlanıyor, açık + diğerlerinin sesi
+function micButtons(ctx, match) {
   const v = ctx?.voice?.state;
   let mic;
   if (!v || humanCount(match) < 2) {
@@ -75,10 +74,30 @@ export function seatActions(ctx, match, style = '') {
   } else {
     mic = `<button class="kit-btn ${v.invited ? 'is-invite' : ''}" data-voice="join" aria-label="Sesli sohbete katıl">${icon('mic', 19)}</button>`;
   }
+  return mic;
+}
+
+const unreadBadge = (ctx) => {
+  const unread = ctx?.unread?.() || 0;
+  return unread ? `<em>${unread > 9 ? '9+' : unread}</em>` : '';
+};
+
+// Ekranın altındaki çubuk: oyun sesi, mikrofon ve sohbet kutusu (dokununca mesaj paneli açılır)
+export function bottomBar(ctx, match, style = '') {
+  return `
+    <div class="kit-bar" style="${style}">
+      <button class="kit-btn ${soundOn() ? '' : 'is-muted'}" data-kit-sound aria-label="${soundOn() ? 'Oyun sesini kapat' : 'Oyun sesini aç'}">${icon(soundOn() ? 'volume' : 'volume-off', 20)}</button>
+      ${micButtons(ctx, match)}
+      <button class="kit-say" data-kit-chat><span>Bir şey söyle…</span>${icon('smile', 20)}${unreadBadge(ctx)}</button>
+    </div>`;
+}
+
+// Benim plakamın yanındaki tuşlar: sohbet (okunmamış sayısıyla) ve mikrofon durumu
+export function seatActions(ctx, match, style = '') {
   return `
     <div class="kit-actions" style="${style}">
-      <button class="kit-btn" data-kit-chat aria-label="Sohbet">${icon('chat', 19)}${unread ? `<em>${unread > 9 ? '9+' : unread}</em>` : ''}</button>
-      ${mic}
+      <button class="kit-btn" data-kit-chat aria-label="Sohbet">${icon('chat', 19)}${unreadBadge(ctx)}</button>
+      ${micButtons(ctx, match)}
     </div>`;
 }
 
@@ -133,6 +152,11 @@ export function kitClick(event, { match, ctx, repaint }) {
   unlock();
   if (event.target.closest('[data-kit-settings]')) {
     openTableSettings({ match, ctx, repaint });
+    return true;
+  }
+  if (event.target.closest('[data-kit-sound]')) {
+    toggleSound();
+    repaint?.();
     return true;
   }
   if (event.target.closest('[data-kit-chat]')) {

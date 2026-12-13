@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&display=swap" rel="stylesheet" />
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+</head>
+<body>
+<script type="module">
+// Muti oyun görselleri: her sahne bir fonksiyon, sonucu saydam zeminli WebP (data URL). Bkz. render.mjs.
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { paintBoard } from '/frontend/js/games/ludo-textures.js';
+
+const SIZE = 1120;
+const OUT = 560;
+const FONT = '"Lilita One"';
+const HALF = Math.PI / 2;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;
+const env = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+
+// ── Yardımcılar ─────────────────────────────────────────────────────────────
+const mat = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.3, ...o });
+const gold = () => mat(0xffc02a, { metalness: 0.12, roughness: 0.24, emissive: 0x7a3c00, emissiveIntensity: 0.35 });
+function add(parent, geo, material, pos = [0, 0, 0], rot = [0, 0, 0]) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(...pos);
+  m.rotation.set(...rot);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function place(parent, obj, pos, rot = [0, 0, 0]) {
+  obj.position.set(...pos);
+  obj.rotation.set(...rot);
+  parent.add(obj);
+  return obj;
+}
+const rbox = (w, h, d, r = 0.1) => new RoundedBoxGeometry(w, h, d, 6, r);
+const cyl = (r, h, top = r) => new THREE.CylinderGeometry(top, r, h, 72);
+// Kenarı yuvarlatılmış pul: kesit eğrisi kendi ekseninde döndürülür
+function puck(r, h, b = 0.08) {
+  const p = [new THREE.Vector2(0, -h / 2)];
+  for (let i = 0; i <= 8; i++) p.push(new THREE.Vector2(r - b + Math.cos(-HALF + (i / 8) * HALF) * b, -h / 2 + b + Math.sin(-HALF + (i / 8) * HALF) * b));
+  for (let i = 0; i <= 8; i++) p.push(new THREE.Vector2(r - b + Math.cos((i / 8) * HALF) * b, h / 2 - b + Math.sin((i / 8) * HALF) * b));
+  p.push(new THREE.Vector2(0, h / 2));
+  return new THREE.LatheGeometry(p, 72);
+}
+function fromCanvas(c) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 16;
+  return t;
+}
+function tex(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d'), w, h);
+  return fromCanvas(c);
+}
+// Yüzeye yapıştırılan resim (nokta, sayı, desen)
+function decal(parent, w, h, map, pos, rot = [0, 0, 0], o = {}) {
+  const m = add(parent, new THREE.PlaneGeometry(w, h), mat(0xffffff, { map, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, ...o }), pos, rot);
+  m.castShadow = false;
+  return m;
+}
+function letter(text, size, fill, { w = 512, h = 512, y = 0.53, shadow = '' } = {}) {
+  return tex(w, h, (c) => {
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = `${size}px ${FONT}`;
+    // Yazı tipinde İ yok (başka yazı tipine düşerdi): kısa I + nokta çizilir
+    const write = (color, dy) => {
+      c.fillStyle = color;
+      if (text !== 'İ') { c.fillText(text, w / 2, h * y + dy); return; }
+      c.font = `${size * 0.82}px ${FONT}`;
+      c.fillText('I', w / 2, h * (y + 0.07) + dy);
+      c.beginPath();
+      c.arc(w / 2, h * 0.2 + dy, size * 0.1, 0, 7);
+      c.fill();
+    };
+    if (shadow) write(shadow, 14);
+    write(fill, 0);
+  });
+}
+
+function setup({ pos = [0, 7, 9], look = [0, 0, 0], fov = 26, light = [-4, 9, 5] } = {}) {
+  const scene = new THREE.Scene();
+  scene.environment = env;
+  scene.environmentIntensity = 0.62;
+  const cam = new THREE.PerspectiveCamera(fov, 1, 0.1, 100);
+  cam.position.set(...pos);
+  cam.lookAt(...look);
+  const key = new THREE.DirectionalLight(0xfff4e2, 2.5);
+  key.position.set(...light);
+  key.castShadow = true;
+  key.shadow.mapSize.set(4096, 4096);
+  key.shadow.radius = 7;
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.02;
+  Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 0.1, far: 30 });
+  const rim = new THREE.DirectionalLight(0x5fe6ff, 1.1);      // arkadan turkuaz kenar ışığı: Muti teması
+  rim.position.set(5, 3, -5);
+  scene.add(key, rim);
+  return { scene, cam };
+}
+
+// Çizer, boşluğu kırpar, kareye ortalar (her oyun görseli aynı büyüklükte dursun)
+function shoot({ scene, cam }, out = OUT) {
+  renderer.setPixelRatio(1);
+  renderer.setSize(SIZE, SIZE);
+  renderer.render(scene, cam);
+  const c = document.createElement('canvas');
+  c.width = c.height = SIZE;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(renderer.domElement, 0, 0);
+  const d = g.getImageData(0, 0, SIZE, SIZE).data;
+  let [x0, y0, x1, y1] = [SIZE, SIZE, 0, 0];
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      if (d[(y * SIZE + x) * 4 + 3] <= 8) continue;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+  }
+  if (!x0 || !y0 || x1 === SIZE - 1 || y1 === SIZE - 1) console.warn('sahne kadraja sığmıyor');
+  const s = Math.max(x1 - x0, y1 - y0) * 1.02;
+  const o = document.createElement('canvas');
+  o.width = o.height = out;
+  const og = o.getContext('2d');
+  og.imageSmoothingQuality = 'high';
+  og.drawImage(c, (x0 + x1) / 2 - s / 2, (y0 + y1) / 2 - s / 2, s, s, 0, 0, out, out);
+  return o.toDataURL('image/webp', 0.9);
+}
+
+// ── Parçalar ────────────────────────────────────────────────────────────────
+const PIPS = {
+  1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]],
+};
+// 1 üstte (+Y), 6 altta, 2 önde (+Z), 5 arkada, 3 sağda, 4 solda: karşılıklı yüzler 7 eder
+const FACES = { 1: [-HALF, 0], 6: [HALF, 0], 2: [0, 0], 5: [0, Math.PI], 3: [0, HALF], 4: [0, -HALF] };
+function die(s = 1) {
+  const g = new THREE.Group();
+  add(g, rbox(s, s, s, s * 0.17), mat(0xfbfdff, { roughness: 0.28, clearcoat: 0.9 }));
+  for (const [v, [rx, ry]] of Object.entries(FACES)) {
+    const face = place(g, new THREE.Group(), [0, 0, 0], [rx, ry, 0]);
+    const one = v === '1';
+    const r = one ? s * 0.135 : s * 0.088;
+    const dot = tex(128, 128, (c) => {
+      const gr = c.createLinearGradient(0, 8, 0, 120);
+      gr.addColorStop(0, one ? '#0a7f95' : '#04101b');
+      gr.addColorStop(1, one ? '#19cfe2' : '#23455c');
+      c.fillStyle = gr;
+      c.beginPath();
+      c.arc(64, 64, 62, 0, 7);
+      c.fill();
+    });
+    for (const [x, y] of PIPS[v]) decal(face, r * 2, r * 2, dot, [x * s * 0.245, y * s * 0.245, s / 2 + 0.002]);
+  }
+  return g;
+}
+
+const wood = (base, grain) => tex(1024, 1024, (c, w, h) => {
+  c.fillStyle = base;
+  c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 190; i++) {
+    c.strokeStyle = grain;
+    c.globalAlpha = 0.05 + ((i * 37) % 10) / 70;
+    c.lineWidth = 1 + ((i * 13) % 5);
+    c.beginPath();
+    for (let x = 0; x <= w; x += 32) c.lineTo(x, ((i * 97) % h) + Math.sin(x / 150 + i) * 7);
+    c.stroke();
+  }
+});
+
+function crownShape() {
+  const s = new THREE.Shape();
+  [[-0.38, -0.3], [-0.5, 0.2], [-0.21, 0], [0, 0.4], [0.21, 0], [0.5, 0.2], [0.38, -0.3]].forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+  return s;
+}
+function chip(color, r) {
+  const g = new THREE.Group();
+  add(g, puck(r, 0.36, 0.1), mat(color));
+  add(g, cyl(r * 0.76, 0.02), mat(0xffffff), [0, 0.18, 0]);
+  add(g, new THREE.ExtrudeGeometry(crownShape(), { depth: 0.06, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 4 }), mat(color), [0, 0.2, 0.02], [-HALF, 0, 0]).scale.setScalar(r * 0.98);
+  return g;
+}
+function crown3d(scale) {
+  const g = new THREE.Group();
+  add(g, new THREE.ExtrudeGeometry(crownShape(), { depth: 0.16, bevelSize: 0.05, bevelThickness: 0.06, bevelSegments: 6 }), gold());
+  for (const [x, y] of [[-0.5, 0.25], [0, 0.48], [0.5, 0.25]]) add(g, new THREE.SphereGeometry(0.1, 32, 24), gold(), [x, y, 0.08]);
+  add(g, new THREE.OctahedronGeometry(0.13, 1), mat(0x19cfe2, { roughness: 0.1, emissive: 0x0a6f80, emissiveIntensity: 0.5 }), [0, -0.08, 0.24]);
+  g.scale.setScalar(scale);
+  return g;
+}
+function okeyTile(n, color) {
+  const g = new THREE.Group();
+  add(g, rbox(1.3, 1.85, 0.36, 0.13), mat(0xfffaf0, { roughness: 0.3, clearcoat: 0.8 }));
+  decal(g, 1.2, 1.7, tex(512, 725, (c, W, H) => {
+    c.font = `440px ${FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = color;
+    c.fillText(n, W / 2, H * 0.4);
+    const gr = c.createLinearGradient(0, H * 0.74, 0, H * 0.92);
+    gr.addColorStop(0, '#b3a88f');
+    gr.addColorStop(1, '#f6f0e3');
+    c.fillStyle = gr;
+    c.beginPath();
+    c.arc(W / 2, H * 0.83, 62, 0, 7);
+    c.fill();
+  }), [0, 0, 0.182]);
+  return g;
+}
+function playingCard(rank, suit, color) {
+  const [w, h, r] = [1.5, 2.1, 0.16];
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2 + r, -h / 2);
+  s.lineTo(w / 2 - r, -h / 2);
+  s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+  s.lineTo(w / 2, h / 2 - r);
+  s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+  s.lineTo(-w / 2 + r, h / 2);
+  s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+  s.lineTo(-w / 2, -h / 2 + r);
+  s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+  const g = new THREE.Group();
+  add(g, new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelSize: 0.015, bevelThickness: 0.015, curveSegments: 16 }), mat(0xffffff, { roughness: 0.35 }));
+  decal(g, w, h, tex(750, 1050, (c, W, H) => {
+    c.fillStyle = color;
+    c.textAlign = 'center';
+    c.font = `230px ${FONT}`;
+    c.fillText(rank, 130, 235);
+    c.font = '190px "Segoe UI Symbol", sans-serif';
+    c.fillText(suit, 130, 410);
+    c.font = '560px "Segoe UI Symbol", sans-serif';
+    c.fillText(suit, W * 0.6, H * 0.86);
+  }), [0, 0, 0.068]);
+  return g;
+}
+function poolBall(n, color, striped = false) {
+  const map = tex(2048, 1024, (c, W, H) => {
+    c.fillStyle = striped ? '#fffdf6' : color;
+    c.fillRect(0, 0, W, H);
+    if (striped) { c.fillStyle = color; c.fillRect(0, H * 0.27, W, H * 0.46); }
+    for (const x of [W * 0.25, W * 0.75]) {
+      c.fillStyle = '#fffdf6';
+      c.beginPath();
+      c.arc(x, H / 2, 135, 0, 7);
+      c.fill();
+      c.fillStyle = '#12202b';
+      c.font = `190px ${FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(n, x, H / 2 + 8);
+    }
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.8, 96, 64), mat(0xffffff, { map, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04 }));
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+// ── Sahneler ────────────────────────────────────────────────────────────────
+window.scenes = {
+  ludo() {
+    const s = setup({ pos: [0, 8.4, 8.4], look: [0, 0.3, 0], fov: 32 });
+    const b = place(s.scene, new THREE.Group(), [0, 0, 0], [0, Math.PI / 4.6, 0]);
+    add(b, rbox(4.4, 0.34, 4.4, 0.16), mat(0x0f4661));
+    add(b, new THREE.PlaneGeometry(4.36, 4.36), mat(0xffffff, { map: fromCanvas(paintBoard(1500, 1)), transparent: true }), [0, 0.176, 0], [-HALF, 0, 0]).castShadow = false;
+    place(s.scene, die(1.5), [0.55, 1.25, -0.5], [0.35, 0.55, 0.3]);
+    place(s.scene, chip(0x45c45a, 0.95), [-1.75, 0.85, 1.35], [0.5, 0.25, 0.28]);
+    place(s.scene, chip(0xf2545b, 0.66), [2.1, 0.75, 0.75], [0.35, -0.2, -0.4]);
+    return shoot(s);
+  },
+  backgammon() {
+    const s = setup({ pos: [0, 8, 8.6], look: [0, 0.2, 0], fov: 32 });
+    const b = place(s.scene, new THREE.Group(), [0, 0, 0], [0, Math.PI / 5, 0]);
+    const dark = mat(0xffffff, { map: wood('#8a4a22', '#4a210b'), roughness: 0.35 });
+    add(b, rbox(4.8, 0.3, 4, 0.12), dark);
+    for (const [w, d, x, z] of [[4.8, 0.36, 0, 1.82], [4.8, 0.36, 0, -1.82], [0.36, 4, 2.22, 0], [0.36, 4, -2.22, 0], [0.34, 4, 0, 0]]) add(b, rbox(w, 0.5, d, 0.11), dark, [x, 0.22, z]);
+    const field = tex(900, 1400, (c, W, H) => {
+      c.fillStyle = '#f2d9a8';
+      c.fillRect(0, 0, W, H);
+      for (let i = 0; i < 6; i++) {
+        for (const up of [0, 1]) {
+          c.fillStyle = (i + up) % 2 ? '#14849a' : '#a8552a';
+          const x = (i * W) / 6 + 8;
+          const w = W / 6 - 16;
+          c.beginPath();
+          c.moveTo(x, up ? H : 0);
+          c.lineTo(x + w, up ? H : 0);
+          c.lineTo(x + w / 2, up ? H * 0.57 : H * 0.43);
+          c.fill();
+        }
+      }
+    });
+    for (const x of [-1.1, 1.1]) decal(b, 1.88, 3.28, field, [x, 0.155, 0], [-HALF, 0, 0]);
+    const ivory = mat(0xfff3dc);
+    const navy = mat(0x143a52);
+    const checker = (m, x, z, y = 0.25) => {
+      add(b, puck(0.27, 0.16, 0.05), m, [x, y, z]);
+      add(b, new THREE.TorusGeometry(0.15, 0.022, 12, 48), m, [x, y + 0.08, z], [HALF, 0, 0]);
+    };
+    for (const [x, z] of [[-1.83, 1.32], [-1.83, 0.76], [-1.2, 1.32], [1.83, -1.32]]) checker(ivory, x, z);
+    for (const [x, z] of [[1.83, 1.32], [1.83, 0.76], [1.2, 1.32], [-1.83, -1.32]]) checker(navy, x, z);
+    checker(navy, 1.2, 1.32, 0.41);
+    place(s.scene, die(1.25), [-0.75, 1.15, -0.35], [0.3, 0.35, 0.28]);
+    place(s.scene, die(1.5), [0.85, 1.25, 0.1], [0.5, -0.5, -0.2]);
+    return shoot(s);
+  },
+  okey101() {
+    const s = setup({ pos: [0, 2.6, 11], look: [0, 0.5, 0], light: [-4, 7, 8], fov: 30 });
+    const w = mat(0xffffff, { map: wood('#b4692c', '#6b3410'), roughness: 0.35 });
+    add(s.scene, rbox(4.5, 0.62, 0.5, 0.12), w, [0, -0.72, 0.62]);
+    add(s.scene, rbox(4.5, 0.3, 1.7, 0.12), w, [0, -1.04, 0.1]);
+    for (const x of [-2.22, 2.22]) add(s.scene, rbox(0.26, 1.3, 1.6, 0.1), w, [x, -0.5, 0.05]);
+    place(s.scene, okeyTile('1', '#e2384a'), [-1.36, 0.32, 0], [-0.08, 0.08, 0.13]);
+    place(s.scene, okeyTile('0', '#12202b'), [0, 0.45, 0.12], [-0.08, 0, 0]);
+    place(s.scene, okeyTile('1', '#0fa0b8'), [1.36, 0.32, 0], [-0.08, -0.08, -0.13]);
+    place(s.scene, crown3d(1.25), [0, 1.85, 0.1], [-0.05, 0, 0]);
+    return shoot(s);
+  },
+  batak() {
+    const s = setup({ pos: [0, 1.6, 10], look: [0, 0, 0], light: [-4, 6, 8], fov: 34 });
+    [['Q', '♦', '#e2384a', -0.95, 0.36], ['K', '♥', '#e2384a', -0.05, 0.02], ['A', '♠', '#12202b', 0.85, -0.3]]
+      .forEach(([r, suit, c, x, z], i) => place(s.scene, playingCard(r, suit, c), [x, -Math.abs(x) * 0.18, i * 0.16], [-0.06, 0.12, z]));
+    place(s.scene, crown3d(1.15), [1.3, 1.5, 0.9], [0, -0.1, -0.3]);
+    return shoot(s);
+  },
+  billiards() {
+    const s = setup({ pos: [0, 3.6, 10], look: [0, 0, 0], light: [-4, 8, 7], fov: 34 });
+    place(s.scene, poolBall(9, '#f5b21e', true), [-1.4, 0.35, -0.5], [0.2, 0.3, 0.2]);
+    place(s.scene, poolBall(3, '#e2384a'), [1.4, 0.35, -0.5], [0.2, -0.3, -0.2]);
+    place(s.scene, poolBall(8, '#141a22'), [0, -0.15, 0.8], [0.22, 0, 0.06]).scale.setScalar(1.25);
+    const cue = place(s.scene, new THREE.Group(), [0, 0.35, -1.75], [0, 0, -0.85]);
+    add(cue, cyl(0.17, 3.4, 0.11), mat(0xf0c987, { roughness: 0.3 }), [0, 0.6, 0]);
+    add(cue, cyl(0.22, 1.5, 0.17), mat(0x0f8ba3, { roughness: 0.25 }), [0, -1.85, 0]);
+    add(cue, cyl(0.11, 0.18), mat(0xffffff), [0, 2.39, 0]);
+    add(cue, cyl(0.11, 0.12), mat(0x19cfe2), [0, 2.54, 0]);
+    return shoot(s);
+  },
+  wordconnect() {
+    const s = setup({ pos: [0, 3, 10], look: [0, 0, 0], light: [-4, 8, 7], fov: 30 });
+    const tile = (l, color) => {
+      const g = new THREE.Group();
+      add(g, rbox(1.35, 1.35, 0.46, 0.2), mat(color));
+      decal(g, 1.3, 1.3, letter(l, 360, '#fff', { shadow: 'rgba(0,0,0,.22)' }), [0, 0, 0.232]);
+      return g;
+    };
+    place(s.scene, tile('M', 0x12b5c9), [-1.5, 0.75, 0], [0, 0.15, 0.16]);
+    place(s.scene, tile('U', 0xffb62e), [0, 1.05, 0.25], [0, 0, -0.06]);
+    place(s.scene, tile('T', 0xf2545b), [1.5, 0.72, 0], [0, -0.15, -0.18]);
+    place(s.scene, tile('İ', 0x45c45a), [-0.75, -0.62, 0.6], [-0.05, 0.08, -0.1]);
+    place(s.scene, tile('?', 0x2f7bff), [0.8, -0.65, 0.65], [-0.05, -0.08, 0.12]);
+    return shoot(s);
+  },
+  connect4() {
+    const s = setup({ pos: [-2.6, 2.6, 10], look: [0, 0.2, 0], light: [-4, 7, 8], fov: 36 });
+    const sh = new THREE.Shape();
+    sh.moveTo(-2.05, -1.6);
+    sh.lineTo(2.05, -1.6);
+    sh.lineTo(2.05, 1.6);
+    sh.lineTo(-2.05, 1.6);
+    const cx = (c) => (c - 1.5) * 0.98;
+    const cy = (r) => 1 - r;
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        const hole = new THREE.Path();
+        hole.absarc(cx(c), cy(r), 0.39, 0, Math.PI * 2, true);
+        sh.holes.push(hole);
+      }
+    }
+    add(s.scene, new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelSize: 0.1, bevelThickness: 0.08, bevelSegments: 6, curveSegments: 48 }), mat(0x1272c9), [0, 0, -0.15]);
+    add(s.scene, rbox(4.9, 0.34, 1.3, 0.14), mat(0x0d4f92), [0, -1.85, 0]);
+    const disc = (color, pos, rot = [HALF, 0, 0]) => {
+      const g = place(s.scene, new THREE.Group(), pos, rot);
+      add(g, puck(0.46, 0.2, 0.07), mat(color));
+      add(g, new THREE.TorusGeometry(0.28, 0.035, 12, 48), mat(color), [0, 0.1, 0], [HALF, 0, 0]);
+    };
+    ['....', '.yr.', 'ryyr'].forEach((row, r) => [...row].forEach((v, c) => { if (v !== '.') disc(v === 'r' ? 0xf2545b : 0xffc02e, [cx(c), cy(r), 0]); }));
+    disc(0xf2545b, [cx(1) - 0.1, 2.35, 0.1], [HALF - 0.1, 0, 0.25]);
+    disc(0xffc02e, [2.15, -1.35, 1], [HALF - 0.35, 0.1, -0.3]);
+    return shoot(s);
+  },
+  rps() {
+    const s = setup({ pos: [0, 3.4, 10], look: [0, 0, 0], light: [-4, 8, 7], fov: 32 });
+    // Taş: pürüzlendirilmiş küre
+    const rock = new THREE.SphereGeometry(1, 96, 64);
+    const p = rock.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      v.multiplyScalar(1 + Math.sin(v.x * 3.1 + 1) * Math.sin(v.y * 2.7) * Math.cos(v.z * 2.9) * 0.16);
+      p.setXYZ(i, v.x, v.y * 0.82, v.z);
+    }
+    rock.computeVertexNormals();
+    add(s.scene, rock, mat(0x8fa9b8, { roughness: 0.75, clearcoat: 0.1 }), [-0.95, -0.6, 0.6], [0.2, 0.4, 0.1]);
+    const paper = place(s.scene, new THREE.Group(), [-0.05, 0.75, -0.6], [-0.1, 0, 0.1]);
+    add(paper, rbox(1.75, 2.2, 0.1, 0.05), mat(0xffffff));
+    decal(paper, 1.7, 2.1, tex(340, 420, (c) => {
+      c.strokeStyle = '#6cc9dc';
+      c.lineWidth = 9;
+      c.lineCap = 'round';
+      for (let y = 70; y < 380; y += 52) {
+        c.beginPath();
+        c.moveTo(45, y);
+        c.lineTo(y > 320 ? 190 : 295, y);
+        c.stroke();
+      }
+    }), [0, 0, 0.052]);
+    const sc = place(s.scene, new THREE.Group(), [0.9, -0.05, 0.6], [-0.1, -0.1, -0.22]);
+    const steel = mat(0xdfeaf0, { metalness: 0.7, roughness: 0.18 });
+    const red = mat(0xf2545b);
+    for (const k of [-1, 1]) {
+      const arm = place(sc, new THREE.Group(), [0, 0, k * 0.06], [0, 0, k * 0.27]);
+      const blade = new THREE.Shape();
+      blade.moveTo(-0.15, 0);
+      blade.lineTo(0.15, 0);
+      blade.lineTo(0.1 * k, 1.75);
+      blade.lineTo(-0.15, 0.2);
+      add(arm, new THREE.ExtrudeGeometry(blade, { depth: 0.06, bevelSize: 0.02, bevelThickness: 0.02 }), steel, [0, 0, -0.03]);
+      add(arm, rbox(0.24, 0.75, 0.16, 0.07), red, [0, -0.28, 0]);
+      add(arm, new THREE.TorusGeometry(0.36, 0.11, 20, 60), red, [k * -0.06, -0.92, 0]);
+    }
+    add(sc, cyl(0.1, 0.34), gold(), [0, 0, 0], [HALF, 0, 0]);
+    return shoot(s);
+  },
+  // ── Giriş ekranındaki küçük ikonlar ──
+  rules() {
+    const s = setup({ pos: [-2.5, 3, 10], look: [0, 0, 0], light: [-4, 7, 8], fov: 34 });
+    const b = place(s.scene, new THREE.Group(), [0, 0, 0], [0, 0, -0.1]);
+    add(b, rbox(2.85, 3.6, 0.56, 0.05), mat(0xfff6e2), [0.14, 0, 0]);
+    for (const z of [-0.33, 0.33]) add(b, rbox(3, 3.8, 0.16, 0.07), mat(0x0f9fb5), [0, 0, z]);
+    add(b, rbox(0.4, 3.82, 0.84, 0.16), mat(0x0b6f84), [-1.36, 0, 0]);
+    decal(b, 2.4, 2.4, letter('?', 440, '#ffd457'), [0.15, 0, 0.415]);
+    return shoot(s, 160);
+  },
+  tasks() {
+    const s = setup({ pos: [-2, 2.5, 10], look: [0, 0, 0], light: [-4, 7, 8], fov: 34 });
+    const b = place(s.scene, new THREE.Group(), [0, 0, 0], [0, 0, 0.06]);
+    add(b, rbox(3.1, 3.8, 0.4, 0.2), mat(0xe99a3c));
+    add(b, rbox(2.6, 3.2, 0.2, 0.08), mat(0xffffff), [0, -0.12, 0.2]);
+    add(b, rbox(1.4, 0.55, 0.5, 0.18), mat(0x2c5a73, { metalness: 0.4, roughness: 0.25 }), [0, 1.75, 0.2]);
+    const green = mat(0x22c3a0);
+    add(b, rbox(0.42, 1.05, 0.28, 0.12), green, [-0.55, -0.5, 0.42], [0, 0, 0.8]);
+    add(b, rbox(0.42, 2, 0.28, 0.12), green, [0.28, -0.15, 0.42], [0, 0, -0.62]);
+    return shoot(s, 160);
+  },
+  // ── Zar atlası: satır = gelen sayı, sütun = kare; son kare durmuş zar (üstten bakış) ──
+  dice() {
+    const N = 20;                     // ludo-textures.js DIE_FRAMES ile aynı
+    const C = 144;                    // DIE_CELL ile aynı
+    const s = setup({ pos: [0, 0, 10], look: [0, 0, 0], fov: 10.6, light: [-3, 5, 8] });
+    const d = die(1);
+    s.scene.add(d);
+    const out = document.createElement('canvas');
+    out.width = N * C;
+    out.height = 6 * C;
+    const g = out.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    renderer.setSize(C * 3, C * 3);
+    for (let v = 1; v <= 6; v++) {
+      // `v` yüzünü kameraya çeviren dönüş; önceki kareler buna doğru yuvarlanarak gelir
+      const final = new THREE.Quaternion().setFromEuler(new THREE.Euler(...FACES[v], 0)).invert();
+      const axis = new THREE.Vector3(Math.cos(v * 1.3), Math.sin(v * 1.3), 0.35).normalize();
+      for (let f = 0; f < N; f++) {
+        d.quaternion.setFromAxisAngle(axis, (1 - f / (N - 1)) ** 1.7 * Math.PI * 4.6).multiply(final);
+        renderer.render(s.scene, s.cam);
+        g.drawImage(renderer.domElement, f * C, (v - 1) * C, C, C);
+      }
+    }
+    return out.toDataURL('image/webp', 0.88);
+  },
+};
+await document.fonts.load(`100px ${FONT}`, 'ABCİ?0123');
+window.ready = true;
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
-// Profil: solda avatar (odadaysa canlı halka + "Odada"), sağda Takipçi / Takip / Ziyaretçi; altında ad, çipler,
-// biyografi ve tuşlar. Kendi profilimde 3D ikonlu kısayollar (VIP, Cüzdan, Mağaza, Görevler). Sonra CP kartı.
+// Herkese açık profil (#/profile/:id; alt çubuktaki Profil sekmesi ise "Ben" sayfası, me.js). Solda avatar
+// (odadaysa canlı halka + "Odada"), sağda Takipçi / Takip / Ziyaretçi; altında ad, çipler, biyografi, tuşlar, CP kartı.
 // En altta yapışkan sekmeler: Anılar · Hediyeler · Vitrin · Rozetler · Hakkında. (2026-12-09 kullanıcı isteği:
 // hediye duvarı, vitrin, rozetler göze sokulmasın, TopTop'taki gibi aşağı kaydırınca sekmelerde dursun.)
 import { api } from '../api.js';
@@ -33,7 +33,7 @@ function levelProgress(user) {
 }
 
 // Takipçi / Takip listesi: alttan açılan panel, iki sekmeli; her satırda takip et düğmesi
-async function openFollowList(user, initialKind, myId) {
+export async function openFollowList(user, initialKind, myId) {
   let kind = initialKind;
   const sheet = openSheet(`
     <h2 class="sheet-title">${esc(user.display_name)}</h2>
@@ -99,12 +99,6 @@ export async function renderProfile(root, { params }) {
   const room = extras.current_room;
   const roomHref = room ? `#/${room.kind === 'live' ? 'live' : 'room'}/${room.id}` : '';
 
-  const shortcuts = [
-    { href: '#/vip', img: 'crown', label: 'VIP', detail: user.vip_level ? `VIP ${user.vip_level}` : 'Üye ol' },
-    { href: '#/wallet', img: '3d-coin', label: 'Cüzdan', detail: formatCoins(user.coin_balance ?? 0), gold: true },
-    { href: '#/store', img: 'magic-trick', label: 'Mağaza', detail: 'Çerçeve, efekt' },
-    { href: '#/tasks', img: 'target', label: 'Görevler', detail: 'Ödül topla' },
-  ];
   const chips = [
     levelBadge(user.level), vipBadge(user.vip_level),
     user.country ? `<span class="badge badge-soft" title="${esc(countryName(user.country))}">${flagEmoji(user.country)} ${esc(countryName(user.country))}</span>` : '',
@@ -119,7 +113,7 @@ export async function renderProfile(root, { params }) {
           : user.is_me ? `<button class="profile-cover-add" data-action="edit">${icon('image', 16)} Kapak fotoğrafı ekle</button>` : ''}
       </div>
       <header class="topbar profile-topbar">
-        ${user.is_me ? '<span></span>' : `<a class="icon-btn icon-btn-plain" href="#/home" data-back aria-label="Geri">${icon('chevron-left', 22)}</a>`}
+        <a class="icon-btn icon-btn-plain" href="${user.is_me ? '#/profile' : '#/home'}" data-back aria-label="Geri">${icon('chevron-left', 22)}</a>
         <button class="profile-handle" data-action="copy-id">@${esc(user.username)} <small class="${user.vanity_id ? 'vanity-id' : ''}">ID ${user.vanity_id || user.id} ${icon('copy', 12)}</small></button>
         <button class="icon-btn icon-btn-plain" data-action="menu" aria-label="Menü">${icon('more', 20)}</button>
       </header>
@@ -156,14 +150,7 @@ export async function renderProfile(root, { params }) {
              <button class="btn btn-gift" data-action="gift" aria-label="Hediye gönder"><img src="assets/icons3d/gift.webp" alt="" /></button>`}
       </div>
 
-      ${user.is_me ? `
-        <nav class="profile-shortcuts">
-          ${shortcuts.map((s) => `
-            <a class="profile-shortcut" href="${s.href}">
-              <img src="assets/icons3d/${s.img}.webp" alt="" />
-              <b>${s.label}</b><small class="${s.gold ? 'is-gold' : ''}">${s.detail}</small>
-            </a>`).join('')}
-        </nav>` : ''}
+      <!-- VIP / Cüzdan / Mağaza / Görevler kısayolları Ben sayfasında (me.js); burada tekrar etmez -->
 
       <div id="cp-slot"></div>
 

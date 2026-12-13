@@ -51,6 +51,7 @@ async def user_socket(websocket: WebSocket, token: str = "") -> None:
     signal_limiter = RateLimiter(limit=300, period=10)
     # Oyun hamlesi: saniyede birkaç taneden fazlası anlamsız (sınır kötüye kullanımı keser)
     play_limiter = RateLimiter(limit=40, period=10)
+    aim_limiter = RateLimiter(limit=150, period=10)
     try:
         while True:
             raw = await websocket.receive_text()
@@ -67,6 +68,13 @@ async def user_socket(websocket: WebSocket, token: str = "") -> None:
                 if play_limiter.allow():
                     payload = message.get("payload")
                     await handle_play(user_id, event, payload if isinstance(payload, dict) else {})
+                continue
+            if event == events.PLAY_AIM:
+                if aim_limiter.allow():
+                    try:
+                        await play_manager.aim(user_id, events.PlayAimIn.model_validate(message.get("payload")))
+                    except ValidationError:
+                        pass
                 continue
             if event == events.PLAY_VOICE_SIGNAL:
                 if signal_limiter.allow():

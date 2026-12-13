@@ -126,6 +126,47 @@ def test_break_placement_must_be_behind_head_string():
     assert state["phase"] == "play" and state["shot"]["frames"]
 
 
+def test_spin_follow_and_draw():
+    """Düz vuruşta beyaz: üst falsoyla topun peşinden gider, alt falsoyla geri döner."""
+    balls = table(b0=(800, 635), b1=(1100, 635))
+    follow = simulate(balls, 2500, 0.0, (0, 1))["balls"][0][0]
+    stun = simulate(balls, 2500, 0.0, (0, 0))["balls"][0][0]
+    draw = simulate(balls, 2500, 0.0, (0, -1))["balls"][0][0]
+    assert draw < 700 < stun < follow
+
+
+def test_side_spin_changes_rail_angle():
+    balls = table(b0=(1270, 635))
+    ends = [simulate(balls, 2500, 0.0, (side, 0))["balls"][0][1] for side in (-1, 0, 1)]
+    assert abs(ends[1] - 635) < 1
+    assert (ends[0] - 635) * (ends[2] - 635) < 0              # sağ ve sol falso ters yönlere açar
+
+
+def test_cut_shot_follows_ghost_ball():
+    """Kesme atışta hedef top, çarpma anındaki merkezler doğrultusunda gider (kılavuz çizgisi doğru söyler)."""
+    off = 0.6 * 2 * R
+    sim = simulate(table(b0=(400, 635), b1=(1200, 635 + off)), 1800, 0.0, max_seconds=0.7)
+    x, y = sim["balls"][1]
+    assert math.atan2(y - 635 - off, x - 1200) == pytest.approx(math.asin(0.6), abs=0.02)
+
+
+def test_frames_have_times_and_rail_contact():
+    sim = simulate(table(b0=(800, 635)), 7000, math.pi / 2)
+    assert len(sim["frames"]) == len(sim["times"]) and sim["times"] == sorted(sim["times"])
+    rail = next(e for e in sim["events"] if e[1] == "rail")
+    assert sim["frames"][rail[0]][1] >= H - R - 1             # çarpma karesinde top gerçekten bantta
+
+
+def test_balls_never_rest_in_jaws_or_overlap():
+    rng = random.Random(11)
+    for _ in range(25):
+        sim = simulate(rack(rng), rng.uniform(3000, 7800), rng.uniform(-0.2, 0.2), (rng.uniform(-1, 1), rng.uniform(-1, 1)))
+        left = [b for b in sim["balls"] if b]
+        assert all(-R < b[0] < W + R and -R < b[1] < H + R for b in left)
+        for i, a in enumerate(left):
+            assert all(math.dist(a, b) > 2 * R - 2 for b in left[i + 1:])
+
+
 def test_free_spot_rules():
     balls = table(b1=(500, 500))
     assert not free_spot(balls, 510, 500, False)
@@ -140,6 +181,7 @@ def test_timeouts_pass_turn_then_forfeit():
         state["turn"] = 0
         outcome = engine.on_timeout(state)
         assert not outcome.finished and state["turn"] == 1 and state["ball_in_hand"]
+    assert state["timeout"] == {"no": state["turn_no"], "seat": 0}
     state["turn"] = 0
     outcome = engine.on_timeout(state)
     assert outcome.finished and outcome.winner == 1
@@ -184,3 +226,20 @@ def test_quick_play_against_bot(client, fast):
             ws.send_json({"event": "play:move", "payload": {"move": {"angle": 0, "power": 0.9, "cue": [HEAD_X - 40, H / 2]}}})
         nxt = receive_until(ws, "play:state")
         assert nxt["state"]["shot_no"] >= 1
+
+
+def test_aim_is_relayed_only_from_player_to_move(client, fast):
+    a, b = new_guest(client), new_guest(client)
+    with client.websocket_connect(f"/ws/me?token={token_of(a)}") as sa, client.websocket_connect(f"/ws/me?token={token_of(b)}") as sb:
+        wait_until_registered(sa)
+        wait_until_registered(sb)
+        for ws in (sa, sb):
+            ws.send_json({"event": "play:queue", "payload": {"game": "billiards", "mode": "human"}})
+        first = receive_until(sa, "play:state")
+        receive_until(sb, "play:state")
+        mover, other = (sa, sb) if first["me"] == first["state"]["turn"] else (sb, sa)
+        other.send_json({"event": "play:aim", "payload": {"angle": 2.0}})               # sırası değil: gitmez
+        mover.send_json({"event": "play:aim", "payload": {"angle": "kötü"}})             # bozuk: yok sayılır
+        mover.send_json({"event": "play:aim", "payload": {"angle": 0.5, "power": 0.3, "cue": [400, 600]}})
+        got = receive_until(other, "play:aim")
+        assert got["angle"] == 0.5 and got["cue"] == [400, 600] and got["seat"] == first["state"]["turn"]

@@ -16,8 +16,8 @@ KURALLAR (8 top, uluslararası kuralların sade hâli):
   da girer) kaybeder.
 - Cep söyleme (8'i hangi cebe soktuğunu önceden söyleme) yok: oyun hızlı kalsın.
 
-SÜRE: Vuruş başına 30 sn (+ önceki vuruşun topları dururken geçen süre). Süresi dolan sırayı kaybeder,
-rakibi top elde başlar; üst üste 3 kez süresi dolan hükmen kaybeder.
+SÜRE: Vuruş başına 30 sn (+ önceki vuruşun topları dururken geçen süre). Süre dolması fauldür: sıra geçer,
+rakip top elde başlar; üst üste 3 kez süresi dolan hükmen kaybeder.
 
 ŞANS: Topların dizilişi ve bot sapması `SECURE_RNG` (tahmin edilemez) ile.
 """
@@ -31,6 +31,7 @@ SOLIDS = set(range(1, 8))
 STRIPES = set(range(9, 16))
 HEAD_X = W / 4                       # başlangıç çizgisi (açılışta beyaz bunun solunda)
 FOOT = (W * 3 / 4, H / 2)            # üçgenin tepesi
+AIM_SECONDS = 1.6                    # rakibin istekasının dönüp vurması ekranda bu kadar sürer
 BOT_NOISE = {"easy": 2.4, "normal": 1.0, "hard": 0.35}     # bot nişan sapması (derece)
 
 
@@ -92,12 +93,14 @@ class Billiards(GameEngine):
     title = "8 Top Bilardo"
     players = 2
     move_seconds = 30
+    shares_aim = True
 
     def new_state(self, rng: random.Random) -> dict:
         return {
             "balls": rack(rng), "turn": 0, "groups": [None, None], "phase": "break",
             "ball_in_hand": True, "kitchen": True, "shot": None, "shot_no": 0, "turn_no": 0,
             "idle": [0, 0], "potted": [], "result": None, "bot_level": "normal", "message": None,
+            "timeout": None,               # son süre aşımı: {no, seat} (ekran "Faul: süre doldu" yazsın)
         }
 
     def to_move(self, state: dict) -> list[int]:
@@ -172,6 +175,7 @@ class Billiards(GameEngine):
         elif not was_break and not objects and not sim["rail_after"]:
             foul = "Vuruştan sonra hiçbir top banda gitmedi"
         state["shot_no"] += 1
+        state["timeout"] = None
         state["turn_no"] += 1
         state["idle"][seat] = 0 if not move.get("auto") else state["idle"][seat]
         state["potted"] = [*state["potted"], *objects]
@@ -200,6 +204,7 @@ class Billiards(GameEngine):
         else:
             scored = any(group_of(b) == group for b in objects)
         state["shot"] = {"no": state["shot_no"], "seat": seat, "start": start_balls, "frames": sim["frames"],
+                         "times": sim["times"], "angle": round(angle, 5), "power": round(power, 3),
                          "events": sim["events"], "pocketed": pocketed, "foul": foul, "first_hit": sim["first_hit"],
                          "seconds": sim["seconds"], "auto": bool(move.get("auto"))}
         state["phase"] = "play"
@@ -234,12 +239,13 @@ class Billiards(GameEngine):
         state["ball_in_hand"] = True
         state["kitchen"] = state["phase"] == "break"
         state["message"] = "Süre doldu: rakip top elde."
+        state["timeout"] = {"no": state["turn_no"], "seat": seat}
         return Outcome()
 
     def extra_seconds(self, state: dict) -> float:
         """Sıradaki oyuncunun süresine, önceki vuruşta topların dönmesi için geçen süre eklenir."""
         shot = state.get("shot")
-        return (shot["seconds"] + 1.0) if shot else 0.0
+        return (shot["seconds"] + AIM_SECONDS) if shot else 0.0
 
     def bot_pace(self, state: dict) -> float:
         # Maç yöneticisinin düşünme süresi (ortalama ~1.25 sn) × bu çarpan: toplar durana kadar bekle

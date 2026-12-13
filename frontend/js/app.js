@@ -13,6 +13,7 @@ import { renderMoments } from './screens/moments.js';
 import { renderMyRooms } from './screens/my-rooms.js';
 import { renderRooms } from './screens/rooms.js';
 import { renderProfile } from './screens/profile.js';
+import { renderMe } from './screens/me.js';
 import { renderWallet } from './screens/wallet.js';
 import { renderDealer } from './screens/dealer.js';
 import { renderLive, liveSession } from './screens/live.js';
@@ -42,7 +43,7 @@ const routes = [
   { pattern: /^\/visitors$/, render: renderVisitors, tab: 'messages' },
   { pattern: /^\/my-rooms$/, render: renderMyRooms, tab: 'rooms' },
   { pattern: /^\/chat\/(\d+)$/, render: renderChat, isFixed: true },
-  { pattern: /^\/profile$/, render: renderProfile, tab: 'profile' },
+  { pattern: /^\/profile$/, render: renderMe, tab: 'profile' },   // "Ben" sayfası (kendi panelim)
   { pattern: /^\/profile\/(\d+)$/, render: renderProfile },
   { pattern: /^\/wallet$/, render: renderWallet, tab: 'profile' },
   { pattern: /^\/dealer$/, render: renderDealer, tab: 'profile' },

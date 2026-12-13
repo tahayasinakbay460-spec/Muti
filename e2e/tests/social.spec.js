@@ -17,8 +17,23 @@ test.beforeEach(async ({ page, request }) => {
   page.on('pageerror', (error) => { throw error; });
 });
 
+test('Ben sayfası: üst kart, biyografi, düzenle, menü; Anılarım herkese açık profili açar', async ({ page }) => {
+  await page.goto('/#/profile');
+  await expect(page.locator('.me-card')).toBeVisible();
+  await expect(page.locator('.me-counts > *')).toHaveCount(4);
+  await expect(page.locator('.me-tile')).toHaveCount(8);
+  await expect(page.locator('.me-vip')).toBeVisible();
+  await page.locator('[data-action="edit"]').click();
+  await expect(page.locator('#edit-profile-form')).toBeVisible();
+  await page.reload();
+  await page.locator('.me-tile', { hasText: 'Anılarım' }).click();
+  await expect(page).toHaveURL(/#\/profile\/\d+$/);
+  await expect(page.locator('#profile-tabs')).toBeVisible();
+});
+
 test('Profil: beş sekme, boş CP koltuğu', async ({ page }) => {
   await page.goto('/#/profile');
+  await page.locator('.me-tile', { hasText: 'Anılarım' }).click();
   await expect(page.locator('.cp-card.is-empty')).toContainText('CP koltuğun boş');
   for (const tab of ['gifts', 'showcase', 'badges', 'about', 'posts']) {
     await page.locator(`#profile-tabs [data-tab="${tab}"]`).click();

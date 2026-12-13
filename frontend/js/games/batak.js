@@ -41,7 +41,7 @@ const bidBubbles = {};          // koltuk → { text, until } (ihale sırasında
 
 const lobbyOptions = [
   {
-    name: 'long', label: 'Uzun oyun (7 el)', desc: 'Kapalıysa 3 el oynanır', server: true,
+    name: 'long', label: 'Uzunluk', choices: ['Kısa · 3 el', 'Uzun · 7 el'], server: true,
     get: () => { try { return localStorage.getItem(LONG_KEY) === 'on'; } catch { return false; } },
     set: (value) => { try { localStorage.setItem(LONG_KEY, value ? 'on' : 'off'); } catch { /* yok say */ } },
   },

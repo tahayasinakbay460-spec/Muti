@@ -4,11 +4,11 @@
 // İKİ KAT (okey ve tavla ile aynı yöntem):
 //   1) Tahta motoru (ludo-board.js, PixiJS): zemin, tahta, piyonlar, zar; zıplama ve zar animasyonları.
 //   2) Üstündeki HTML katı (bu dosya): üst şerit, köşelerdeki oyuncu kartları (süre halkası), durum yazısı.
-import { esc, avatarImg, toast } from '../ui.js';
+import { esc, avatarImg, icon, toast } from '../ui.js';
 import { playTick, playTurn, useSounds, unlock } from './sound.js';
 import { createLudoBoard, ludoLayout } from './ludo-board.js';
 import { COLOR_CSS, COLOR_NAMES, FINISH, cornerOf } from './ludo-rules.js';
-import { BUBBLE_MS, kitClick, seatCard, setHtml, cornerTop, seatActions } from './table-kit.js';
+import { BUBBLE_MS, kitClick, seatCard, setHtml, cornerTop, bottomBar } from './table-kit.js';
 
 const DUO_KEY = 'muti_ludo_duo';
 
@@ -26,7 +26,7 @@ const bubbles = {};
 
 const lobbyOptions = [
   {
-    name: 'duo', label: 'İki kişilik', desc: 'Karşılıklı iki renk; kapalıysa dört kişilik masa', server: true,
+    name: 'duo', label: 'Masa', choices: ['4 kişilik', '2 kişilik'], server: true,
     get: () => { try { return localStorage.getItem(DUO_KEY) === 'on'; } catch { return false; } },
     set: (value) => { try { localStorage.setItem(DUO_KEY, value ? 'on' : 'off'); } catch { /* yok say */ } },
   },
@@ -64,15 +64,14 @@ function paintLayer() {
     return seatCard({
       match, ctx, seat, bubbles, style, cls: `lu-seat is-${c.side} is-${c.vertical}`,
       active: match.status === 'playing' && s.turn === seat, accent: COLOR_CSS[color],
-      tags: `<em class="lu-home" style="--c:${COLOR_CSS[color]}">🏠 ${home}/4</em>`,
+      // Eve giren taş sayısı: dört küçük nokta, dolanlar oyuncunun renginde
+      tags: `<em class="lu-home" aria-label="${home}/4 taş evde">${[0, 1, 2, 3].map((i) => `<i class="${i < home ? 'is-in' : ''}"></i>`).join('')}</em>`,
     });
   }).join('');
-  const legal = myTurn() && s.phase === 'move' ? s.legal || [] : [];
   setHtml(layerEl, `
-    ${cornerTop()}
+    ${cornerTop({ height: L.top, left: `<button class="kit-btn" data-action="back" aria-label="Geri">${icon('chevron-left', 22)}</button>` })}
     ${cards}
-    ${seatActions(ctx, match, `left:50%;transform:translateX(-50%);top:${L.statusY + 30}px`)}
-    ${legal.length ? `<p class="lu-hint" style="top:${L.by + L.S - 34}px">✨ Parlayan taşlardan birine dokun</p>` : ''}
+    ${bottomBar(ctx, match, `height:${L.bar}px`)}
     <p class="lu-status" style="top:${L.statusY}px">${statusText(match)}</p>
     ${board ? '' : '<p class="okx-loading">Tahta hazırlanıyor…</p>'}`);
 }
@@ -81,12 +80,15 @@ function statusText(m) {
   if (m.status !== 'playing') return '';
   const s = m.state;
   const color = `<i class="lu-dot" style="background:${COLOR_CSS[s.colors[m.me]]}"></i>`;
+  // Zar dönerken sonucu yazmayalım: sayıyı zar göstersin (animasyon bitince onSettled yeniden yazar)
+  const rolling = Boolean(board?.busy);
   if (s.turn !== m.me) {
     const p = m.players[s.turn];
-    return `<b>${esc(p.display_name)}</b> ${s.phase === 'roll' ? 'zar atıyor…' : 'taşını seçiyor…'}`;
+    return `<b>${esc(p.display_name)}</b> ${s.phase === 'roll' || rolling ? 'zar atıyor…' : 'taşını seçiyor…'}`;
   }
+  if (rolling) return '&nbsp;';
   if (s.phase === 'roll') return `${color}<b>Sıra sende!</b> Zara dokun ${s.sixes ? `(${s.sixes}. altı)` : ''}`;
-  return `${color}<b>${s.dice}</b> geldi. Oynatacağın taşı seç.`;
+  return `${color}<b>${s.dice}</b> geldi. Parlayan taşlardan birini seç.`;
 }
 
 // ── Hamleler ────────────────────────────────────────────────────────────────
@@ -113,7 +115,7 @@ const boardCallbacks = {
     sentFor = key;
     ctx?.send({ piece });
   },
-  onSettled() { /* animasyon bitti: kartlar zaten güncel */ },
+  onSettled: () => paintLayer(),
 };
 
 function onClick(e) {

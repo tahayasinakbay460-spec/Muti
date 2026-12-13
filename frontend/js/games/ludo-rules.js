@@ -8,8 +8,8 @@
 export const TRACK = 52;
 export const LAST_TRACK = 50;
 export const FINISH = 56;
-export const COLOR_HEX = [0x22b45a, 0xf5b400, 0x1e9bf0, 0xef3b4a];
-export const COLOR_CSS = ['#22b45a', '#f5b400', '#1e9bf0', '#ef3b4a'];
+export const COLOR_HEX = [0x45c45a, 0xffb62e, 0x2f9bff, 0xf2545b];
+export const COLOR_CSS = ['#45c45a', '#ffb62e', '#2f9bff', '#f2545b'];
 export const COLOR_NAMES = ['Yeşil', 'Sarı', 'Mavi', 'Kırmızı'];
 
 // Ortak yol: yeşilin çıkış karesinden (alt kol, sol sütun) başlayıp saat yönünde 52 kare

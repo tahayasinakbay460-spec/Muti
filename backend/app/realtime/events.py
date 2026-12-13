@@ -5,7 +5,7 @@ Adlar `alan:eylem` biçimindedir ve frontend'deki js/realtime.js ile birebir ayn
 Adları kodun içine elle yazmak yerine buradaki sabitleri kullanırız; böylece yazım
 hatası olursa program daha çalışmadan fark edilir.
 """
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -71,6 +71,7 @@ PLAY_VOICE_JOIN = "play:voice_join"            # istemci → {}: maçta sesli so
 PLAY_VOICE_LEAVE = "play:voice_leave"          # istemci → {}: sesli sohbetten çık
 PLAY_VOICE = "play:voice"                      # sunucu → { joined, ready, info?, initiator }: sesli sohbet durumu
 PLAY_VOICE_SIGNAL = "play:voice_signal"        # iki yönlü (yalnızca mesh): tarayıcılar arası bağlantı mesajı
+PLAY_AIM = "play:aim"                          # iki yönlü: { angle, power, cue } sırası olanın nişanı (rakip canlı görür)
 PLAY_CHAT = "play:chat"                        # istemci → { text } / sunucu → { match_id, message }: maç içi mesaj
 PLAY_EVENTS = (PLAY_QUEUE, PLAY_CANCEL, PLAY_MOVE, PLAY_LEAVE, PLAY_RESUME, PLAY_VOICE_JOIN, PLAY_VOICE_LEAVE,
                PLAY_CHAT)
@@ -136,6 +137,13 @@ class PlaySignalIn(BaseModel):
     """Maç sesli sohbetinde (mesh) karşı tarafa taşınacak bağlantı mesajı: teklif/cevap ya da ağ adayı."""
     description: SessionDescription | None = None
     candidate: IceCandidate | None = None
+
+
+class PlayAimIn(BaseModel):
+    """Bilardoda sırası olanın nişanı. Yalnızca gösterim içindir; vuruşu `play:move` yapar."""
+    angle: float = Field(ge=-10, le=10, allow_inf_nan=False)
+    power: float = Field(default=0, ge=0, le=1, allow_inf_nan=False)
+    cue: tuple[Annotated[float, Field(ge=0, le=3000)], Annotated[float, Field(ge=0, le=3000)]] | None = None
 
 
 class CallSignalIn(BaseModel):
