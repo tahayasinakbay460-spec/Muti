@@ -72,8 +72,8 @@ export function paintClocks(layer, match, show) {
   return left;
 }
 
-// ── Ahşap masa tuşları (Batak'tan başlayarak) ─────────────────────────────────
-// Emoji yerine çizgi ikon, ceviz zemin + pirinç halka (kart masası malzemesi). Üstte yalnızca Ayarlar;
+// ── Masa tuşları ──────────────────────────────────────────────────────────────
+// Emoji yerine çizgi ikon, koyu cam zemin + turkuaz halka (uygulamanın teması; kahverengi yok). Üstte yalnızca Ayarlar;
 // sohbet ve mikrofon oyuncunun kendi plakasının yanında (parmak oraya yakın).
 
 export function settingsButton(style = '') {

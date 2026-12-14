@@ -2443,7 +2443,7 @@ small { font-size: 12px; color: var(--muted); }
 .bg-setting small { font-size: 12px; opacity: 0.7; }
 .bg-setting i { position: relative; flex: none; width: 42px; height: 24px; border-radius: 12px; background: rgba(255, 255, 255, 0.2); transition: background 0.2s; }
 .bg-setting i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
-.bg-setting i.is-on { background: linear-gradient(90deg, #8b5cf6, #6d28d9); }
+.bg-setting i.is-on { background: linear-gradient(90deg, #27cfd8, #1aa3c4); }
 .bg-setting i.is-on::after { transform: translateX(18px); }
 .bg-setting em { font-style: normal; font-size: 22px; opacity: 0.6; }
 .bg-setting.is-danger b { color: #ff6b81; }
@@ -2744,7 +2744,7 @@ small { font-size: 12px; color: var(--muted); }
 .ok-result-how { margin: 0; font-size: 13px; color: var(--muted); }
 .ok-scores { display: grid; gap: 4px; width: 100%; margin: 0; padding: 0; list-style: none; }
 .ok-scores li { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); font-size: 13px; }
-.ok-scores li.is-me { background: rgba(139, 92, 255, 0.2); }
+.ok-scores li.is-me { background: rgba(39, 207, 216, 0.2); }
 .ok-scores em { width: 16px; font-style: normal; font-weight: 900; color: var(--gold); }
 .ok-scores span { flex: 1; text-align: left; }
 .ok-scores b { font-variant-numeric: tabular-nums; }
@@ -2787,7 +2787,7 @@ small { font-size: 12px; color: var(--muted); }
 .play-screen.is-landscape .bg-gear { position: absolute; top: 84px; right: 8px; width: 34px; height: 34px; }
 .play-screen.is-landscape .bg-gear .icon { width: 18px; height: 18px; }
 
-/* Tavla (yatay): mesaj + sesli sohbet sağ sütunda, ahşap yuvarlak tuş (Batak'taki .kit-btn ile aynı malzeme), altında kısa yazı */
+/* Tavla (yatay): mesaj + sesli sohbet sağ sütunda, ortak yuvarlak tuş (.kit-btn), altında kısa yazı */
 .play-screen.is-landscape .play-voice { left: auto; right: 4px; width: 112px; top: auto; bottom: 98px; flex-direction: row; flex-wrap: nowrap; justify-content: center; align-items: flex-start; gap: 10px; }
 .play-screen.is-landscape .play-voice-btn { flex-direction: column; gap: 3px; width: auto; height: auto; padding: 0; background: none; color: #f6ecd6; font-size: 10px; font-weight: 700; }
 .play-screen.is-landscape .play-voice-btn .pv-ic { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #d8a845; color: #f6ecd6;
@@ -2857,24 +2857,22 @@ html:has(.play-screen.is-portrait-own), html:has(.play-screen.is-portrait-own) b
 /* Batak (js/games/batak.js): masa <canvas> (batak-board.js), üstünde HTML katı */
 .bt-host { position: absolute; inset: 0; }
 .bt-table .bt-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* ─── Ahşap masa tuşları (table-kit.js settingsButton / seatActions; Batak'tan başlayarak) ───
-   Malzeme: kart masasının ceviz kenarı + pirinç perçin. Emoji yok, çizgi ikon. */
-.kit-btn { --wood: #5b3620; --wood-dark: #2e180b; --brass: #d8a845; position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0;
-  border-radius: 50%; border: 2px solid var(--brass); color: #f6ecd6; cursor: pointer; pointer-events: auto;
-  background: radial-gradient(circle at 35% 28%, #7a4a2c 0%, var(--wood) 45%, var(--wood-dark) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.35), inset 0 -3px 6px rgba(0, 0, 0, 0.45), 0 3px 0 #1d0f06, 0 6px 12px rgba(0, 0, 0, 0.35);
-  transition: transform 0.08s ease, box-shadow 0.08s ease; }
-.kit-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 235, 190, 0.3), inset 0 -2px 5px rgba(0, 0, 0, 0.5), 0 1px 0 #1d0f06; }
-.kit-btn:focus-visible { outline: 2px solid #fff3c4; outline-offset: 2px; }
+/* ─── Masa tuşları (table-kit.js settingsButton / seatActions): koyu cam + turkuaz halka, çizgi ikon ─── */
+.kit-btn { position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; padding: 0;
+  border-radius: 50%; border: 1.5px solid rgba(111, 243, 238, 0.5); color: #dffcfc; cursor: pointer; pointer-events: auto;
+  background: linear-gradient(180deg, #14455c, #07202f); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 5px 12px rgba(0, 10, 18, 0.45);
+  transition: transform 0.08s ease; }
+.kit-btn:active { transform: scale(0.94); }
+.kit-btn:focus-visible { outline: 2px solid #6ff3ee; outline-offset: 2px; }
 .kit-btn .icon { filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.5)); }
 .kit-btn em { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #d62839; color: #fff;
-  font-size: 10.5px; font-style: normal; font-weight: 800; line-height: 18px; border: 1.5px solid #f6ecd6; }
-.kit-btn.is-idle { color: rgba(246, 236, 214, 0.55); }
-.kit-btn.is-live { border-color: #5fd38a; box-shadow: 0 0 0 3px rgba(95, 211, 138, 0.35), inset 0 -3px 6px rgba(0, 0, 0, 0.45), 0 3px 0 #1d0f06; }
+  font-size: 10.5px; font-style: normal; font-weight: 800; line-height: 18px; border: 1.5px solid #07202f; }
+.kit-btn.is-idle { color: rgba(223, 252, 252, 0.5); }
+.kit-btn.is-live { border-color: #6ff3ee; color: #04222f; background: linear-gradient(180deg, #86f5f3, #30c9d2); box-shadow: 0 0 0 3px rgba(111, 243, 238, 0.25); }
 .kit-btn.is-muted { color: #ff9a9a; }
 .kit-btn.is-invite { animation: kit-invite 1.2s ease-in-out infinite; }
 .kit-btn.is-wait { opacity: 0.7; }
-@keyframes kit-invite { 50% { box-shadow: 0 0 0 6px rgba(216, 168, 69, 0.45), 0 3px 0 #1d0f06; } }
+@keyframes kit-invite { 50% { box-shadow: 0 0 0 6px rgba(111, 243, 238, 0.35); } }
 .kit-settings { z-index: 4; }
 .kit-actions { position: absolute; display: flex; gap: 8px; z-index: 3; }
 .kit-corner .kit-btn { width: 38px; height: 38px; }
@@ -2882,30 +2880,36 @@ html:has(.play-screen.is-portrait-own), html:has(.play-screen.is-portrait-own) b
 @media (prefers-reduced-motion: reduce) { .kit-btn.is-invite { animation: none; } }
 
 /* Batak: oyuncular masanın çerçevesinde; süre fotoğrafın üstünde (.bi-clock), aldığı el köşede rozet */
-.bt-seat { position: absolute; display: grid; justify-items: center; gap: 5px; width: 80px; margin-left: -40px; padding: 0; border: 0; background: none; color: #fff; }
+/* Plaka: koyu cam, ince turkuaz kenar; yandakiler dik, karşıdaki ve ben yatay */
+.bt-seat { position: absolute; display: grid; justify-items: center; gap: 4px; width: 66px; margin: -5px 0 0 -33px; padding: 5px 3px 6px; border: 0; border-radius: 18px; color: #fff;
+  background: linear-gradient(180deg, #123f57, #061b29); box-shadow: 0 0 0 1.5px rgba(111, 243, 238, 0.38), 0 8px 20px rgba(0, 10, 18, 0.55); transition: box-shadow 0.2s; }
+.bt-seat.is-turn { box-shadow: 0 0 0 2px #6ff3ee, 0 0 20px rgba(111, 243, 238, 0.5), 0 8px 20px rgba(0, 10, 18, 0.55); }
 .bt-avatar { position: relative; display: block; width: var(--av); height: var(--av); }
-.bt-avatar .avatar-sm { display: block; width: 100%; height: 100%; border: 2.5px solid rgba(255, 255, 255, 0.85); box-shadow: 0 5px 14px rgba(0, 12, 20, 0.55); }
+.bt-avatar .avatar-sm { display: block; width: 100%; height: 100%; border: 2px solid rgba(255, 255, 255, 0.85); }
 .bt-seat.is-turn .avatar-sm { border-color: #6ff3ee; }
-.bt-who { display: grid; justify-items: center; max-width: 100%; padding: 2px 9px 3px; border-radius: 9px; background: rgba(3, 22, 34, 0.78); line-height: 1.2; }
+.bt-seat .bi-clock { inset: -2px; }
+.bt-who { display: grid; justify-items: center; max-width: 100%; line-height: 1.2; }
 .bt-who b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 800; }
-.bt-who small { font-size: 10.5px; font-weight: 600; color: #9cc6d2; white-space: nowrap; }
+.bt-who small { font-size: 10.5px; font-weight: 600; color: #8fe3e8; white-space: nowrap; }
 .bt-who small.is-neg { color: #ff9a9a; }
-.bt-seat.pos-0 { width: auto; margin: 0; transform: translateX(-50%); grid-auto-flow: column; align-items: center; gap: 0; }
-.bt-seat.pos-0 .bt-who { justify-items: start; margin-left: -8px; padding: 4px 14px 5px 17px; border-radius: 0 12px 12px 0; }
-.bt-seat.pos-0 .bt-avatar { z-index: 1; }
-.bt-seat.pos-0 .bt-who b { font-size: 13.5px; }
+.bt-seat.pos-0, .bt-seat.pos-2 { width: auto; margin: -4px 0 0; padding: 4px 20px 4px 4px; transform: translateX(-50%); grid-auto-flow: column; align-items: center; gap: 10px; border-radius: 999px; }
+.bt-seat.pos-0 .bt-who, .bt-seat.pos-2 .bt-who { justify-items: start; max-width: 96px; }
+.bt-seat.pos-0 .bt-who b, .bt-seat.pos-2 .bt-who b { font-size: 14px; }
+.bt-mic { position: absolute; right: -3px; bottom: -2px; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #061b29; color: #04222f; background: #5ceaec; }
 .bt-badge { position: absolute; right: -9px; top: -5px; z-index: 2; min-width: 25px; height: 25px; padding: 0 6px; border-radius: 13px; display: grid; place-items: center;
   font: 400 14.5px/1 'Lilita One', var(--display); color: #04222f; background: #5ceaec; box-shadow: 0 0 0 2px #06263a, 0 3px 8px rgba(0, 10, 18, 0.5); }
 .bt-badge.is-bid { color: #3d2100; background: linear-gradient(180deg, #ffdf7a, #f2a81d); }
 .bt-badge.is-pass { color: #cfe0e6; background: #2b4757; font-size: 12px; }
-.bt-seat.pos-1 .bt-badge { right: auto; left: -9px; }
-.bt-seat.pos-0 .bt-badge { right: calc(100% + 1px); top: 50%; transform: translateY(-50%); }
+.bt-seat.pos-3 .bt-badge { right: auto; left: calc(100% - 4px); top: auto; bottom: -6px; }
+.bt-seat.pos-1 .bt-badge { right: calc(100% - 4px); top: auto; bottom: -6px; }
+.bt-seat.pos-0 .bt-badge, .bt-seat.pos-2 .bt-badge { right: calc(100% - 4px); top: 50%; transform: translateY(-50%); }
 .bt-bubble { bottom: auto; top: calc(var(--av) * 0.2); left: calc(50% + var(--av) / 2 + 8px); transform: none; width: max-content; z-index: 6; }
+.bt-seat.pos-2 .bt-bubble { top: calc(100% + 6px); left: 50%; transform: translateX(-50%); }
 .bt-seat.pos-1 .bt-bubble { left: auto; right: calc(50% + var(--av) / 2 + 8px); }
 .bt-seat.pos-0 .bt-bubble { top: auto; bottom: calc(100% + 6px); left: 0; }
-.bt-info { position: absolute; display: grid; justify-items: center; align-content: center; gap: 1px; width: 52px; height: 52px; border-radius: 15px; background: rgba(4, 22, 36, 0.6); box-shadow: inset 0 0 0 1px rgba(140, 235, 250, 0.16); }
+.bt-info { position: absolute; display: grid; justify-items: center; align-content: center; gap: 1px; width: 50px; height: 46px; border-radius: 14px; background: linear-gradient(180deg, #123f57, #061b29); box-shadow: 0 0 0 1.5px rgba(111, 243, 238, 0.38), 0 6px 14px rgba(0, 10, 18, 0.45); }
 .bt-info.is-left { left: 10px; }
-.bt-info.is-right { right: 10px; background: #f4fbfc; box-shadow: 0 4px 12px rgba(0, 10, 18, 0.4); }
+.bt-info.is-right { right: 10px; background: #f4fbfc; box-shadow: 0 0 0 1.5px #6ff3ee, 0 6px 14px rgba(0, 10, 18, 0.45); }
 .bt-info small { font-size: 10px; font-weight: 700; color: #9cc6d2; }
 .bt-info.is-right small { color: #45616d; }
 .bt-info b { font: 400 18px/1.1 'Lilita One', var(--display); }

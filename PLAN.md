@@ -1,6 +1,6 @@
 # Plan: Profil, Instagram havası (2026-12-14)
 
-Müşteri panel görünümünü beğenmedi. Profil sekmesi ve başkasının profili tek ekran, Instagram düzeni, turkuaz-siyah tema (yapıldı, yerelde; ayrıntı GECMIS.md). Kalan: onayla commit + yayın.
+Müşteri panel görünümünü beğenmedi. Profil sekmesi ve başkasının profili tek ekran, Instagram düzeni, turkuaz-siyah tema (yapıldı, canlıda; ayrıntı GECMIS.md). Kalan: telefonda bakılması.
 
 ---
 
@@ -10,7 +10,7 @@ Müşteri panel görünümünü beğenmedi. Profil sekmesi ve başkasının prof
 2. Ludo masası: yeni tahta, akıcı hareket, 3D zar (yapıldı, yerelde).
 3. Okey: masa kalır, küçük değişiklikler (kullanıcıyla konuşulacak).
 4. Bilardo: dik masa, yeni fizik, süre sayacı, kalan toplar, güç kutusu (yapıldı, yerelde).
-   Batak: turkuaz masa, akan süre, sürükleyerek atma (yapıldı, canlıda).
+   Batak: bilardo gibi kalın çerçeveli turkuaz-siyah masa, plakalar, temaya uygun tuşlar (yapıldı, 2026-12-14). Bütün oyunlar turkuaz-siyah olacak, kahverengi yok (kullanıcı kararı).
    Diğer masalar sırayla: Tavla, Kelime, Dört Bağla, Taş-Kağıt-Makas.
 5. Karar bekleyen: bahis, özel masa (Oluştur / Ara).
 

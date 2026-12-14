@@ -21,7 +21,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const sortHand = (hand) => [...hand].sort((a, b) => SUIT_ORDER.indexOf(suitOf(a)) - SUIT_ORDER.indexOf(suitOf(b)) || rankOf(a) - rankOf(b));
 
 // ── Ölçüler ────────────────────────────────────────────────────────────────
-// Yukarıdan aşağı: üst satır → karşıdaki oyuncu (çerçevenin üstünde) → masa → ben (çerçevenin altında) → elim → sohbet çubuğu
+// Yukarıdan aşağı: üst satır → karşıdaki oyuncu (üst çerçevede) → masa → ben (alt çerçevede) → elim → sohbet çubuğu
 export function batakLayout(W, H) {
   const top = 52;
   const bar = 58;
@@ -31,21 +31,21 @@ export function batakLayout(W, H) {
   const rowA = rowB - ch * 0.52;              // arkadaki (üst) sıra
   const handTop = rowA - ch / 2;
   const av = H < 720 ? 48 : 56;               // oyuncu fotoğrafı
-  const rail = 11;
+  const rail = 24;                            // çerçeve kalınlığı; oyuncular bunun üstünde oturur
   // Seçilen kart ch*0.28 yukarı kalkar: benim fotoğrafım ondan da yukarıda durur, yoksa karta dokunuş bana gider
-  const meY = handTop - ch * 0.28 - av / 2 - 4;
-  const table = { x: 44, y: top + av / 2 + 6, w: W - 88, rail };
-  table.h = meY - rail - table.y;
-  table.r = Math.min(table.w / 2, table.h / 2, 120);
+  const meY = handTop - ch * 0.28 - av / 2 - 8;
+  const table = { x: 12 + rail, y: top + rail + 14, w: W - (12 + rail) * 2, rail };
+  table.h = meY - rail / 2 - table.y;
+  table.r = Math.min(table.w / 2, table.h / 2, 78);
   const mid = table.y + table.h * 0.46;
   // Kısa ekranda yandakiler biraz yukarı çıkar: ihale paneli (en fazla ~118 px) isimlerini kapatmasın
-  const sideY = Math.min(mid, meY - av - 14 - 118 - 40);
+  const sideY = Math.min(mid, meY - av - 14 - 118 - 46);
   const cx = W / 2;
   const seats = [
     { x: cx, y: meY },
-    { x: W - 40, y: sideY },
+    { x: W - 37, y: sideY },
     { x: cx, y: top + av / 2 },
-    { x: 40, y: sideY },
+    { x: 37, y: sideY },
   ];
   const tw = Math.round(cw * 0.9);
   const th = Math.round(tw * 1.45);
@@ -59,9 +59,9 @@ export function batakLayout(W, H) {
   const bw = Math.round(av * 0.56);
   const backs = [
     null,
-    { x: seats[1].x - av * 0.12, y: sideY, rot: -Math.PI / 2 },
+    { x: seats[1].x - av * 0.34, y: sideY, rot: -Math.PI / 2 },
     { x: cx, y: seats[2].y + av * 0.34, rot: Math.PI },
-    { x: seats[3].x + av * 0.12, y: sideY, rot: Math.PI / 2 },
+    { x: seats[3].x + av * 0.34, y: sideY, rot: Math.PI / 2 },
   ];
   return { W, H, top, bar, av, cw, ch, rowA, rowB, handTop, table, mid, tw, th, cx, seats, trick, backs, bw };
 }

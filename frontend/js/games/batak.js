@@ -118,7 +118,7 @@ function seatHtml(seat, allBubbles) {
   return `
     <button class="bt-seat pos-${rel} ${match.status === 'playing' && s.turn === seat ? 'is-turn' : ''}" data-player="${seat}"
       style="left:${at.x}px;top:${at.y - L.av / 2}px;--av:${L.av}px" aria-label="${esc(p.display_name)} profili">
-      <span class="bt-avatar">${avatarImg(p, 'avatar-sm')}${clockHtml(seat)}${seatBadge(seat)}${inVoice ? '<em class="okx-mic">🎙</em>' : ''}</span>
+      <span class="bt-avatar">${avatarImg(p, 'avatar-sm')}${clockHtml(seat)}${seatBadge(seat)}${inVoice ? `<em class="bt-mic">${icon('mic', 12)}</em>` : ''}</span>
       <span class="bt-who"><b>${esc(seat === match.me ? 'Sen' : p.is_bot ? 'Bot' : p.display_name)}</b><small class="${s.scores[seat] < 0 ? 'is-neg' : ''}">${away ? 'Uzakta' : `${s.scores[seat]} puan`}</small></span>
       ${bubble ? `<span class="okx-bubble bt-bubble">${esc(bubble)}</span>` : ''}
     </button>`;
