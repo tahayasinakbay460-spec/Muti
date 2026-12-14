@@ -1,10 +1,16 @@
+# Plan: Profil ekranları, Yalla'ya yakın (2026-12-14)
+
+Ben sayfası ve başkasının profili yenilendi (yapıldı, yerelde; ayrıntı GECMIS.md). Kalan: kullanıcının bakması, onayla commit + yayın.
+
+---
+
 # Plan: Oyunları güzelleştirme (2026-12-13)
 
 1. Bütün oyunların giriş ekranı: turkuaz-siyah tema, 3D görsel, kabartmalı tuşlar (yapıldı, yerelde).
 2. Ludo masası: yeni tahta, akıcı hareket, 3D zar (yapıldı, yerelde).
 3. Okey: masa kalır, küçük değişiklikler (kullanıcıyla konuşulacak).
 4. Bilardo: dik masa, yeni fizik, süre sayacı, kalan toplar, güç kutusu (yapıldı, yerelde).
-   Batak: turkuaz masa, akan süre, sürükleyerek atma (yapıldı, yerelde).
+   Batak: turkuaz masa, akan süre, sürükleyerek atma (yapıldı, canlıda).
    Diğer masalar sırayla: Tavla, Kelime, Dört Bağla, Taş-Kağıt-Makas.
 5. Karar bekleyen: bahis, özel masa (Oluştur / Ara).
 

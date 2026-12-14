@@ -9,7 +9,9 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
-**2026-12-13 — (commit'lenmedi) Profil sadeleşti, Batak masası yenilendi.** Kullanıcı: "karşı tarafın profili çok kötü görünüyor, sadeleştirelim; aynı ambiyansı başka oyunlara da yapalım, mesela Batak". Profil: ortada fotoğraf + ad + tek satır bilgi, iki tuş + hediye, üç sekme (Anılar / Hediyeler / Hakkında); ID, başarılar ve eşyalar Hakkında'da, CP teklifi ⋮ menüsünde. Oyundaki oyuncu paneli küçük kart. Batak: turkuaz masa, fotoğrafta akan süre, 10 tuşlu ihale paneli, kartı masaya sürükleyerek atma. Sırada: Tavla, Kelime, Dört Bağla, Taş-Kağıt-Makas; Okey'de küçük değişiklik.
+**2026-12-14 — (commit'lenmedi) Profil ekranları yenilendi: Yalla'ya yakın, kendi turkuaz-siyah temamızda.** Kullanıcı Yalla, Xena, TikTok ve Instagram profil görüntülerini gönderdi: "hepsinden ufak karıştır ama kendimize özgü; Yalla'yı çok sevdim, ona yakın olsun". Yapılan: Ben sayfası (`me.js`) ve başkasının profili (`profile.js`), ortak CP şeridi. **Sırada:** kullanıcının bakması → onayla commit + yayın; sonra Tavla masası.
+
+**2026-12-13 — CANLIDA (commit `0a1da6c`) Profil sadeleşti, Batak masası yenilendi.** Kullanıcı: "karşı tarafın profili çok kötü görünüyor, sadeleştirelim; aynı ambiyansı başka oyunlara da yapalım, mesela Batak". Profil: ortada fotoğraf + ad + tek satır bilgi, iki tuş + hediye, üç sekme (Anılar / Hediyeler / Hakkında); ID, başarılar ve eşyalar Hakkında'da, CP teklifi ⋮ menüsünde. Oyundaki oyuncu paneli küçük kart. Batak: turkuaz masa, fotoğrafta akan süre, 10 tuşlu ihale paneli, kartı masaya sürükleyerek atma. Sırada: Tavla, Kelime, Dört Bağla, Taş-Kağıt-Makas; Okey'de küçük değişiklik.
 
 **2026-12-13 — Ludo'da otomatik oynama kalktı, bilardo hızlandı.** Kullanıcı canlıda denedi: "Ludo kendisi yürüyor, istemiyorum", "bilardo çok güzel ama klon gibi, fizik biraz hantal". Yapılan: Ludo'da tek taş oynanabilse bile oyuncu oynatır; süre (15 → 20 sn) dolunca yalnızca sıra geçer, yerine oynanmaz (3 kez üst üste = bot geçer). Bilardo temposu: hız ×1,4, sürtünme ×2 (ortalama vuruş 3,5 → 2,6 sn), isteka ve rakip vuruşu daha çabuk. Masa kendi kimliğimizde: lacivert cila, ışıklı turkuaz şerit, çuhada MUTI. Tempo ayarı: `billiards_physics.py` baştaki sabitler.
 
@@ -218,6 +220,20 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 
 # Kayıtlar
 
+## 2026-12-14 — Profil ekranları: Yalla'ya yakın, turkuaz-siyah
+
+**Amaç:** Kendi sayfam ve başkasının profili; temel Yalla, Xena ve Instagram'dan parçalar, kendi temamız.
+
+**Yapılan:**
+- Ben: kapak fotoğrafı üstte siyaha erir; avatar (+ tuşu), ad, ID, biyografi; dört sayı; Düzenle / Paylaş; Cüzdan kartı (coin, elmas, içinde Günlük ödül + VIP Kulüp); Görevler, Mağaza, Eşyalarım, Sıralama; pembe CP şeridi; satırlar (Anılarım, Yayın odam, Ajans, Etkinlikler, Ayarlar).
+- CP'si olmayana kapatılabilir "CP'ni seç" daveti: takip ettiklerinden seçer, profil teklif paneliyle açılır (`?cp=1`).
+- Herkese açık profil: ortada büyük avatar, ID | ülke | yaş, seviye / VIP / yayıncı + ilk 3 başarı; Anı / Takipçi / Takip; odadaysa "Katıl" kartı, CP kartı; hediye + Takip et + Mesaj. Sekmeler Anılar · Onurlar · Hakkında (`?tab=about`).
+- Yalnızca frontend; backend değişmedi.
+
+**Doğrulama:** 61 frontend testi ve 31 tarayıcı testi geçiyor (2'si yeni). Örnek veriyle telefon boyutunda ekran görüntülerine bakıldı (misafir, CP'li, odada, teklif gelmiş).
+
+**Açık kalanlar:** gerçek telefonda denenmedi; commit ve yayın kullanıcı onayı bekliyor.
+
 ## 2026-12-13 — Sade profil ve yeni Batak masası
 
 **Amaç:** Kullanıcı başkasının profilini ve Batak'ı beğenmedi; bilardo/Ludo ambiyansı istendi.
@@ -231,7 +247,12 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 
 **Doğrulama:** bota karşı üç ekran boyutunda (390×844, 375×667, 360×640) birer el oynandı, atılan 13 kartın hepsi gitti. Frontend ve e2e testleri geçti; yeni e2e: küçük telefonda ihale paneli oyuncu adlarını kapatmaz. Backend değişmedi.
 
-**Açık kalan:** gerçek telefonda deneme; CP teklifi menüde olduğu için daha az görünür (kullanıcı isterse öne alınır).
+**Yayın:** commit `0a1da6c`, GitHub kontrolleri 6/6 yeşil. Sunucuda önce yedek (`muti-2026-12-13_1238.sql.gz`), sonra güncelleme; uygulama hatasız açıldı, site yeni dosyaları veriyor. Canlıda maç oynanmadı.
+
+**Açık kalan:**
+- Kullanıcı sonra tekrar bakacak: gerçek telefonda Batak (kart sürükleme hissi) ve yeni profil.
+- Karar bekliyor: CP teklifi ⋮ menüsünde kalsın mı, yoksa hediye tuşunun yanına küçük 💍 tuşu mu konsun.
+- Sıradaki masalar: Tavla, Kelime Yarışı, Dört Bağla, Taş-Kağıt-Makas; Okey'de yalnızca küçük dokunuş. Bahis ve özel masa (Oluştur / Ara) kararı da bekliyor.
 
 ## 2026-12-09 (3) — "Ben" sayfası (alt çubuktaki Profil sekmesi)
 

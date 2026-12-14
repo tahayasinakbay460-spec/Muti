@@ -21,19 +21,19 @@ test('Ben sayfası: üst kart, biyografi, düzenle, menü; Anılarım herkese a�
   await page.goto('/#/profile');
   await expect(page.locator('.me-card')).toBeVisible();
   await expect(page.locator('.me-counts > *')).toHaveCount(4);
-  await expect(page.locator('.me-tile')).toHaveCount(8);
-  await expect(page.locator('.me-vip')).toBeVisible();
-  await page.locator('[data-action="edit"]').click();
+  await expect(page.locator('.me-tile')).toHaveCount(4);
+  await expect(page.locator('.me-mini.is-vip')).toBeVisible();
+  await page.locator('.me-actions [data-action="edit"]').click();
   await expect(page.locator('#edit-profile-form')).toBeVisible();
   await page.reload();
-  await page.locator('.me-tile', { hasText: 'Anılarım' }).click();
+  await page.locator('.me-rows a', { hasText: 'Anılarım' }).click();
   await expect(page).toHaveURL(/#\/profile\/\d+$/);
   await expect(page.locator('#profile-tabs')).toBeVisible();
 });
 
-test('Profil: üç sekme; ID ve eşyalar Hakkında sekmesinde', async ({ page }) => {
+test('Profil: üç sekme; ID üstte, eşyalar Hakkında sekmesinde', async ({ page }) => {
   await page.goto('/#/profile');
-  await page.locator('.me-tile', { hasText: 'Anılarım' }).click();
+  await page.locator('.me-rows a', { hasText: 'Anılarım' }).click();
   await expect(page.locator('#profile-tabs button')).toHaveCount(3);
   for (const tab of ['gifts', 'posts', 'about']) {
     await page.locator(`#profile-tabs [data-tab="${tab}"]`).click();
@@ -54,6 +54,28 @@ test('Başkasının profili: hediye tuşu, CP teklifi menüde', async ({ page, r
   }).toPass({ timeout: 10_000 });
   await page.locator('[data-menu="cp"]').click();
   await expect(page.locator('[data-confirm-propose]')).toBeVisible();
+});
+
+test('Takip et tuşu işarete döner; Ben sayfasındaki CP seçimi teklif panelini açar', async ({ page, request }) => {
+  const other = await newGuest(request);
+  await page.goto(`/#/profile/${other.user.id}`);
+  await page.locator('[data-action="follow"]').click();
+  await expect(page.locator('.pf-follow.is-on')).toBeVisible();
+  await page.goto('/#/profile');
+  await page.locator('[data-action="find-cp"]').click();
+  await page.locator(`.sheet a[href="#/profile/${other.user.id}?cp=1"]`).click();
+  await expect(page.locator('[data-confirm-propose]')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`#/profile/${other.user.id}$`));
+});
+
+test('Ben sayfası: günlük ödül alınır, CP şeridi kapatılınca geri gelmez', async ({ page }) => {
+  await page.goto('/#/profile');
+  await page.locator('[data-action="checkin"]').click();
+  await expect(page.locator('.me-mini.is-daily')).toContainText('Bugün alındı');
+  await page.locator('[data-action="close-cp"]').click();
+  await page.reload();
+  await expect(page.locator('.me-card')).toBeVisible();
+  await expect(page.locator('.cp-strip')).toHaveCount(0);
 });
 
 test('Mesajlar: arama, dört kısayol; Anılar: paylaş tuşu', async ({ page }) => {
