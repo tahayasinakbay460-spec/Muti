@@ -9,7 +9,9 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
-**2026-12-14 — (commit'lenmedi) Profil ekranları yenilendi: Yalla'ya yakın, kendi turkuaz-siyah temamızda.** Kullanıcı Yalla, Xena, TikTok ve Instagram profil görüntülerini gönderdi: "hepsinden ufak karıştır ama kendimize özgü; Yalla'yı çok sevdim, ona yakın olsun". Yapılan: Ben sayfası (`me.js`) ve başkasının profili (`profile.js`), ortak CP şeridi. **Sırada:** kullanıcının bakması → onayla commit + yayın; sonra Tavla masası.
+**2026-12-14 (2) — (commit'lenmedi) Profil Instagram havasına çevrildi.** Müşteri aynı gün yayınlanan panel görünümünü beğenmedi; kullanıcı: "Instagram havası, bizim temayla; Ajans / Yayın odam profilde gereksiz, Odalar → Ben'de zaten var". Yapılan: `me.js` silindi, Profil sekmesi de `profile.js`'i açar (tek ekran). Kapak + üstüne binen sayfa, avatar + Anı/Takipçi/Takip, ad, ID, biyografi, VIP/seviye/yayıncı plakaları, iki tuş, öne çıkan yuvarlaklar (CP + başarılar), ikonlu üç sekme, anı ızgarası. Cüzdan, Mağaza, Eşyalarım, Görevler, Ziyaretçiler, Ayarlar ☰ menüsünde. Doğrulama: tarayıcı ve 61 frontend testi geçiyor, örnek veriyle ekran görüntülerine bakıldı; gerçek telefonda denenmedi. Aşağıdaki kayıttaki panel düzeni geçersiz. **Sırada:** kullanıcının bakması → onayla yayın; sonra Tavla masası.
+
+**2026-12-14 — CANLIDA (commit `7ea064e`) Profil ekranları yenilendi: Yalla'ya yakın, kendi turkuaz-siyah temamızda.** Kullanıcı Yalla, Xena, TikTok ve Instagram profil görüntülerini gönderdi: "hepsinden ufak karıştır ama kendimize özgü; Yalla'yı çok sevdim, ona yakın olsun". Yapılan: Ben sayfası (`me.js`) ve başkasının profili (`profile.js`), ortak CP şeridi. Aynı gün kullanıcı telefonda baktı: "benim profilim on numara, başkasınınki profesyonel durmuyor, aynı ambiyans olsun" → herkese açık profil Ben sayfasının düzenine alındı (avatar solda, kartlar, "Aldığı hediyeler" kartı, sekmeler tek kartın içinde; **commit'lenmedi**). **Sırada:** kullanıcının bakması → onayla yayın; sonra Tavla masası.
 
 **2026-12-13 — CANLIDA (commit `0a1da6c`) Profil sadeleşti, Batak masası yenilendi.** Kullanıcı: "karşı tarafın profili çok kötü görünüyor, sadeleştirelim; aynı ambiyansı başka oyunlara da yapalım, mesela Batak". Profil: ortada fotoğraf + ad + tek satır bilgi, iki tuş + hediye, üç sekme (Anılar / Hediyeler / Hakkında); ID, başarılar ve eşyalar Hakkında'da, CP teklifi ⋮ menüsünde. Oyundaki oyuncu paneli küçük kart. Batak: turkuaz masa, fotoğrafta akan süre, 10 tuşlu ihale paneli, kartı masaya sürükleyerek atma. Sırada: Tavla, Kelime, Dört Bağla, Taş-Kağıt-Makas; Okey'de küçük değişiklik.
 
@@ -232,7 +234,7 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 
 **Doğrulama:** 61 frontend testi ve 31 tarayıcı testi geçiyor (2'si yeni). Örnek veriyle telefon boyutunda ekran görüntülerine bakıldı (misafir, CP'li, odada, teklif gelmiş).
 
-**Açık kalanlar:** gerçek telefonda denenmedi; commit ve yayın kullanıcı onayı bekliyor.
+**Açık kalanlar:** gerçek telefonda denenmedi.
 
 ## 2026-12-13 — Sade profil ve yeni Batak masası
 

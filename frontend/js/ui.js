@@ -30,6 +30,7 @@ const ICON_PATHS = {
   'chevron-left': '<path d="m15 5-7 7 7 7"/>',
   'chevron-right': '<path d="m9 5 7 7-7 7"/>',
   'chevron-down': '<path d="m5 9 7 7 7-7"/>',
+  menu: '<path d="M4 6.500h16M4 12h16M4 17.500h16"/>',
   more: '<circle cx="12" cy="5" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="12" cy="19" r="1.300"/>',
   share: '<path d="M14 5l7 6-7 6v-4c-5 0-8 1.500-11 6 1-7 4-10 11-10z"/>',
   smile: '<circle cx="12" cy="12" r="9"/><path d="M8.500 14.500a4.500 4.500 0 0 0 7 0M9 10h.01M15 10h.01"/>',

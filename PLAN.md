@@ -1,6 +1,6 @@
-# Plan: Profil ekranları, Yalla'ya yakın (2026-12-14)
+# Plan: Profil, Instagram havası (2026-12-14)
 
-Ben sayfası ve başkasının profili yenilendi (yapıldı, yerelde; ayrıntı GECMIS.md). Kalan: kullanıcının bakması, onayla commit + yayın.
+Müşteri panel görünümünü beğenmedi. Profil sekmesi ve başkasının profili tek ekran, Instagram düzeni, turkuaz-siyah tema (yapıldı, yerelde; ayrıntı GECMIS.md). Kalan: onayla commit + yayın.
 
 ---
 
