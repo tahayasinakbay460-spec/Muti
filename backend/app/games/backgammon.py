@@ -201,8 +201,9 @@ def reach(state: dict) -> dict[tuple, list[tuple]]:
     """
     Sırası gelen oyuncunun bir pulu TEK SÜRÜKLEMEDE nereye götürebileceği: {(nereden, nereye): yol}.
     Yol, sırayla oynanacak tek zarlık hamlelerdir (ör. 6-5 ile 12 → 6 → 1). Her adım o anki duruma göre
-    yeniden denetlenir; böylece yol da zorunlu hamle kuralına uyar. Ara durakta rakip pulu kıran yol
-    yerine kırmayanı seçilir (oyuncu yalnızca varacağı yeri seçti; yolda kırmayı istememiş olabilir).
+    yeniden denetlenir; böylece yol da zorunlu hamle kuralına uyar. Aynı yere iki yoldan varılıyorsa ara
+    durakta rakip pulu KIRAN yol seçilir (6-3 ile 9'luk sürükleme, 3'te açık pul varsa onu kırarak geçer;
+    kullanıcı isteği 2026-12-14). Kırmadan geçmek isteyen pulları tek tek oynar ya da geri alır.
     """
     if state["phase"] != "move":
         return {}
@@ -217,8 +218,8 @@ def reach(state: dict) -> dict[tuple, list[tuple]]:
             done = play_step(nxt, seat, (step["from"], step["to"]))
             new_path = path + [(step["from"], step["to"])]
             key = (source, step["to"])
-            # Yalnızca ara duraklardaki kırmalar sayılır (son duraktaki kırma oyuncunun isteği)
-            if key not in found or hits < found[key][0]:
+            # Yalnızca ara duraklardaki kırmalar sayılır (son duraktaki kırma her yolda aynıdır)
+            if key not in found or hits > found[key][0]:
                 found[key] = (hits, new_path)
             if step["to"] != "off" and nxt["dice"]:
                 walk(nxt, source, step["to"], new_path, hits + (1 if done["hit"] else 0))

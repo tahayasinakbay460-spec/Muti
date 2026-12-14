@@ -11,7 +11,7 @@ Müşteri panel görünümünü beğenmedi. Profil sekmesi ve başkasının prof
 3. Okey: masa kalır, küçük değişiklikler (kullanıcıyla konuşulacak).
 4. Bilardo: dik masa, yeni fizik, süre sayacı, kalan toplar, güç kutusu (yapıldı, yerelde).
    Batak: bilardo gibi kalın çerçeveli turkuaz-siyah masa, plakalar, temaya uygun tuşlar (yapıldı, 2026-12-14). Bütün oyunlar turkuaz-siyah olacak, kahverengi yok (kullanıcı kararı).
-   Tavla, Okey, Kelime (tek kişilik bulmaca) aynı temada (yapıldı, 2026-12-14).
+   Okey, Kelime (tek kişilik bulmaca) aynı temada (yapıldı, 2026-12-14). Tavla klasik ahşap kalır, yalnızca arka planı Muti (kullanıcı kararı).
    Kalan masalar: Dört Bağla, Taş-Kağıt-Makas.
 5. Karar bekleyen: bahis, özel masa (Oluştur / Ara).
 

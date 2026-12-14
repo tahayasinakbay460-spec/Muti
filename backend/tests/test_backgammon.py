@@ -210,15 +210,27 @@ def test_one_drag_can_use_both_dice():
         engine.apply(state, 0, {"from": 12, "to": 1})
 
 
-def test_drag_path_avoids_hitting_on_the_way():
-    # 12 → 1 iki yoldan gidilir: 6'dan (rakibin açık pulu var) ya da 7'den; kırmayan yol seçilir
+def test_drag_path_hits_on_the_way():
+    # 12 → 1 iki yoldan gidilir: 6'dan (rakibin açık pulu var) ya da 7'den; kıran yol seçilir
     state = empty_state(turn=0, dice=(6, 5))
     state["points"][12] = 1
     state["points"][6] = -1
     state["points"][20] = -1
-    assert reach(state)[(12, 1)] == [(12, 7), (7, 1)]
+    assert reach(state)[(12, 1)] == [(12, 6), (6, 1)]
     engine.apply(state, 0, {"from": 12, "to": 1})
-    assert state["bar"] == [0, 0]
+    assert state["bar"] == [0, 1] and state["points"][1] == 1 and state["points"][6] == 0
+    # Açık pul öteki ara durakta olsa da bulunur (zarların sırası önemli değil)
+    state = empty_state(turn=0, dice=(6, 5))
+    state["points"][12] = 1
+    state["points"][7] = -1
+    state["points"][20] = -1
+    assert reach(state)[(12, 1)] == [(12, 7), (7, 1)]
+    # İkinci oyuncu için de aynı (ters yön): 3-6 ile 10 → 19, yolda 13'teki pul
+    state = empty_state(turn=1, dice=(6, 3))
+    state["points"][10] = -1
+    state["points"][13] = 1
+    state["points"][3] = 1
+    assert reach(state)[(10, 19)] == [(10, 13), (13, 19)]
 
 
 def test_timeout_mid_turn_finishes_the_turn_instead_of_losing():

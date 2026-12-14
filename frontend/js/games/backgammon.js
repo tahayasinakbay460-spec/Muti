@@ -32,7 +32,7 @@ function saveAssist() {
   try { localStorage.setItem(ASSIST_KEY, assist ? 'on' : 'off'); } catch { /* bu oturumluk */ }
 }
 
-// İskelet: maç başına bir kez kurulur (play.js `keepsArena`). Değişen üç parçayı (zar at, geri al, yol) `paintTools` yazar.
+// İskelet: maç başına bir kez kurulur (play.js `keepsArena`). Değişen iki parçayı (zar at, geri al) `paintTools` yazar.
 function render() {
   return `
     <div class="bg-table">
@@ -40,15 +40,9 @@ function render() {
         ${board ? '' : '<div class="bg-loading">Tahta hazırlanıyor…</div>'}
         <div data-bg="roll"></div>
       </div>
-      <!-- Sağ sütun: üstte rakip kartı, altta benim kartım (play.js çizer); ortada bu tuşlar,
-           altlarında mesaj + sesli sohbet. Sol taraf tamamen tahtanın. -->
-      <div class="bg-side is-right">
-        <!-- Ayarlar (ses, yardımlı/yardımsız, şikâyet, oyundan çık) rakip kartının altında küçük yuvarlak tuş;
-             Geri al ortada tek başına (kullanıcı: ikisi yan yana durmasın, karışıyor) -->
-        <button class="kit-btn bg-gear" data-bg-settings aria-label="Ayarlar">${icon('settings', 20)}</button>
-        <div class="bg-tools" data-bg="undo"></div>
-        <span class="bg-pips" data-bg="pips"></span>
-      </div>
+      <!-- Sağ sütun: üstte rakip, altta ben (play.js çizer). Ortada tek büyük tuş (Geri al), altında
+           mesaj / ses / ayarlar takımı (play.js .play-voice, ayarlar tuşu dockButtons) -->
+      <div class="bg-side is-right"><div class="bg-tools" data-bg="undo"></div></div>
     </div>`;
 }
 
@@ -65,9 +59,14 @@ function paintTools(container, match) {
   // Basınca kilitlenir (çift dokunma olmasın); yeni durumda hâlâ atma sırası bendeyse yeniden açılır
   const rollBtn = part('roll').querySelector('button');
   if (rollBtn) rollBtn.disabled = false;
-  setHtml(part('undo'), `<button class="bg-undo ${undo ? 'is-ready' : ''}" data-bg-undo ${undo ? '' : 'disabled'}>${icon('undo', 20)}Geri al</button>`);
-  setHtml(part('pips'), `Yol <b>${s.pips[me]}</b> · <b>${s.pips[1 - me]}</b>`);
+  setHtml(part('undo'), `<button class="bg-undo ${undo ? 'is-ready' : ''}" data-bg-undo ${undo ? '' : 'disabled'}>${icon('undo', 17)}Geri al</button>`);
 }
+
+// Oyuncu kartında adın altı: pul rengi + toplamaya kalan yol (az olan önde). Benim pullarım hep açık renk çizilir.
+const playerNote = (match, seat) => `<small class="bg-note"><i class="${seat === match.me ? 'is-light' : ''}"></i>Yol ${match.state.pips[seat]}</small>`;
+
+// Mesaj ve ses tuşlarıyla aynı takımda duran tuş
+const dockButtons = () => `<button class="play-voice-btn" data-bg-settings aria-label="Ayarlar"><span class="pv-ic">${icon('settings', 19)}</span></button>`;
 
 const canMoveOf = (match) => match.status === 'playing' && match.to_move.includes(match.me);
 
@@ -241,6 +240,6 @@ function statusText(match) {
 }
 
 export const backgammonView = {
-  render, handle, attach, afterRender, onError, statusText, setLandscape, keepsArena: true, landscape: true, forceLandscape: true, icon: '🎲',
+  render, handle, attach, afterRender, onError, statusText, setLandscape, keepsArena: true, clockOnAvatar: true, playerNote, dockButtons, landscape: true, forceLandscape: true, icon: '🎲',
   hint: 'Pullarını evine getirip topla; 15 pulu ilk toplayan kazanır. Rakip hiç pul toplayamadan biterse mars (çift sayı)!',
 };

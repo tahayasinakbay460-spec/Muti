@@ -1,5 +1,5 @@
 // Ekranların ortak kullandığı küçük arayüz yardımcıları.
-import { DEFAULT_AVATAR_URL } from './config.js';
+import { avatarArt } from './avatar-art.js';
 
 // Kullanıcıdan gelen metni HTML'e basmadan önce kaçışla (XSS önlemi)
 export function esc(value) {
@@ -102,9 +102,8 @@ export function formatCoins(n) {
 
 export function avatarImg(user, className = '') {
   if (!user.avatar_url) {
-    // Fotoğrafı olmayana insan fotoğrafı değil maskot; tonu kişiye göre döner (herkes aynı görünmesin)
-    const hue = ((Number(user.id) || 0) * 47) % 360;
-    return `<img class="avatar avatar-default ${className}" style="--hue:${hue}deg" src="${DEFAULT_AVATAR_URL}" alt="${esc(user.display_name || '')}" loading="lazy" />`;
+    // Fotoğrafı olmayana çizim avatar, bota robot yüzü (kişiye göre sabit, bkz. avatar-art.js)
+    return `<img class="avatar ${className}" src="${avatarArt(user)}" alt="${esc(user.display_name || '')}" />`;
   }
   return `<img class="avatar ${className}" src="${esc(user.avatar_url)}" alt="${esc(user.display_name)}" loading="lazy" />`;
 }

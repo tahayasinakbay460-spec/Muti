@@ -111,7 +111,6 @@ class Board {
     stage.on('pointerup', (e) => this.up(e));
     stage.on('pointerupoutside', (e) => this.up(e));
     this.app.ticker.add((ticker) => this.tick(ticker.deltaMS));
-    await document.fonts?.load?.('40px "Lilita One"').catch(() => {});      // tahtadaki yazı için
     this.resize(360);
     // Ekran CSS ile 90° çevrildiğinde (yatay kip, iPhone) parmağın yeri de çevrilerek hesaplanır:
     // PixiJS tuvalin döndüğünü bilmez, ekrandaki noktayı tahtanın kendi eksenine biz çeviririz.
@@ -182,7 +181,7 @@ class Board {
           const node = new Container();
           const shadow = new Sprite(this.textures.shadow);
           const body = new Sprite();
-          const label = new Text({ text: '', style: { fontFamily: 'Arial', fontWeight: '900', fontSize: 12, fill: 0x0a3446 } });
+          const label = new Text({ text: '', style: { fontFamily: 'Arial', fontWeight: '900', fontSize: 12, fill: 0x6d4c1e } });
           shadow.anchor.set(0.5);
           body.anchor.set(0.5);
           label.anchor.set(0.5);
@@ -525,7 +524,7 @@ class Board {
     c.label.visible = showCount;
     if (showCount) {
       c.label.text = String(c.count);
-      c.label.style.fill = light ? 0x0a3446 : 0x9ff5f3;
+      c.label.style.fill = light ? 0x6d4c1e : 0xf1d9a8;
     }
     c.node.zIndex = 10 + c.index;
   }
@@ -655,7 +654,7 @@ class Board {
       this.paintDieFace(die, spec.value);
       die.half.visible = spec.half;
       // Kullanılmış zar soluk; yuvarlanırken tam görünür, durunca solar
-      die.look = { tint: spec.used ? 0x9fb4bd : 0xffffff, alpha: spec.used ? 0.5 : 1 };
+      die.look = { tint: spec.used ? 0x8c8c8c : 0xffffff, alpha: spec.used ? 0.55 : 1 };
       const rolling = fresh && !instant;
       die.face.tint = rolling ? 0xffffff : die.look.tint;
       die.node.alpha = rolling ? 1 : die.look.alpha;

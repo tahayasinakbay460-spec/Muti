@@ -7,7 +7,7 @@ import { esc, icon, avatarImg, toast, goBack, openSheet, closeAllSheets, formatC
 import { GAME_VIEWS } from '../games/views.js';
 import { createMatchVoice } from '../play-voice.js';
 import { openPlayerSheet } from '../games/player-sheet.js';
-import { setHtml } from '../games/table-kit.js';
+import { setHtml, LOW_SECONDS, clockHtml } from '../games/table-kit.js';
 import { GAME_RULES } from '../games/rules-text.js';
 
 // Oyunun 3D görseli (kendi üretimimiz: tools/game-art)
@@ -253,9 +253,10 @@ export async function renderPlay(root, { params }) {
     return `
       <div class="play-player ${isMe ? 'is-me' : ''} ${active ? 'is-turn' : ''} ${won ? 'is-winner' : ''} seat-${seat + 1}"
         data-player="${seat}" role="button" aria-label="${esc(player.display_name)} profili">
-        ${avatarImg(player, 'avatar-md')}
+        <span class="pp-avatar">${avatarImg(player, 'avatar-md')}${view.clockOnAvatar ? clockHtml(seat) : ''}</span>
         <b>${esc(isMe ? 'Sen' : player.display_name)}${player.is_bot ? ` <em class="play-bot">BOT${BOT_LEVEL_TEXT[player.level] ? ` · ${BOT_LEVEL_TEXT[player.level]}` : ''}</em>` : ''}</b>
-        <span class="play-timer" data-seat="${seat}"><i></i></span>
+        ${view.playerNote?.(match, seat) ?? ''}
+        ${view.clockOnAvatar ? '' : `<span class="play-timer" data-seat="${seat}"><i></i></span>`}
         ${bubbles[seat] && bubbles[seat].until > Date.now() ? `<span class="play-bubble">${esc(bubbles[seat].text)}</span>` : ''}
       </div>`;
   }
@@ -269,6 +270,7 @@ export async function renderPlay(root, { params }) {
     if (match.players.length !== 2) return;
     const players = match.players.map(playerCard);
     setHtml(el, `${players[match.me]}<span class="play-vs">VS</span>${players[1 - match.me]}`);
+    tick();
   }
 
   function statusText() {
@@ -326,6 +328,7 @@ export async function renderPlay(root, { params }) {
       }
       view.afterRender?.(mainEl, match);
       applyLandscape();
+      tick();
       return;
     }
     mainEl.innerHTML = `
@@ -339,6 +342,7 @@ export async function renderPlay(root, { params }) {
       </section>`;
     view.afterRender?.(mainEl, match);
     applyLandscape();
+    tick();
   }
 
   // Sesli sohbet şeridi: kapalı → "Sesli sohbet", bekliyor, bağlanıyor, açık (mikrofon / hoparlör / kapat)
@@ -350,6 +354,11 @@ export async function renderPlay(root, { params }) {
 
   function voiceHtml() {
     if (match.players.length !== 2) return '';
+    const html = voiceParts();
+    return html && `${html}${view.dockButtons?.() ?? ''}`;
+  }
+
+  function voiceParts() {
     // Bota karşı: tuşlar yine görünür (yer belli olsun), dokununca neden kapalı olduğunu söyler
     if (humanCount() < 2) {
       return match.status === 'playing'
@@ -560,6 +569,16 @@ export async function renderPlay(root, { params }) {
         const active = match.to_move.includes(Number(el.dataset.seat));
         el.style.setProperty('--left', active ? ratio : 0);
         el.classList.toggle('is-low', active && left < 6);
+      });
+      // Fotoğrafın üstünde sayı + azalan halka (tavla)
+      mainEl.querySelectorAll('.play-player [data-clock]').forEach((el) => {
+        const active = match.to_move.includes(Number(el.dataset.clock));
+        el.hidden = !active;
+        if (!active) return;
+        el.style.setProperty('--left', ratio.toFixed(4));
+        el.classList.toggle('is-mid', ratio <= 0.5 && left > LOW_SECONDS);
+        el.classList.toggle('is-low', left <= LOW_SECONDS);
+        el.firstElementChild.textContent = Math.min(match.move_seconds, Math.ceil(left));
       });
     }
   }
