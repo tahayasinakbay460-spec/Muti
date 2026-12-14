@@ -84,7 +84,8 @@ class Board {
   async init() {
     const { Application, Container, Graphics, Sprite } = this.P;
     this.app = new Application();
-    await this.app.init({ width: 360, height: 380, backgroundAlpha: 0, antialias: true, resolution: RES, autoDensity: true });
+    // Çözünürlük en fazla 2x (bilardodaki gibi): 3x ekranda tam ekran WebGL kare atlatıyordu, fark gözle seçilmiyor
+    await this.app.init({ width: 360, height: 380, backgroundAlpha: 0, antialias: true, preference: 'webgl', resolution: Math.min(RES, 2), autoDensity: true });
     this.canvas = this.app.canvas;
     this.canvas.classList.add('bg-canvas');
     const stage = this.app.stage;
@@ -110,6 +111,7 @@ class Board {
     stage.on('pointerup', (e) => this.up(e));
     stage.on('pointerupoutside', (e) => this.up(e));
     this.app.ticker.add((ticker) => this.tick(ticker.deltaMS));
+    await document.fonts?.load?.('40px "Lilita One"').catch(() => {});      // tahtadaki yazı için
     this.resize(360);
     // Ekran CSS ile 90° çevrildiğinde (yatay kip, iPhone) parmağın yeri de çevrilerek hesaplanır:
     // PixiJS tuvalin döndüğünü bilmez, ekrandaki noktayı tahtanın kendi eksenine biz çeviririz.
@@ -180,7 +182,7 @@ class Board {
           const node = new Container();
           const shadow = new Sprite(this.textures.shadow);
           const body = new Sprite();
-          const label = new Text({ text: '', style: { fontFamily: 'Arial', fontWeight: '900', fontSize: 12, fill: 0x6d4c1e } });
+          const label = new Text({ text: '', style: { fontFamily: 'Arial', fontWeight: '900', fontSize: 12, fill: 0x0a3446 } });
           shadow.anchor.set(0.5);
           body.anchor.set(0.5);
           label.anchor.set(0.5);
@@ -456,6 +458,9 @@ class Board {
           if (instant || !c.node.visible) {
             c.node.visible = true;
             this.place(c, target);
+          } else if (move && this.pending?.c === c && this.headingTo(c, target)) {
+            // Pul, sunucunun cevabından önce zaten bu yuvaya gidiyor (bkz. play): hareket bölünmeden sürer
+            if (seat === hints.seat) moverEnd = Math.max(moverEnd, this.remaining(c));
           } else if (move) {
             const path = [...move.via.map((v) => this.locPoint(seat, v, true)), target];
             const isDrop = this.pending && this.pending.c === c;
@@ -474,6 +479,27 @@ class Board {
       surplus.forEach((c) => { c.loc = null; c.node.visible = false; });
     }
     this.pending = null;
+  }
+
+  // Pul şu an bu noktaya mı gidiyor ya da zaten orada mı?
+  headingTo(c, point) {
+    const tw = this.tweens.find((t) => t.c === c);
+    return dist(tw ? tw.legs[tw.legs.length - 1].b : c.node.position, point) < 1;
+  }
+
+  remaining(c) {
+    const tw = this.tweens.find((t) => t.c === c);
+    return tw ? tw.total - tw.t : 0;
+  }
+
+  // Hamlem: pul sunucunun cevabını beklemeden yuvasına kayar, istek de gider. Sunucu reddederse `revert` geri alır
+  play(c, from, to, quick) {
+    this.pending = { c };
+    setTimeout(() => { if (this.pending?.c === c) { this.pending = null; this.snap(); } }, 1500);
+    const n = this.checkers[c.seat].filter((o) => o !== c && o.loc === keyOf(to)).length;
+    this.travel(c, [this.slot(c.seat, to, n, n + 1)], 0, { quick, sound: to === 'off' ? 'off' : this.isBlot(to) ? 'hit' : 'place' });
+    this.drawHighlights();
+    this.cb.onMove(from, to);
   }
 
   locPoint(seat, loc, passing = false) {
@@ -499,7 +525,7 @@ class Board {
     c.label.visible = showCount;
     if (showCount) {
       c.label.text = String(c.count);
-      c.label.style.fill = light ? 0x6d4c1e : 0xf1d9a8;
+      c.label.style.fill = light ? 0x0a3446 : 0x9ff5f3;
     }
     c.node.zIndex = 10 + c.index;
   }
@@ -534,7 +560,7 @@ class Board {
       total += time;
     }
     c.node.zIndex = 500;
-    this.tweens.push({ c, legs, total, t: -delay, quick, onDone: () => {
+    this.tweens.push({ c, legs, total: Math.max(1, total), t: -delay, quick, lift: c.lift, onDone: () => {
       this.setLift(c, 0);
       c.node.zIndex = 10 + c.index;
       if (!silent) {
@@ -629,7 +655,7 @@ class Board {
       this.paintDieFace(die, spec.value);
       die.half.visible = spec.half;
       // Kullanılmış zar soluk; yuvarlanırken tam görünür, durunca solar
-      die.look = { tint: spec.used ? 0x8c8c8c : 0xffffff, alpha: spec.used ? 0.55 : 1 };
+      die.look = { tint: spec.used ? 0x9fb4bd : 0xffffff, alpha: spec.used ? 0.5 : 1 };
       const rolling = fresh && !instant;
       die.face.tint = rolling ? 0xffffff : die.look.tint;
       die.node.alpha = rolling ? 1 : die.look.alpha;
@@ -709,7 +735,7 @@ class Board {
 
   topOf(where) {
     const loc = keyOf(where);
-    const list = this.checkers[this.me].filter((c) => c.loc === loc && !this.isDragged(c));
+    const list = this.checkers[this.me].filter((c) => c.loc === loc && !this.isDragged(c) && this.pending?.c !== c);
     return list.sort((a, b) => b.index - a.index)[0] || null;
   }
 
@@ -728,7 +754,7 @@ class Board {
       const top = this.press.where === 'off' ? null : this.topOf(this.press.where);
       if (top) {
         this.tweens = this.tweens.filter((t) => t.c !== top);
-        this.drag = { c: top, source: this.press.where, over: undefined, grab: { x: top.node.x - p.x, y: top.node.y - p.y } };
+        this.drag = { c: top, source: this.press.where, over: undefined, lift: top.lift, grab: { x: top.node.x - p.x, y: top.node.y - p.y } };
         this.selected = null;
         top.node.zIndex = 1000;
         this.drawHighlights();
@@ -737,15 +763,23 @@ class Board {
     }
     if (!this.drag) return;
     const { c } = this.drag;
-    // Pul parmağın biraz üstünde durur (parmak pulu kapatmasın), kalkmış görünür
-    c.node.position.set(p.x, p.y - this.L.d * 0.35);
-    this.setLift(c, 1);
+    this.drag.x = p.x;
+    this.drag.y = p.y;
+    this.followDrag();
     // Parlayan hane = bırakınca gideceği yer (toleranslı seçim, bkz. dropTarget)
     const over = this.dropTarget(this.drag.source, p, c.node.position);
     if (String(over) !== String(this.drag.over)) {
       this.drag.over = over;
       this.drawHighlights();
     }
+  }
+
+  // Pul tutulduğu noktadan takip eder, ilk ~110 ms içinde kalkıp parmağın biraz üstüne geçer (zıplamaz)
+  followDrag() {
+    const { c, x, y, lift, grab } = this.drag;
+    const k = easeOut(lift);
+    c.node.position.set(x + grab.x * (1 - k), y + grab.y * (1 - k) - this.L.d * 0.35 * k);
+    this.setLift(c, k);
   }
 
   up(e) {
@@ -756,13 +790,7 @@ class Board {
       this.drag = null;
       const valid = this.myTurn() && target !== null && this.targetsOf(source).some((t) => String(t) === String(target));
       if (valid) {
-        // Bırakılan yerde durur; sunucunun yeni durumu gelince yuvasına oturur
-        this.pending = { c };
-        setTimeout(() => { if (this.pending?.c === c) { this.pending = null; this.snap(); } }, 1500);
-        if (target === 'off') playBearOff();
-        else if (this.isBlot(target)) playHit();
-        else playChecker();
-        this.cb.onMove(source, target);
+        this.play(c, source, target, true);
       } else {
         this.travel(c, [this.slot(c.seat, c.where, c.index, c.count)], 0, { quick: true });
         if (target !== null && String(target) !== String(source)) this.cb.onInvalid(this.match.state.bar[this.me] && source !== 'bar');
@@ -784,9 +812,9 @@ class Board {
   tap(where) {
     if (this.selected !== null && this.targetsOf(this.selected).some((t) => String(t) === String(where))) {
       const from = this.selected;
+      const c = this.topOf(from);
       this.selected = null;
-      this.drawHighlights();
-      this.cb.onMove(from, where);
+      this.play(c, from, where, false);
       return;
     }
     if (where !== 'off' && this.topOf(where)) {
@@ -823,6 +851,10 @@ class Board {
     this.time += ms;
     // Vurgular hafifçe nabız gibi atar
     this.highlights.alpha = 0.75 + Math.sin(this.time / 220) * 0.25;
+    if (this.drag && this.drag.lift < 1 && this.drag.x !== undefined) {
+      this.drag.lift = Math.min(1, this.drag.lift + ms / 110);
+      this.followDrag();
+    }
     const done = [];
     for (const tw of this.tweens) {
       tw.t += ms;
@@ -831,13 +863,14 @@ class Board {
       let acc = 0;
       for (const leg of tw.legs) {
         if (t <= acc + leg.time || leg === tw.legs[tw.legs.length - 1]) {
-          const k = ease(Math.min(1, (t - acc) / leg.time));
+          const k = (tw.quick ? easeOut : ease)(Math.min(1, (t - acc) / leg.time));
           tw.c.node.position.set(leg.a.x + (leg.b.x - leg.a.x) * k, leg.a.y + (leg.b.y - leg.a.y) * k);
           break;
         }
         acc += leg.time;
       }
-      if (!tw.quick) this.setLift(tw.c, Math.sin(Math.PI * (t / tw.total)) * 0.8);
+      // Kısa oturma: havadaki pul yere iner; normal hamle: kalkar, gider, iner
+      this.setLift(tw.c, tw.quick ? tw.lift * (1 - t / tw.total) : Math.max(tw.lift * (1 - t / tw.total), Math.sin(Math.PI * (t / tw.total)) * 0.8));
       if (tw.t >= tw.total) done.push(tw);
     }
     if (done.length) {

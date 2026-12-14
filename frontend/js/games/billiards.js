@@ -65,7 +65,7 @@ function playerColumn(seat, side) {
       <button class="bi-avatar" data-player="${seat}" aria-label="${esc(p.display_name)} profili">
         ${avatarImg(p, 'avatar-sm')}
         ${clockHtml(seat)}
-        ${inVoice ? '<em class="okx-mic">🎙</em>' : ''}
+        ${inVoice ? `<em class="bt-mic">${icon('mic', 11)}</em>` : ''}
       </button>
       <b class="bi-name">${esc(isMe ? 'Sen' : p.is_bot ? 'Bot' : p.display_name)}</b>
       <span class="bi-group ${group ? `is-${group}` : ''}">${group ? (group === 'solid' ? 'Düz' : 'Çizgili') : 'Açık'}</span>

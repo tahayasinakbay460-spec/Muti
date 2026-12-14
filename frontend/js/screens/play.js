@@ -7,6 +7,7 @@ import { esc, icon, avatarImg, toast, goBack, openSheet, closeAllSheets, formatC
 import { GAME_VIEWS } from '../games/views.js';
 import { createMatchVoice } from '../play-voice.js';
 import { openPlayerSheet } from '../games/player-sheet.js';
+import { setHtml } from '../games/table-kit.js';
 import { GAME_RULES } from '../games/rules-text.js';
 
 // Oyunun 3D görseli (kendi üretimimiz: tools/game-art)
@@ -30,6 +31,7 @@ export async function renderPlay(root, { params }) {
   }
   const [me, games] = await Promise.all([api.getMe(), api.listGames()]);
   let info = games.find((g) => g.game === game);
+  const solo = info.players === 1;         // tek kişilik (Kelime): rakip, bot ve Elo puanı yok; sıralama çözülen bulmacayla
   // Maçta sesli sohbet (masada en az iki insan oyuncu varken; dört kişilik masada grup halinde)
   const voice = createMatchVoice({ meId: me.id, onChange: () => paintVoice() });
   let phase = 'lobby';           // lobby | searching | playing | finished
@@ -67,7 +69,7 @@ export async function renderPlay(root, { params }) {
   const rotateBtn = root.querySelector('[data-action="rotate"]');
 
   const send = (event, payload = {}) => sendInbox(event, payload);
-  const paintRating = () => { ratingEl.innerHTML = `${icon('trophy', 15)}<b>${info.stats.rating}</b>`; };
+  const paintRating = () => { ratingEl.innerHTML = `${icon('trophy', 15)}<b>${solo ? info.stats.wins : info.stats.rating}</b>`; };
   paintRating();
 
   // Masanın kuralı olan (sunucuya giden) lobi ayarları, ör. okeyde { folding: true }
@@ -86,7 +88,7 @@ export async function renderPlay(root, { params }) {
       <section class="play-lobby">
         <div class="play-stage">
           <button class="play-rank" data-lobby="leaders" style="--rank:${rankColor}" aria-label="Derece ve sıralama">
-            <i>${icon('crown', 20)}</i><span><small>Derece</small><b>${rankName}</b></span></button>
+            <i>${icon('crown', 20)}</i><span><small>${solo ? 'Çözülen' : 'Derece'}</small><b>${solo ? `${s.wins} bulmaca` : rankName}</b></span></button>
           <div class="play-side">
             <a href="#/tasks"><img src="${artUrl('tasks')}" alt="" /><b>Görev</b><em id="task-badge" hidden></em></a>
             <button data-lobby="rules"><img src="${artUrl('rules')}" alt="" /><b>Kural</b></button>
@@ -98,11 +100,11 @@ export async function renderPlay(root, { params }) {
         <div class="play-modes">
           <button class="play-big is-main" data-action="queue" data-mode="human">
             <b>Başla</b><small>${info.searching ? `${info.searching} kişi rakip arıyor` : esc(view.lobby?.human || 'Gerçek bir rakip bulunur')}</small></button>
-          <button class="play-big" data-action="queue" data-mode="bot">
-            <b>Botla oyna</b><small>${esc(view.lobby?.bot || 'Beklemeden hemen başla')}</small></button>
+          ${solo ? '' : `<button class="play-big" data-action="queue" data-mode="bot">
+            <b>Botla oyna</b><small>${esc(view.lobby?.bot || 'Beklemeden hemen başla')}</small></button>`}
         </div>
         ${(view.lobbyOptions || []).length ? `<div class="play-options">${view.lobbyOptions.map(optionHtml).join('')}</div>` : ''}
-        <p class="play-mystats"><span><b>${s.played}</b> oyun</span><span><b>${s.wins}</b> galibiyet</span><span><b>${s.played ? Math.round((s.wins / s.played) * 100) : 0}%</b> kazanma</span></p>
+        ${solo ? '' : `<p class="play-mystats"><span><b>${s.played}</b> oyun</span><span><b>${s.wins}</b> galibiyet</span><span><b>${s.played ? Math.round((s.wins / s.played) * 100) : 0}%</b> kazanma</span></p>`}
         <div id="lobby-rooms"></div>
       </section>`;
     // Oda önerileri ve görev sayısı sonradan gelir; gelmezse oyun yine oynanır
@@ -137,20 +139,20 @@ export async function renderPlay(root, { params }) {
     openSheet(`
       <h2 class="sheet-title">${esc(info.title)} nasıl oynanır?</h2>
       <ol class="play-rules">${(GAME_RULES[game] || [view.hint]).map((line) => `<li>${esc(line)}</li>`).join('')}</ol>
-      <small class="play-note">Oyunlar ücretsiz. Bota karşı maç puanını değiştirmez.</small>`);
+      <small class="play-note">Oyunlar ücretsiz.${solo ? '' : ' Bota karşı maç puanını değiştirmez.'}</small>`);
   }
 
   async function openLeaders() {
     const sheet = openSheet(`
       <h2 class="sheet-title">${esc(info.title)} sıralaması</h2>
-      <p class="play-note">Puanın: <b>${info.stats.rating}</b></p>
+      <p class="play-note">${solo ? `Çözdüğün bulmaca: <b>${info.stats.wins}</b>` : `Puanın: <b>${info.stats.rating}</b>`}</p>
       <ol class="play-board"><li class="play-empty">Yükleniyor…</li></ol>`);
     const list = sheet.el.querySelector('.play-board');
     try {
       const leaders = await api.gameLeaderboard(game);
       list.innerHTML = leaders.slice(0, 20).map((l) => `
         <li class="${l.user.id === me.id ? 'is-me' : ''}"><em>${l.rank}</em>${avatarImg(l.user, 'avatar-sm')}
-          <span>${esc(l.user.display_name)}<small>${l.wins} galibiyet · ${l.played} oyun</small></span><b>${l.rating}</b></li>`).join('')
+          <span>${esc(l.user.display_name)}${solo ? '' : `<small>${l.wins} galibiyet · ${l.played} oyun</small>`}</span><b>${solo ? `${l.wins} bulmaca` : l.rating}</b></li>`).join('')
         || '<li class="play-empty">Henüz kimse oynamadı. İlk sen ol!</li>';
     } catch {
       list.innerHTML = '<li class="play-empty">Sıralama yüklenemedi. Biraz sonra tekrar dene.</li>';
@@ -161,14 +163,14 @@ export async function renderPlay(root, { params }) {
   function renderSearching(mode = 'human') {
     phase = 'searching';
     applyLandscape();
-    const bot = mode === 'bot';
+    const bot = mode === 'bot' || solo;         // ikisinde de bekleme yok
     const table = seatCount() > 2;
     mainEl.innerHTML = `
       <section class="play-search">
         <img class="play-art is-small" src="${artUrl(game)}" alt="" />
         ${table && !bot ? `<div class="play-seats" id="play-seats">${seatsHtml()}</div>`
           : `<div class="play-radar">${avatarImg(me, 'avatar-xl')}<span></span><span></span></div>`}
-        <h2 id="search-title">${bot ? 'Bot hazırlanıyor…' : table ? tableTitle() : 'Oyuncu aranıyor…'}</h2>
+        <h2 id="search-title">${solo ? 'Bulmaca hazırlanıyor…' : bot ? 'Bot hazırlanıyor…' : table ? tableTitle() : 'Oyuncu aranıyor…'}</h2>
         ${bot ? '' : `<p class="play-clock" id="search-clock">0 sn</p>
         <small class="play-note" id="search-note">${table ? tableNote() : 'Seviyene yakın biri aranıyor. Rakip gelene kadar bekleyebilirsin.'}</small>
         <div class="play-search-actions">
@@ -266,7 +268,7 @@ export async function renderPlay(root, { params }) {
     if (!el || !match) return;
     if (match.players.length !== 2) return;
     const players = match.players.map(playerCard);
-    el.innerHTML = `${players[match.me]}<span class="play-vs">VS</span>${players[1 - match.me]}`;
+    setHtml(el, `${players[match.me]}<span class="play-vs">VS</span>${players[1 - match.me]}`);
   }
 
   function statusText() {
@@ -278,6 +280,7 @@ export async function renderPlay(root, { params }) {
   }
 
   function renderMatch() {
+    if (phase !== 'playing' && phase !== 'finished') mainEl.scrollTop = 0;      // lobide kaydırıldıysa masa yukarı kayık açılmasın
     phase = match.status === 'finished' ? 'finished' : 'playing';
     const canMove = match.status === 'playing' && match.to_move.includes(match.me);
     if (view.ownPlayers) {
@@ -310,8 +313,23 @@ export async function renderPlay(root, { params }) {
       return;
     }
     const players = match.players.map(playerCard);
+    // Tahtası kalıcı olan oyun (tavla): iskelet maç başına bir kez kurulur, sonra yalnızca değişen parçalar
+    // yazılır. Yoksa her hamlede bütün ekran yeniden kuruluyor, hareket takılıyor ve basılan tuş kayboluyordu.
+    const kept = view.keepsArena && mainEl.querySelector(':scope > .play-match');
+    if (kept && kept.dataset.match === String(match.match_id)) {
+      setHtml(kept.querySelector('.play-players'), `${players[match.me]}<span class="play-vs">VS</span>${players[1 - match.me]}`);
+      setHtml(kept.querySelector('.play-voice'), voiceHtml());
+      setHtml(kept.querySelector('.play-status'), statusText());
+      if (match.status === 'finished') {
+        kept.querySelector(':scope > .play-resign')?.remove();
+        if (!kept.querySelector(':scope > .play-result')) kept.insertAdjacentHTML('beforeend', resultHtml());
+      }
+      view.afterRender?.(mainEl, match);
+      applyLandscape();
+      return;
+    }
     mainEl.innerHTML = `
-      <section class="play-match">
+      <section class="play-match" data-match="${esc(String(match.match_id))}">
         <div class="play-players">${players[match.me]}<span class="play-vs">VS</span>${players[1 - match.me]}</div>
         <div class="play-voice" id="play-voice">${voiceHtml()}</div>
         <p class="play-status">${statusText()}</p>
@@ -324,7 +342,7 @@ export async function renderPlay(root, { params }) {
   }
 
   // Sesli sohbet şeridi: kapalı → "Sesli sohbet", bekliyor, bağlanıyor, açık (mikrofon / hoparlör / kapat)
-  // Mesaj + sesli sohbet tuşları: çizgi ikon + kısa yazı. Tavlada (yatay) ahşap yuvarlak tuş olarak görünür,
+  // Mesaj + sesli sohbet tuşları: çizgi ikon + kısa yazı. Tavlada (yatay) masa tuşu (.kit-btn gibi) görünür,
   // iki kişilik dik oyunlarda (Dört Bağla, TKM) hap şeklinde. Kendi masasını çizen oyunlar kendi tuşlarını çizer.
   function voiceBtn({ cls = '', attr, ic, text, badge = '' }) {
     return `<button class="play-voice-btn ${cls}" ${attr} aria-label="${text}"><span class="pv-ic">${icon(ic, 19)}${badge}</span><span class="pv-tx">${text}</span></button>`;
@@ -360,7 +378,7 @@ export async function renderPlay(root, { params }) {
 
   function paintVoice() {
     const el = mainEl.querySelector('#play-voice');
-    if (el) el.innerHTML = voiceHtml();
+    if (el) setHtml(el, voiceHtml());
     view.onVoice?.();             // kendi masasını çizen oyun (101 Okey) mikrofon/sohbet tuşlarını yeniler
   }
 
@@ -370,7 +388,7 @@ export async function renderPlay(root, { params }) {
     const change = match.ratings?.[String(me.id)];
     const delta = change ? change.after - change.before : 0;
     const vsBot = match.players.some((p) => p.is_bot);
-    const title = draw ? 'Berabere' : won ? 'Kazandın!' : 'Kaybettin';
+    const title = solo ? 'Bulmaca çözüldü!' : draw ? 'Berabere' : won ? 'Kazandın!' : 'Kaybettin';
     const reason = REASON_TEXT[match.reason] ? ` (${REASON_TEXT[match.reason]})` : '';
     const confetti = won ? `<div class="play-confetti">${Array.from({ length: 24 }, (_, i) => `<span style="--x:${(i * 37) % 100}%;--d:${(i % 6) * 90}ms;--h:${(i * 47) % 360}"></span>`).join('')}</div>` : '';
     return `
@@ -380,9 +398,9 @@ export async function renderPlay(root, { params }) {
           <i>${draw ? '🤝' : won ? '🏆' : '😔'}</i>
           <h2>${title}${reason}</h2>
           ${view.resultExtra ? view.resultExtra(match) : ''}
-          ${change ? `<p class="play-delta">${vsBot ? 'Bota karşı maç puanı değiştirmez' : `${delta > 0 ? '+' : ''}${delta} puan`} · 🏅 ${change.after}</p>` : ''}
+          ${change && !solo ? `<p class="play-delta">${vsBot ? 'Bota karşı maç puanı değiştirmez' : `${delta > 0 ? '+' : ''}${delta} puan`} · 🏅 ${change.after}</p>` : ''}
           <div class="play-result-actions">
-            <button class="btn btn-primary" data-action="queue" data-mode="${lastMode}">Tekrar oyna</button>
+            <button class="btn btn-primary" data-action="queue" data-mode="${lastMode}">${solo ? 'Sonraki bulmaca' : 'Tekrar oyna'}</button>
             <button class="btn btn-soft" data-action="lobby">Lobi</button>
           </div>
         </div>
@@ -402,7 +420,7 @@ export async function renderPlay(root, { params }) {
     paintVoice();
     const sheet = openSheet(`
       <div class="play-chat">
-        <h3>💬 Mesajlar</h3>
+        <h3>Mesajlar</h3>
         <div class="play-chat-list" id="play-chat-list">${chatListHtml()}</div>
         <div class="play-chat-quick">${QUICK.map((q) => `<button data-quick="${esc(q)}">${esc(q)}</button>`).join('')}</div>
         <form class="play-chat-form" id="play-chat-form">
@@ -612,6 +630,12 @@ export async function renderPlay(root, { params }) {
           wins: info.stats.wins + (change.outcome === 'win' ? 1 : 0) } };
         paintRating();
       }
+      if (solo && state.status === 'finished' && state.winner === null) {
+        // Bulmaca bırakıldı: "kaybettin" ekranı yok, doğrudan giriş ekranı
+        match = null;
+        renderLobby();
+        return;
+      }
       renderMatch();
       tick();
     }),
@@ -730,8 +754,8 @@ export async function renderPlay(root, { params }) {
   // Pes et / oyundan çık: önce sorar (oyunların kendi ayarlar panelinden de çağrılır)
   function askResign() {
     confirmSheet({
-      icon: '🏳️', title: 'Oyundan çıkmak istiyor musun?', text: 'Çıkarsan maçı pes etmiş sayılırsın; maç rakibine yazılır.',
-      stay: '💪 Vazgeç, oynamaya devam', leave: 'Pes et ve çık',
+      icon: '🏳️', title: 'Oyundan çıkmak istiyor musun?', text: solo ? 'Bu bulmacayı bırakırsın; sonra yenisiyle başlarsın.' : 'Çıkarsan maçı pes etmiş sayılırsın; maç rakibine yazılır.',
+      stay: '💪 Vazgeç, oynamaya devam', leave: solo ? 'Bırak ve çık' : 'Pes et ve çık',
       onLeave: () => send('play:leave'),
     });
   }

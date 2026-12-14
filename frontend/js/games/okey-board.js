@@ -171,7 +171,8 @@ class OkeyBoard {
   async init() {
     const { Application, Container, Graphics, Sprite, Text } = this.P;
     this.app = new Application();
-    await this.app.init({ width: 640, height: 360, backgroundAlpha: 0, antialias: true, resolution: RES, autoDensity: true });
+    // Çözünürlük en fazla 2x: 3x ekranda tam ekran WebGL kare atlatıyordu (taş kayarken takılma), fark gözle seçilmiyor
+    await this.app.init({ width: 640, height: 360, backgroundAlpha: 0, antialias: true, preference: 'webgl', resolution: Math.min(RES, 2), autoDensity: true });
     this.canvas = this.app.canvas;
     this.canvas.classList.add('ok-canvas');
     const stage = this.app.stage;
@@ -462,13 +463,13 @@ class OkeyBoard {
     if (!m) return;
     // Istakadaki her geçerli grubun (seri, takım, çift) PUANI, yardımlı da yardımsız da HEP gösterilir
     // (101 Plus Okey'deki gibi): grubun altında renkli çizgi, üstünde ortalanmış puan rozeti.
-    // Yeşil = seri/takım, mavi = çift.
+    // Turkuaz = seri/takım, sarı = çift.
     for (const grp of m.groups) {
       if (!grp.kind) continue;                                    // geçerli per değilse puan yok
       if (this.drag && grp.ids.some((id) => this.isDragged(this.nodes.get(id)))) continue;   // sürüklenen perin rozeti boş yerde kalmasın
       const a = slotCenter(L, grp.slots[0]);                      // grubun ilk taşının ortası
       const b = slotCenter(L, grp.slots[grp.slots.length - 1]);   // son taşının ortası
-      const color = grp.kind === 'pair' ? 0x60a5fa : 0x4ade80;
+      const color = grp.kind === 'pair' ? 0xffd166 : 0x6ff3ee;
       // Grubun altındaki çizgi: hangi taşların bir arada sayıldığını gösterir
       g.roundRect(a.x - L.tw / 2, a.y + L.th / 2 + 1, b.x - a.x + L.tw, Math.max(3, L.tw * 0.08), 2).fill({ color, alpha: 0.95 });
       // Puan artık grup başına değil, "Sen" kartının yanında toplam olarak gösteriliyor (okey.js .okx-totals)
@@ -484,10 +485,10 @@ class OkeyBoard {
     if (!m) return;
     const pulse = 0.55 + Math.sin(this.time / 240) * 0.3;
     const f = m.flags;
-    if (f.canDraw) g.roundRect(L.deck.x - L.tw * 0.52, L.deck.y - L.th * 0.5, L.tw * 1.04, L.th * 0.98, 8).stroke({ width: 3, color: 0x4ade80, alpha: pulse });
+    if (f.canDraw) g.roundRect(L.deck.x - L.tw * 0.52, L.deck.y - L.th * 0.5, L.tw * 1.04, L.th * 0.98, 8).stroke({ width: 3, color: 0x6ff3ee, alpha: pulse });
     if (f.canTake) {
       const p = L.piles[3];
-      g.roundRect(p.x - L.tw * 0.55, p.y - L.th * 0.5, L.tw * 1.1, L.th, 8).stroke({ width: 3, color: 0x38bdf8, alpha: pulse });
+      g.roundRect(p.x - L.tw * 0.55, p.y - L.th * 0.5, L.tw * 1.1, L.th, 8).stroke({ width: 3, color: 0x6ff3ee, alpha: pulse });
     }
     const mine = L.piles[0];
     g.roundRect(mine.x - L.tw * 0.55, mine.y - L.th * 0.5, L.tw * 1.1, L.th, 8)
@@ -641,6 +642,7 @@ class OkeyBoard {
       item.tween = null;
       item.node.position.set(d.px + gx + dx * s, d.py + gy - lift);
       item.node.scale.set(s);
+      item.node.rotation = d.tilt || 0;
       item.shadow.position.set(this.L.tw * (0.04 + 0.1 * k), this.L.th * (0.06 + 0.14 * k));
       item.shadow.alpha = 1 - 0.35 * k;
     };
@@ -779,6 +781,13 @@ class OkeyBoard {
     if (this.drag && this.drag.lift !== undefined) {
       const d = this.drag;
       let changed = false;
+      // Eğim: parmağın yatay hızıyla orantılı, yumuşatılmış (tek taşta; per düz taşınır)
+      if (d.px !== undefined && !(d.followers || []).length) {
+        const speed = (d.px - (d.lastX ?? d.px)) / Math.max(1, ms);
+        d.lastX = d.px;
+        const tilt = (d.tilt || 0) + (clamp(speed * 0.12, -0.16, 0.16) - (d.tilt || 0)) * (1 - Math.exp(-ms / 70));
+        if (Math.abs(tilt - (d.tilt || 0)) > 0.0005) { d.tilt = tilt; changed = true; }
+      }
       if (d.lift < 1) { d.lift = Math.min(1, d.lift + ms / 120); changed = true; }
       // Küçülme payı hedefe doğru 140 ms'de ilerler (masaya girince 1, çıkınca 0)
       const want = d.onTable ? 1 : 0;
@@ -836,10 +845,7 @@ class OkeyBoard {
       return true;
     });
     // Parlamalar nabız gibi atar
-    if (this.model && Math.floor(this.time / 50) !== this.lastGlow) {
-      this.lastGlow = Math.floor(this.time / 50);
-      this.drawGlow();
-    }
+    if (this.model) this.drawGlow();
   }
 
   destroy() {

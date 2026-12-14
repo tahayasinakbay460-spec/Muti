@@ -76,7 +76,7 @@ class Batak(GameEngine):
     name = "batak"
     title = "Batak"
     players = 4
-    move_seconds = 20
+    move_seconds = 60
     options = {"long": False}            # True: 7 el, False: 3 el
 
     def new_state(self, rng: random.Random) -> dict:

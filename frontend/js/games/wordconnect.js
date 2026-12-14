@@ -1,16 +1,13 @@
-// Kelime Yarışı ekranı (2 kişi, aynı bulmaca, dik ekran). Kuralları SUNUCU uygular
-// (backend app/games/wordconnect.py): kelimenin geçerliliği, kimin önce bulduğu, puan.
-// Burası bulmacayı ve harf çarkını çizer; parmakla harflerin üstünden geçilerek kelime kurulur,
-// parmak kalkınca kelime sunucuya gider.
+// Kelime Bulmaca ekranı (tek kişilik, dik ekran). Kuralları SUNUCU uygular (backend app/games/wordconnect.py):
+// kelimenin geçerliliği, puan. Burası bulmacayı ve harf çarkını çizer; parmakla harflerin üstünden geçilerek
+// kelime kurulur, parmak kalkınca kelime sunucuya gider.
 //
-// Çizim düz HTML/CSS + SVG (oyun motoru gerekmez): kutular, çark, harfleri bağlayan çizgi, manzara.
+// Çizim düz HTML/CSS + SVG (oyun motoru gerekmez): kutular, çark, harfleri bağlayan çizgi.
 // Bulunmamış kelimelerin harfleri sunucudan gelmez; kutular boş görünür.
-import { esc, avatarImg, toast } from '../ui.js';
+import { icon, toast } from '../ui.js';
 import { useSounds, unlock, wordSounds } from './sound.js';
-import { BUBBLE_MS, kitClick, seatCard, cornerTop, seatActions } from './table-kit.js';
+import { kitClick, cornerTop, setHtml } from './table-kit.js';
 
-const MY_COLOR = '#2f80ff';
-const RIVAL_COLOR = '#ff8a1f';
 const upper = (s) => s.toLocaleUpperCase('tr-TR');
 
 let ctx = null;
@@ -21,47 +18,24 @@ let orderFor = null;
 let path = [];                 // parmağın geçtiği harflerin sırası (çarktaki indeks)
 let pointer = null;            // parmağın şu anki yeri (çizgi ucu)
 let seenEvent = null;
-let flash = null;              // son bulunan kelimenin kutuları (parlasın) { cells:Set, until }
-let clockTimer = null;
-let shakeUntil = 0;
-const bubbles = {};
+let lastSent = '';
+let size = { D: 0, gridH: 0, W: 0 };
 
 // ── Bulmaca kutuları ────────────────────────────────────────────────────────
-function cellsOf(words) {
-  const cells = new Map();     // "r:c" → { ch, by }
-  for (const w of words) {
-    for (let k = 0; k < w.length; k++) {
-      const r = w.row + (w.dir === 'v' ? k : 0);
-      const c = w.col + (w.dir === 'h' ? k : 0);
-      const key = `${r}:${c}`;
-      const prev = cells.get(key) || { r, c, ch: null, by: null };
-      // Kesişen kutu: harfi iki kelimeden biri bulunduysa görünür; rengi o kutuyu ilk açanın
-      cells.set(key, {
-        r, c,
-        ch: prev.ch || (w.word ? w.word[k] : null),
-        by: prev.by ?? (w.by ?? null),
-      });
-    }
-  }
-  return cells;
-}
+const keysOf = (w) => Array.from({ length: w.length }, (_, k) => `${w.row + (w.dir === 'v' ? k : 0)}:${w.col + (w.dir === 'h' ? k : 0)}`);
 
-function gridHtml(s, width, height) {
-  const cells = cellsOf(s.words);
-  const rows = Math.max(...[...cells.values()].map((x) => x.r)) + 1;
-  const cols = Math.max(...[...cells.values()].map((x) => x.c)) + 1;
-  const size = Math.floor(Math.min(48, (width - 16) / cols, (height - 8) / rows));
-  const gap = Math.max(2, Math.round(size * 0.08));
-  const over = match.status !== 'playing';
+function gridHtml(s) {
+  const cells = new Map();     // "satır:sütun" → harf (bulunmadıysa null)
+  s.words.forEach((w) => keysOf(w).forEach((key, k) => cells.set(key, cells.get(key) || (w.word ? w.word[k] : null))));
+  const at = [...cells.keys()].map((key) => key.split(':').map(Number));
+  const rows = Math.max(...at.map(([r]) => r)) + 1;
+  const cols = Math.max(...at.map(([, c]) => c)) + 1;
+  const cell = Math.floor(Math.min(50, (size.W - 24) / cols, (size.gridH - 12) / rows));
   return `
-    <div class="wc-grid" style="--cell:${size}px;--gap:${gap}px;width:${cols * size}px;height:${rows * size}px">
-      ${[...cells.entries()].map(([key, x]) => {
-        const mine = x.by === match.me;
-        const color = x.by === null || x.by === undefined ? '' : mine ? MY_COLOR : RIVAL_COLOR;
-        const missed = over && (x.by === null || x.by === undefined);
-        const glow = flash && flash.until > Date.now() && flash.cells.has(key);
-        return `<i class="wc-cell ${x.ch ? 'is-open' : ''} ${missed ? 'is-missed' : ''} ${glow ? 'is-flash' : ''}"
-          style="left:${x.c * size}px;top:${x.r * size}px;${color ? `--fill:${color}` : ''}">${x.ch ? upper(x.ch) : ''}</i>`;
+    <div class="wc-grid" style="--cell:${cell}px;--gap:${Math.max(2, Math.round(cell * 0.09))}px;width:${cols * cell}px;height:${rows * cell}px">
+      ${[...cells].map(([key, ch]) => {
+        const [r, c] = key.split(':').map(Number);
+        return `<i class="wc-cell ${ch ? 'is-open' : ''}" data-cell="${key}" style="left:${c * cell}px;top:${r * cell}px">${ch ? upper(ch) : ''}</i>`;
       }).join('')}
     </div>`;
 }
@@ -69,34 +43,28 @@ function gridHtml(s, width, height) {
 // ── Harf çarkı ──────────────────────────────────────────────────────────────
 function wheelGeometry(n, D) {
   const letter = Math.round(Math.min(64, D * (n > 6 ? 0.22 : 0.26)));
-  const R = D / 2 - letter * 0.62;
+  const R = D / 2 - letter * 0.68;
   return Array.from({ length: n }, (_, i) => {
     const a = -Math.PI / 2 + (i * Math.PI * 2) / n;
     return { x: D / 2 + R * Math.cos(a), y: D / 2 + R * Math.sin(a), size: letter };
   });
 }
 
-function wheelHtml(s, D) {
-  const pts = wheelGeometry(order.length, D);
-  const line = path.map((i) => pts[i]).map((p) => `${p.x},${p.y}`);
-  if (path.length && pointer) line.push(`${pointer.x},${pointer.y}`);
+function wheelHtml(s) {
+  const { D } = size;
   return `
     <div class="wc-wheel" style="width:${D}px;height:${D}px" data-wc-wheel>
-      <svg class="wc-line" viewBox="0 0 ${D} ${D}" width="${D}" height="${D}">
-        ${line.length > 1 ? `<polyline points="${line.join(' ')}" />` : ''}
-      </svg>
-      ${order.map((letterIndex, i) => {
-        const p = pts[i];
-        const on = path.includes(i);
-        return `<span class="wc-letter ${on ? 'is-on' : ''}" style="left:${p.x}px;top:${p.y}px;--size:${p.size}px">${upper(s.letters[letterIndex])}</span>`;
-      }).join('')}
-      <button class="wc-shuffle" data-wc-shuffle aria-label="Harfleri karıştır">🔀</button>
+      <svg class="wc-line" viewBox="0 0 ${D} ${D}" width="${D}" height="${D}"><polyline points="" /></svg>
+      ${wheelGeometry(order.length, D).map((p, i) => `<span class="wc-letter" style="left:${p.x}px;top:${p.y}px;--size:${p.size}px">${upper(s.letters[order[i]])}</span>`).join('')}
+      <button class="wc-shuffle" data-wc-shuffle aria-label="Harfleri karıştır">${icon('shuffle', 22)}</button>
     </div>`;
 }
 
 const currentWord = () => path.map((i) => match.state.letters[order[i]]).join('');
 
 // ── Çizim ───────────────────────────────────────────────────────────────────
+// Parçalar ayrı ayrı ve yalnızca değişince yazılır: kelime bulununca çark yerinde kalır, yeni kelimeye
+// parmak kaldırmadan başlanabilir
 function paint() {
   if (!rootEl || !match) return;
   const s = match.state;
@@ -106,85 +74,62 @@ function paint() {
     path = [];
     seenEvent = null;
   }
-  announce(s);
   const W = rootEl.clientWidth || 360;
   const H = rootEl.clientHeight || 640;
-  const D = Math.round(Math.min(W * 0.74, H * 0.34, 300));
-  const gridH = Math.max(140, H - 44 - 70 - D - 90);
-  const rival = 1 - match.me;
-  const word = currentWord();
-  const shaking = shakeUntil > Date.now();
-  rootEl.innerHTML = `
-    <div class="wc-sky"></div>
-    <svg class="wc-hills" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 110 Q 60 60 130 95 T 260 85 T 400 70 V200 H0Z" fill="#5fbf5a"/>
-      <path d="M0 140 Q 90 100 170 135 T 330 120 T 400 125 V200 H0Z" fill="#3f9e45"/>
-      <path d="M0 170 Q 120 150 220 168 T 400 160 V200 H0Z" fill="#2d7f37"/>
-    </svg>
-    <div class="okx-layer wc-layer">
-      ${cornerTop({ height: 44, left: seatActions(ctx, match, 'position:static') })}
-      <div class="wc-players">
-        ${seatCard({ match, ctx, seat: match.me, bubbles, cls: 'wc-seat is-me', accent: MY_COLOR, tags: `<em class="wc-score">${s.scores[match.me]}</em>` })}
-        <div class="wc-clock" id="wc-clock">${clockText()}</div>
-        ${seatCard({ match, ctx, seat: rival, bubbles, cls: 'wc-seat is-rival', accent: RIVAL_COLOR, tags: `<em class="wc-score is-rival">${s.scores[rival]}</em>` })}
-      </div>
-      <div class="wc-board" style="height:${gridH}px">${gridHtml(s, W, gridH)}</div>
-      <div class="wc-word ${word ? 'is-on' : ''} ${shaking ? 'is-shake' : ''}">${word ? upper(word) : '&nbsp;'}</div>
-      <div class="wc-bottom">
-        <span class="wc-bonus" title="Bulduğun bonus kelimeler">⭐ ${s.my_bonus.length}</span>
-        ${wheelHtml(s, D)}
-      </div>
-    </div>`;
+  const D = Math.round(Math.min(W * 0.76, H * 0.36, 310));
+  size = { W, D, gridH: Math.max(140, H - 52 - 50 - D - 34) };
+  if (!rootEl.firstElementChild) {
+    rootEl.innerHTML = `<div class="okx-layer wc-layer"><div data-wc="top"></div>
+      <div class="wc-board" data-wc="grid"></div><div class="wc-word" data-wc="word"></div><div class="wc-bottom" data-wc="wheel"></div></div>`;
+  }
+  const part = (name) => rootEl.querySelector(`[data-wc="${name}"]`);
+  const found = s.words.filter((w) => w.word).length;
+  setHtml(part('top'), `${cornerTop({ height: 52 })}
+    <p class="wc-info"><span><b>${found}</b>/${s.words.length} kelime</span><span>${icon('sparkle', 14)}<b>${s.bonus.length}</b> bonus</span><span><b>${s.score}</b> puan</span></p>`);
+  part('grid').style.height = `${size.gridH}px`;
+  setHtml(part('grid'), gridHtml(s));
+  setHtml(part('wheel'), wheelHtml(s));
+  paintWheel();
+  announce(s);
 }
 
-// Sadece çark ve kelime değişti: bütün ekranı yeniden çizmeye gerek yok (parmak hareketinde akıcı kalsın)
+// Parmak hareketi: yalnızca çizgi, seçili harfler ve kelime değişir (HTML yeniden yazılmaz, akıcı kalır)
 function paintWheel() {
-  if (!rootEl || !match) return;
-  const wheel = rootEl.querySelector('.wc-wheel');
-  const wordEl = rootEl.querySelector('.wc-word');
-  if (!wheel || !wordEl) return paint();
-  const D = wheel.clientWidth;
-  const tmp = document.createElement('div');
-  tmp.innerHTML = wheelHtml(match.state, D);
-  wheel.replaceWith(tmp.firstElementChild);
+  const line = rootEl?.querySelector('.wc-line polyline');
+  if (!line) return;
+  const pts = wheelGeometry(order.length, size.D);
+  const points = path.map((i) => `${pts[i].x},${pts[i].y}`);
+  if (path.length && pointer) points.push(`${pointer.x},${pointer.y}`);
+  line.setAttribute('points', points.join(' '));
+  rootEl.querySelectorAll('.wc-letter').forEach((el, i) => el.classList.toggle('is-on', path.includes(i)));
   const word = currentWord();
-  wordEl.innerHTML = word ? upper(word) : '&nbsp;';
-  wordEl.classList.toggle('is-on', Boolean(word));
-  return undefined;
-}
-
-function clockText() {
-  if (!match || match.status !== 'playing' || !match.deadline) return '';
-  const left = Math.max(0, Math.ceil((new Date(match.deadline) - Date.now()) / 1000));
-  return `<b class="${left <= 15 ? 'is-low' : ''}">${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</b>`;
+  const wordEl = rootEl.querySelector('.wc-word');
+  if (word) {
+    wordEl.textContent = upper(word);
+    wordEl.classList.remove('is-shake');
+  }
+  if (!wordEl.classList.contains('is-shake')) wordEl.classList.toggle('is-on', Boolean(word));
 }
 
 function announce(s) {
-  const events = s.events || [];
-  if (seenEvent === null) {
-    seenEvent = events.length ? events[events.length - 1].no : 0;
-    return;
-  }
-  for (const e of events) {
-    if (e.no <= seenEvent) continue;
-    seenEvent = e.no;
-    if (e.kind === 'found') {
-      const w = s.words.find((x) => x.word === e.word);
-      if (w) {
-        const keys = new Set(Array.from({ length: w.length }, (_, k) => `${w.row + (w.dir === 'v' ? k : 0)}:${w.col + (w.dir === 'h' ? k : 0)}`));
-        flash = { cells: keys, until: Date.now() + 900 };
-        setTimeout(() => { if (match) paint(); }, 950);
+  const last = s.events[s.events.length - 1]?.no ?? 0;
+  if (seenEvent !== null) {
+    for (const e of s.events.filter((x) => x.no > seenEvent)) {
+      if (e.kind === 'found') {
+        wordSounds.good();
+        // Yeni açılan kutular sırayla parlar
+        keysOf(s.words.find((w) => w.word === e.word)).forEach((key, k) => {
+          const el = rootEl.querySelector(`[data-cell="${key}"]`);
+          el.style.animationDelay = `${k * 55}ms`;
+          el.classList.add('is-flash');
+        });
+      } else {
+        wordSounds.bonus();
+        toast(`Bonus kelime: ${upper(e.word)} (+1)`);
       }
-      if (e.seat === match.me) wordSounds.good();
-      else {
-        wordSounds.rival();
-        toast(`${match.players[e.seat].display_name} "${upper(e.word)}" buldu (+${e.points})`);
-      }
-    } else if (e.kind === 'bonus' && e.seat === match.me) {
-      wordSounds.bonus();
-      toast(`⭐ Bonus kelime: ${upper(e.word)} (+1)`);
     }
   }
+  seenEvent = last;
 }
 
 // ── Parmakla kelime kurma ───────────────────────────────────────────────────
@@ -192,15 +137,14 @@ function letterAt(wheel, clientX, clientY, loose) {
   const rect = wheel.getBoundingClientRect();
   const x = clientX - rect.left;
   const y = clientY - rect.top;
-  const pts = wheelGeometry(order.length, rect.width);
+  const pts = wheelGeometry(order.length, size.D);
   let best = -1;
   let bestDist = Infinity;
   pts.forEach((p, i) => {
     const d = Math.hypot(p.x - x, p.y - y);
     if (d < bestDist) { best = i; bestDist = d; }
   });
-  const limit = pts[0].size * (loose ? 0.62 : 0.5);
-  return { index: bestDist <= limit ? best : -1, x, y };
+  return { index: bestDist <= pts[0].size * (loose ? 0.65 : 0.5) ? best : -1, x, y };
 }
 
 function onDown(e) {
@@ -210,7 +154,7 @@ function onDown(e) {
   const hit = letterAt(wheel, e.clientX, e.clientY, true);
   if (hit.index < 0) return;
   e.preventDefault();
-  wheel.setPointerCapture?.(e.pointerId);
+  rootEl.setPointerCapture?.(e.pointerId);
   path = [hit.index];
   pointer = { x: hit.x, y: hit.y };
   wordSounds.letter(0);
@@ -242,13 +186,11 @@ function onUp() {
   if (word.length >= 3) {
     lastSent = word;
     ctx?.send({ word });
-  } else if (word.length) {
+  } else {
     wordSounds.bad();
   }
   paintWheel();
 }
-
-let lastSent = '';
 
 function onClick(e) {
   unlock();
@@ -267,10 +209,6 @@ function onClick(e) {
 }
 
 // ── play.js arayüzü ─────────────────────────────────────────────────────────
-function render() {
-  return '<div class="wc-host" id="wc-host"></div>';
-}
-
 function afterRender(container, m) {
   match = m;
   const host = container.querySelector('#wc-host');
@@ -291,18 +229,10 @@ function attach(root, options) {
   rootEl.addEventListener('pointercancel', onUp);
   const observer = new ResizeObserver(() => { if (match && !path.length) paint(); });
   observer.observe(rootEl);
-  clockTimer = setInterval(() => {
-    const el = rootEl?.querySelector('#wc-clock');
-    if (el) el.innerHTML = clockText();
-  }, 500);
   return () => {
-    clearInterval(clockTimer);
     observer.disconnect();
     rootEl?.remove();
-    rootEl = null;
-    ctx = null;
-    match = null;
-    orderFor = null;
+    rootEl = ctx = match = orderFor = null;
     path = [];
   };
 }
@@ -310,42 +240,22 @@ function attach(root, options) {
 // Sunucu kelimeyi reddetti: kelime kutusu sallanır, kısa ses + açıklama
 function onPlayError(error) {
   if (!match) return false;
-  shakeUntil = Date.now() + 450;
-  if (error.code === 'taken') wordSounds.rival();
-  else wordSounds.bad();
-  const word = lastSent ? `${upper(lastSent)}: ` : '';
-  toast(`${word}${error.detail}`, error.code === 'already' ? undefined : 'error');
+  wordSounds.bad();
+  toast(`${lastSent ? `${upper(lastSent)}: ` : ''}${error.detail}`, error.code === 'already' ? undefined : 'error');
   const el = rootEl?.querySelector('.wc-word');
-  if (el) {
-    el.innerHTML = lastSent ? upper(lastSent) : '&nbsp;';
+  if (el && !path.length) {
+    el.textContent = upper(lastSent);
     el.classList.add('is-on', 'is-shake');
-    setTimeout(() => { el.classList.remove('is-shake', 'is-on'); el.innerHTML = '&nbsp;'; }, 500);
+    setTimeout(() => { if (el.classList.contains('is-shake')) el.classList.remove('is-shake', 'is-on'); }, 500);
   }
   return true;
 }
 
-function onChat(seat, text) {
-  bubbles[seat] = { text, until: Date.now() + BUBBLE_MS };
-  paint();
-  setTimeout(() => { if (match) paint(); }, BUBBLE_MS + 100);
-}
-
-function resultExtra(m) {
-  const r = m.state.result;
-  if (!r) return '';
-  const missed = m.state.words.filter((w) => w.by === null || w.by === undefined).map((w) => upper(w.word || ''));
-  return `
-    <ol class="ok-scores">${[m.me, 1 - m.me].map((seat, i) => `
-      <li class="${seat === m.me ? 'is-me' : ''}"><em>${i + 1}</em>${avatarImg(m.players[seat], 'avatar-sm')}
-        <span>${esc(seat === m.me ? 'Sen' : m.players[seat].display_name)}
-          <small>${m.state.words.filter((w) => w.by === seat).length} kelime · ⭐ ${m.state.bonus_counts[seat]} bonus</small></span>
-        <b>${r.scores[seat]}</b></li>`).join('')}</ol>
-    ${missed.length ? `<p class="ok-result-how">Bulunamayanlar: ${missed.map(esc).join(', ')}</p>` : ''}`;
-}
-
 export const wordView = {
-  render, afterRender, attach, onPlayError, onChat, onVoice: () => paint(), statusText: () => '', resultExtra,
+  render: () => '<div class="wc-host" id="wc-host"></div>',
+  afterRender, attach, onPlayError, statusText: () => '',
+  resultExtra: (m) => `<p class="ok-result-how">${m.state.words.length} kelime · ${m.state.bonus.length} bonus · <b>${m.state.score}</b> puan</p>`,
   ownPlayers: true, fullscreen: true, icon: '🔤',
-  hint: 'İkiniz aynı bulmacayı çözersiniz. Harflerin üstünden parmağını kaydırıp kelime kur; kelimeyi ilk bulan puanı alır. Bulmacada olmayan gerçek kelimeler +1 bonus.',
-  lobby: { human: 'Gerçek bir rakiple yarış', bot: 'Botla hemen başla' },
+  hint: 'Harflerin üstünden parmağını kaydırıp kelime kur, bulmacadaki bütün kelimeleri bul.',
+  lobby: { human: 'Harfleri birleştir, kelimeleri bul' },
 };

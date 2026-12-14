@@ -181,7 +181,6 @@ class BilliardsBoard {
     this.aimFor = null;
     this.rival = { angle: 0, to: 0, power: 0, toPower: 0, cue: null, live: false };
     this.sentAim = { at: 0, key: '' };
-    this.shake = 0;
     this.time = 0;
   }
 
@@ -434,7 +433,6 @@ class BilliardsBoard {
     while (p.eventIdx < events.length && events[p.eventIdx][0] <= frame) {
       const [, kind, , strength] = events[p.eventIdx];
       p.eventIdx += 1;
-      if (kind === 'hit' && strength > 0.75) this.shake = 1;
       if (hits > 3 && kind !== 'pocket') continue;      // aynı anda çok çarpışma (açılış): sesler üst üste binmesin
       hits += 1;
       if (kind === 'hit') billiardSounds.clack(clamp(strength, 0.05, 1));
@@ -502,9 +500,7 @@ class BilliardsBoard {
     }
     if (this.model?.status !== 'playing') return null;
     if (this.myTurn) return { angle: this.angle, back: rest + this.power * L.pull, alpha: 1 };
-    // Bot düşünürken isteka hafifçe gezinir; gerçek rakipte onun nişanı
-    const wander = this.rival.live ? 0 : Math.sin(this.time / 900) * 0.1 + Math.sin(this.time / 370) * 0.03;
-    return { angle: this.rival.angle + wander, back: rest + this.rival.power * L.pull, alpha: 0.92 };
+    return { angle: this.rival.angle, back: rest + this.rival.power * L.pull, alpha: 0.92 };
   }
 
   draw() {
@@ -612,13 +608,6 @@ class BilliardsBoard {
     const ease = 1 - Math.exp(-step / (this.rival.live ? 70 : 260));
     this.rival.angle += wrap(this.rival.to - this.rival.angle) * ease;
     this.rival.power += (this.rival.toPower - this.rival.power) * ease;
-    if (this.shake > 0.02) {
-      this.shake *= Math.exp(-step / 70);
-      this.world.position.set(Math.sin(this.time / 9) * 2.4 * this.shake, Math.cos(this.time / 7) * 2.4 * this.shake);
-    } else if (this.shake) {
-      this.shake = 0;
-      this.world.position.set(0, 0);
-    }
     this.place();
     this.draw();
     this.shareAim();
@@ -658,7 +647,12 @@ class BilliardsBoard {
       if (!press.moved && Math.hypot(p.x - press.x, p.y - press.y) < 6) return;
       press.moved = true;
       const now = this.pointerAngle(p);
-      if (now !== null && press.last !== null) this.angle += wrap(now - press.last) * AIM_DRAG;
+      if (now !== null && press.last !== null) {
+        // Parmak beyaza yakınken bir piksellik oynama bile büyük açı demektir: orada nişan yavaşlar, isteka titremez
+        const [cx, cy] = this.at(this.view()[0]);
+        const calm = clamp(Math.hypot(p.x - cx, p.y - cy) / (this.L.T.w * 0.4), 0.15, 1);
+        this.angle += wrap(now - press.last) * AIM_DRAG * calm;
+      }
       press.last = now;
       return;
     }

@@ -43,6 +43,7 @@ async def record_match(
     if not humans:
         return {}
     vs_bot = len(humans) < len(players)
+    solo = len(players) == 1              # tek kişilik oyun: rakip yok, puan (Elo) değişmez
     stats = await _stats(db, [p["id"] for _, p in humans], game)
     for _, player in humans:
         if player["id"] not in stats:
@@ -59,11 +60,12 @@ async def record_match(
         before = row.rating
         after = before
         # Puan yalnızca insanlar arası maçta; iki kişiden fazlasında herkese karşı ortalama alınır
-        if not vs_bot:
+        if not vs_bot and not solo:
             rivals = [stats[p["id"]].rating for s, p in humans if s != seat]
             deltas = [elo_delta(before, r, score(seat)) for r in rivals]
             after = max(100, before + round(sum(deltas) / len(deltas)))
-        outcome = "draw" if winner is None else ("win" if seat == winner else "loss")
+        # Tek kişilikte kazanan yoksa bırakılmıştır; berabere sayılmaz
+        outcome = "draw" if winner is None and not solo else ("win" if seat == winner else "loss")
         changes[player["id"]] = {"before": before, "after": after, "outcome": outcome}
 
     for seat, player in humans:
@@ -96,10 +98,13 @@ async def list_games(db: AsyncSession, user_id: int, searching: dict[str, int]) 
 async def leaderboard(db: AsyncSession, game: str, viewer_id: int, limit: int = 50) -> list[GameLeaderOut]:
     if game not in ENGINES:
         raise NotFoundError("Oyun bulunamadı.")
-    rows = list(await db.scalars(
-        select(GameStat).where(GameStat.game == game, GameStat.played > 0)
-        .order_by(GameStat.rating.desc(), GameStat.wins.desc()).limit(limit)
-    ))
+    if ENGINES[game].players == 1:
+        # Tek kişilik oyunda rakip yok: sıralama çözülen bulmaca sayısına göre, eşitlikte az denemeyle çözen önde
+        query = select(GameStat).where(GameStat.game == game, GameStat.wins > 0).order_by(GameStat.wins.desc(), GameStat.played)
+    else:
+        query = (select(GameStat).where(GameStat.game == game, GameStat.played > 0)
+                 .order_by(GameStat.rating.desc(), GameStat.wins.desc()))
+    rows = list(await db.scalars(query.limit(limit)))
     users = await user_service.load_users_out(db, {r.user_id for r in rows}, viewer_id=viewer_id)
     return [GameLeaderOut(rank=i + 1, user=users[r.user_id], rating=r.rating, wins=r.wins, played=r.played)
             for i, r in enumerate(rows) if r.user_id in users]

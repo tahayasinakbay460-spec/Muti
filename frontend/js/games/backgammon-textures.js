@@ -4,8 +4,8 @@
 //
 // GERÇEKÇİLİK NEREDEN GELİYOR?
 //   - Işık hep sol üstten: parlak yüzler sol üstte, gölgeler sağ altta.
-//   - Malzeme dokusu: ahşapta dalgalı damar çizgileri, keçede ince tüy gürültüsü, fildişinde hafif
-//     kemik lekeleri. Gürültü (noise) = rastgele küçük açık/koyu benekler.
+//   - Malzeme dokusu: bilardo ve Batak masasıyla aynı aile. Cilalı gece mavisi gövde, ışıklı turkuaz şerit,
+//     çuhada ince tüy gürültüsü. Gürültü (noise) = rastgele küçük açık/koyu benekler. Kahverengi/ahşap yok.
 //   - Pul tornadan çıkmış gibi: eğimli dış kenar, iki oyuk halka, ortada hafif çukur, cilalı parlama.
 
 export const RES = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
@@ -39,54 +39,11 @@ function grain(g, x, y, w, h, amount, rand = Math.random) {
   g.putImageData(px, x * RES, y * RES);
 }
 
-// Ahşap: taban renk + uzun dalgalı damarlar + budak izi + gürültü. vertical: damar dikey mi
-function wood(g, x, y, w, h, { base, dark, light, vertical = false, seed = 1 }) {
-  const rand = seeded(seed);
-  g.save();
-  g.beginPath();
-  g.rect(x, y, w, h);
-  g.clip();
-  const lin = vertical ? g.createLinearGradient(x, 0, x + w, 0) : g.createLinearGradient(0, y, 0, y + h);
-  lin.addColorStop(0, light);
-  lin.addColorStop(0.5, base);
-  lin.addColorStop(1, dark);
-  g.fillStyle = lin;
-  g.fillRect(x, y, w, h);
-  const along = vertical ? h : w;
-  const across = vertical ? w : h;
-  const lines = Math.round(across / 1.6);
-  for (let i = 0; i < lines; i++) {
-    const offset = rand() * across;
-    const amp = 1 + rand() * 4;
-    const freq = 0.004 + rand() * 0.012;
-    const phase = rand() * 10;
-    g.beginPath();
-    for (let t = 0; t <= along; t += 4) {
-      const wave = Math.sin(t * freq + phase) * amp + Math.sin(t * freq * 3.1 + phase) * amp * 0.3;
-      const px = vertical ? x + offset + wave : x + t;
-      const py = vertical ? y + t : y + offset + wave;
-      if (t === 0) g.moveTo(px, py); else g.lineTo(px, py);
-    }
-    const darkLine = rand() < 0.7;
-    g.strokeStyle = darkLine ? `rgba(30, 12, 4, ${0.08 + rand() * 0.18})` : `rgba(255, 220, 170, ${0.04 + rand() * 0.08})`;
-    g.lineWidth = 0.4 + rand() * 1.4;
-    g.stroke();
-  }
-  // Budak: birkaç halkalı koyu leke
-  const knots = Math.floor(rand() * 2);
-  for (let k = 0; k < knots; k++) {
-    const kx = x + rand() * w;
-    const ky = y + rand() * h;
-    for (let r = 1; r < 6; r++) {
-      g.beginPath();
-      g.ellipse(kx, ky, (vertical ? 3 : 9) * r * 0.6, (vertical ? 9 : 3) * r * 0.6, 0, 0, Math.PI * 2);
-      g.strokeStyle = `rgba(30, 12, 4, ${0.12 - r * 0.015})`;
-      g.lineWidth = 1;
-      g.stroke();
-    }
-  }
-  g.restore();
-  grain(g, x, y, w, h, 14, rand);
+// Cilalı gece mavisi gövde (bilardo masasının çerçevesiyle aynı renkler)
+function lacquer(g, x, y, w, h) {
+  const grad = g.createLinearGradient(x, y, x + w, y + h);
+  [[0, '#2a6f90'], [0.16, '#0f3650'], [0.42, '#17506e'], [0.6, '#0a2639'], [0.84, '#10374f'], [1, '#225c7a']].forEach(([at, color]) => grad.addColorStop(at, color));
+  return grad;
 }
 
 function roundRect(g, x, y, w, h, r) {
@@ -117,90 +74,100 @@ function innerShadow(g, x, y, w, h, size, alpha) {
 }
 
 // ── Tahta (değişmeyen her şey tek resim) ───────────────────────────────────
+// Haneler: biri açık turkuaz, biri koyu lacivert; zemin petrol çuha. Beyaz ve siyah pul ikisinin üstünde de seçilir.
+const POINT_LIGHT = ['#7fe9e6', '#3cc3cb', '#1f9fae'];
+const POINT_DARK = ['#0c3146', '#0a2638', '#071b29'];
+
 export function paintBoard(L) {
   const { c, g } = canvas(L.W, L.H);
-  // Çerçeve: ceviz
+  // Çerçeve
   roundRect(g, 0, 0, L.W, L.H, L.f * 1.1);
-  g.save();
-  g.clip();
-  wood(g, 0, 0, L.W, L.H, { base: '#7a4422', dark: '#4e2810', light: '#9a5a2e', seed: 7 });
-  g.restore();
-  // Çerçeve kenar parlaması
-  roundRect(g, 1, 1, L.W - 2, L.H - 2, L.f);
-  g.strokeStyle = 'rgba(255, 215, 170, 0.18)';
-  g.lineWidth = 1.5;
+  g.fillStyle = lacquer(g, 0, 0, L.W, L.H);
+  g.fill();
+  roundRect(g, 0.8, 0.8, L.W - 1.6, L.H - 1.6, L.f);
+  g.strokeStyle = 'rgba(190, 245, 250, 0.4)';
+  g.lineWidth = 1.3;
   g.stroke();
 
   for (const field of [L.left, L.right]) {
     const { x, y, w, h } = field;
-    // Oyun alanı: açık renk ahşap (örnek resim: tavla_ornek.webp), dikey damarlı, ortası hafif aydınlık
-    wood(g, x, y, w, h, { base: '#e2bf8c', dark: '#cfa269', light: '#f0d6a8', vertical: true, seed: 11 + Math.round(x) });
-    const glowFelt = g.createRadialGradient(x + w / 2, y + h / 2, h * 0.1, x + w / 2, y + h / 2, h * 0.8);
-    glowFelt.addColorStop(0, 'rgba(255, 240, 210, 0.25)');
-    glowFelt.addColorStop(1, 'rgba(90, 50, 15, 0.22)');
-    g.fillStyle = glowFelt;
+    const cloth = g.createRadialGradient(x + w / 2, y + h / 2, h * 0.08, x + w / 2, y + h / 2, h * 0.8);
+    [[0, '#17808f'], [0.6, '#0e6070'], [1, '#094555']].forEach(([at, color]) => cloth.addColorStop(at, color));
+    g.fillStyle = cloth;
     g.fillRect(x, y, w, h);
+    grain(g, x, y, w, h, 9, seeded(11 + Math.round(x)));
     // Haneler
     for (let col = 0; col < 6; col++) {
       for (const top of [true, false]) {
         const px = x + col * L.pw;
-        const cream = (col % 2 === 0) === top;
+        const bright = (col % 2 === 0) === top;
         const tipY = top ? y + L.pl : y + h - L.pl;
         const baseY = top ? y : y + h;
-        const inset = L.pw * 0.04;
+        const inset = L.pw * 0.05;
         g.beginPath();
         g.moveTo(px + inset, baseY);
         g.lineTo(px + L.pw - inset, baseY);
         g.lineTo(px + L.pw / 2, tipY);
         g.closePath();
         const grad = g.createLinearGradient(0, baseY, 0, tipY);
-        if (cream) {
-          grad.addColorStop(0, '#fbf0da'); grad.addColorStop(0.75, '#f1dfba'); grad.addColorStop(1, '#e4c999');
-        } else {
-          grad.addColorStop(0, '#b8743c'); grad.addColorStop(0.75, '#a0612d'); grad.addColorStop(1, '#854b1f');
-        }
+        (bright ? POINT_LIGHT : POINT_DARK).forEach((color, i) => grad.addColorStop(i / 2, color));
         g.fillStyle = grad;
         g.fill();
-        g.strokeStyle = cream ? 'rgba(150, 105, 50, 0.4)' : 'rgba(70, 35, 10, 0.5)';
-        g.lineWidth = 0.8;
-        g.stroke();
-        // Kakma içi ince açık çizgi
-        g.beginPath();
-        g.moveTo(px + inset * 4, baseY + (top ? 2 : -2));
-        g.lineTo(px + L.pw / 2, tipY + (top ? -L.pl * 0.12 : L.pl * 0.12));
-        g.lineTo(px + L.pw - inset * 4, baseY + (top ? 2 : -2));
-        g.strokeStyle = cream ? 'rgba(255, 255, 255, 0.35)' : 'rgba(255, 150, 120, 0.18)';
-        g.lineWidth = 0.6;
+        g.strokeStyle = bright ? 'rgba(220, 255, 255, 0.55)' : 'rgba(111, 243, 238, 0.35)';
+        g.lineWidth = 1;
         g.stroke();
       }
     }
-    innerShadow(g, x, y, w, h, Math.max(6, L.f * 0.7), 0.55);
+    // Yarının ortasına basılı yazı
+    g.save();
+    g.font = `${Math.round(Math.min(w * 0.17, h * 0.1))}px "Lilita One", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(0, 40, 54, 0.28)';
+    g.fillText(field === L.left ? 'MUTI' : 'TAVLA', x + w / 2, y + h / 2);
+    g.restore();
+    innerShadow(g, x, y, w, h, Math.max(6, L.f * 0.6), 0.5);
+    // Işıklı şerit
+    g.save();
+    g.shadowColor = '#4fe9ee';
+    g.shadowBlur = 9 * RES;
+    g.strokeStyle = '#8ff8f5';
+    g.lineWidth = 1.6;
+    g.strokeRect(x, y, w, h);
+    g.restore();
   }
 
-  // Orta bar: dikey damarlı ceviz + menteşeler
+  // Orta bar: siyah deri, iki metal menteşe
   const b = L.bar;
-  wood(g, b.x, b.y - L.f, b.w, b.h + L.f * 2, { base: '#55290f', dark: '#381806', light: '#6c381a', vertical: true, seed: 21 });
-  const barShade = g.createLinearGradient(b.x, 0, b.x + b.w, 0);
-  barShade.addColorStop(0, 'rgba(0, 0, 0, 0.45)');
-  barShade.addColorStop(0.2, 'rgba(0, 0, 0, 0)');
-  barShade.addColorStop(0.8, 'rgba(0, 0, 0, 0)');
-  barShade.addColorStop(1, 'rgba(0, 0, 0, 0.45)');
-  g.fillStyle = barShade;
-  g.fillRect(b.x, b.y - L.f, b.w, b.h + L.f * 2);
+  const leather = g.createLinearGradient(b.x, 0, b.x + b.w, 0);
+  [[0, '#04090d'], [0.25, '#17242d'], [0.5, '#22323c'], [0.75, '#17242d'], [1, '#04090d']].forEach(([at, color]) => leather.addColorStop(at, color));
+  g.fillStyle = leather;
+  g.fillRect(b.x + 1, b.y - L.f + 1, b.w - 2, b.h + L.f * 2 - 2);
+  g.save();
+  g.setLineDash([4, 4]);
+  g.strokeStyle = 'rgba(125, 243, 242, 0.3)';
+  g.lineWidth = 1;
+  for (const sx of [b.x + 4, b.x + b.w - 4]) {
+    g.beginPath();
+    g.moveTo(sx, b.y - L.f * 0.6);
+    g.lineTo(sx, b.y + b.h + L.f * 0.6);
+    g.stroke();
+  }
+  g.restore();
   for (const hy of [L.H * 0.2, L.H * 0.8]) {
-    const hw = b.w * 0.52;
-    const hh = L.H * 0.075;
+    const hw = b.w * 0.5;
+    const hh = L.H * 0.07;
     const hx = b.x + (b.w - hw) / 2;
-    const brass = g.createLinearGradient(hx, 0, hx + hw, 0);
-    brass.addColorStop(0, '#7a5a20'); brass.addColorStop(0.4, '#f1d98e'); brass.addColorStop(0.6, '#d4b062'); brass.addColorStop(1, '#8a6624');
-    g.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    roundRect(g, hx + 1, hy - hh / 2 + 2, hw, hh, 2);
+    const metal = g.createLinearGradient(hx, 0, hx + hw, 0);
+    [[0, '#3f7386'], [0.4, '#d6f4f6'], [0.6, '#8fc3cd'], [1, '#3a6a7c']].forEach(([at, color]) => metal.addColorStop(at, color));
+    g.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    roundRect(g, hx + 1, hy - hh / 2 + 2, hw, hh, 3);
     g.fill();
-    g.fillStyle = brass;
-    roundRect(g, hx, hy - hh / 2, hw, hh, 2);
+    g.fillStyle = metal;
+    roundRect(g, hx, hy - hh / 2, hw, hh, 3);
     g.fill();
-    g.fillStyle = 'rgba(60, 40, 10, 0.6)';
-    for (const sy of [hy - hh * 0.3, hy + hh * 0.3]) {
+    g.fillStyle = 'rgba(6, 32, 44, 0.75)';
+    for (const sy of [hy - hh * 0.28, hy + hh * 0.28]) {
       g.beginPath();
       g.arc(hx + hw / 2, sy, Math.max(1, hw * 0.09), 0, Math.PI * 2);
       g.fill();
@@ -209,15 +176,14 @@ export function paintBoard(L) {
 
   // Toplama kanalları: çerçeveye oyulmuş
   for (const t of [L.trayTop, L.trayBottom]) {
-    roundRect(g, t.x, t.y, t.w, t.h, 3);
+    roundRect(g, t.x, t.y, t.w, t.h, 5);
     const groove = g.createLinearGradient(t.x, 0, t.x + t.w, 0);
-    groove.addColorStop(0, '#1e0c03'); groove.addColorStop(0.5, '#2e1406'); groove.addColorStop(1, '#1e0c03');
+    groove.addColorStop(0, '#03121c'); groove.addColorStop(0.5, '#08263a'); groove.addColorStop(1, '#03121c');
     g.fillStyle = groove;
     g.fill();
-    innerShadow(g, t.x, t.y, t.w, t.h, 5, 0.8);
-    g.strokeStyle = 'rgba(255, 215, 170, 0.15)';
+    innerShadow(g, t.x, t.y, t.w, t.h, 5, 0.7);
+    g.strokeStyle = 'rgba(111, 243, 238, 0.4)';
     g.lineWidth = 1;
-    roundRect(g, t.x - 0.5, t.y - 0.5, t.w + 1, t.h + 1, 3);
     g.stroke();
   }
   return c;
@@ -226,14 +192,14 @@ export function paintBoard(L) {
 // ── Pul ────────────────────────────────────────────────────────────────────
 const CHECKER_STYLE = {
   light: {
-    hi: '#fffdf8', mid: '#f1e5c9', low: '#d8c193', edge: '#9d7d48',
-    groove: 'rgba(125, 92, 45, 0.55)', grooveHi: 'rgba(255, 255, 255, 0.85)', dish: ['#efe0bd', '#f8eedb'],
-    texture: 'bone', shine: 0.7, outline: 'rgba(90, 62, 25, 0.75)',
+    hi: '#ffffff', mid: '#e9f1f3', low: '#bccdd4', edge: '#6f8b97',
+    groove: 'rgba(60, 100, 118, 0.5)', grooveHi: 'rgba(255, 255, 255, 0.9)', dish: ['#d7e4e8', '#f7fbfc'],
+    shine: 0.75, outline: 'rgba(6, 32, 44, 0.8)',
   },
   dark: {
-    hi: '#5a5a5e', mid: '#2a2a2e', low: '#141416', edge: '#030303',
-    groove: 'rgba(0, 0, 0, 0.6)', grooveHi: 'rgba(255, 255, 255, 0.22)', dish: ['#1c1c1f', '#333337'],
-    texture: 'wood', shine: 0.38, outline: 'rgba(0, 0, 0, 0.85)',
+    hi: '#4a5a64', mid: '#1b262d', low: '#0c1317', edge: '#020405',
+    groove: 'rgba(79, 222, 226, 0.75)', grooveHi: 'rgba(0, 0, 0, 0.6)', dish: ['#11191e', '#2b3a43'],
+    shine: 0.42, outline: 'rgba(143, 248, 245, 0.45)',
   },
 };
 
@@ -242,7 +208,6 @@ export function paintChecker(kind, size) {
   const { c, g } = canvas(size, size);
   const cx = size / 2;
   const r = size / 2 - 0.5;
-  const rand = seeded(kind === 'light' ? 5 : 9);
 
   // Gövde (ışık sol üstten)
   const body = g.createRadialGradient(cx - r * 0.35, cx - r * 0.4, r * 0.1, cx, cx, r);
@@ -254,33 +219,6 @@ export function paintChecker(kind, size) {
   g.arc(cx, cx, r, 0, Math.PI * 2);
   g.fillStyle = body;
   g.fill();
-
-  // Malzeme dokusu (pulun içine kırpılır)
-  g.save();
-  g.beginPath();
-  g.arc(cx, cx, r, 0, Math.PI * 2);
-  g.clip();
-  if (st.texture === 'wood') {
-    for (let i = 0; i < 26; i++) {
-      const oy = rand() * size;
-      g.beginPath();
-      for (let t = -2; t <= size + 2; t += 2) {
-        const py = oy + Math.sin(t * 0.08 + i) * 1.5 + (t - cx) * 0.18;
-        if (t === -2) g.moveTo(t, py); else g.lineTo(t, py);
-      }
-      g.strokeStyle = rand() < 0.6 ? `rgba(0, 0, 0, ${0.12 + rand() * 0.15})` : `rgba(255, 160, 120, ${0.05 + rand() * 0.06})`;
-      g.lineWidth = 0.3 + rand() * 0.7;
-      g.stroke();
-    }
-  } else {
-    for (let i = 0; i < 14; i++) {
-      g.beginPath();
-      g.ellipse(rand() * size, rand() * size, 1 + rand() * size * 0.12, 0.5 + rand() * 1.5, rand() * 3, 0, Math.PI * 2);
-      g.fillStyle = `rgba(160, 125, 70, ${0.04 + rand() * 0.06})`;
-      g.fill();
-    }
-  }
-  g.restore();
 
   // Eğimli dış kenar: üst-sol aydınlık, alt-sağ koyu
   const bevel = g.createLinearGradient(cx - r, cx - r, cx + r, cx + r);
@@ -354,9 +292,9 @@ export function paintSlice(kind, w, h) {
   const { c, g } = canvas(w, h);
   const grad = g.createLinearGradient(0, 0, w, 0);
   if (kind === 'light') {
-    grad.addColorStop(0, '#a88b56'); grad.addColorStop(0.35, '#fbf3df'); grad.addColorStop(0.7, '#e5d1a6'); grad.addColorStop(1, '#9c7d47');
+    grad.addColorStop(0, '#7f98a3'); grad.addColorStop(0.35, '#ffffff'); grad.addColorStop(0.7, '#d3e0e5'); grad.addColorStop(1, '#748e9a');
   } else {
-    grad.addColorStop(0, '#050505'); grad.addColorStop(0.35, '#4a4a4e'); grad.addColorStop(0.7, '#26262a'); grad.addColorStop(1, '#050505');
+    grad.addColorStop(0, '#020405'); grad.addColorStop(0.35, '#4d626d'); grad.addColorStop(0.7, '#1c2930'); grad.addColorStop(1, '#020405');
   }
   roundRect(g, 0, 0, w, h, Math.min(h / 2, 3));
   g.fillStyle = grad;
@@ -374,11 +312,11 @@ const PIP_POS = { 1: [5], 2: [3, 7], 3: [3, 5, 7], 4: [1, 3, 7, 9], 5: [1, 3, 5,
 export function paintDie(value, size) {
   const { c, g } = canvas(size, size);
   const r = size * 0.2;
-  // Gövde: hafif sarımsı beyaz reçine
+  // Gövde: beyaz reçine
   const body = g.createLinearGradient(0, 0, size, size);
   body.addColorStop(0, '#ffffff');
-  body.addColorStop(0.55, '#f3efe6');
-  body.addColorStop(1, '#d3cbb9');
+  body.addColorStop(0.55, '#eef4f6');
+  body.addColorStop(1, '#c0d0d6');
   roundRect(g, 0.5, 0.5, size - 1, size - 1, r);
   g.fillStyle = body;
   g.fill();
@@ -386,13 +324,13 @@ export function paintDie(value, size) {
   const edge = g.createLinearGradient(0, 0, size, size);
   edge.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
   edge.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-  edge.addColorStop(1, 'rgba(70, 60, 40, 0.45)');
+  edge.addColorStop(1, 'rgba(20, 60, 75, 0.45)');
   roundRect(g, size * 0.05, size * 0.05, size * 0.9, size * 0.9, r * 0.8);
   g.strokeStyle = edge;
   g.lineWidth = size * 0.07;
   g.stroke();
   roundRect(g, 0.5, 0.5, size - 1, size - 1, r);
-  g.strokeStyle = 'rgba(90, 80, 60, 0.6)';
+  g.strokeStyle = 'rgba(30, 70, 85, 0.6)';
   g.lineWidth = 0.8;
   g.stroke();
   // Oyuk noktalar

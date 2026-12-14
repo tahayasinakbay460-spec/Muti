@@ -5,7 +5,7 @@
 //   1) Masa motoru (okey-board.js, PixiJS = WebGL): masa, ıstaka, taşlar, deste, gösterge, yığınlar, perler.
 //      Taşlar kayarak hareket eder; sürükle-bırak orada.
 //   2) Üstündeki HTML katı (bu dosya): oyuncu kartları (süre halkası, taş sayısı, mikrofon), üst şerit
-//      (çık, ses, sohbet, mikrofon, pes et), sağ bölmedeki bilgi, Aç tuşu, Seri Diz / Çift Diz.
+//      (geri, sohbet, mikrofon, ⚙ Ayarlar: ses / şikâyet / oyundan çık), sağ bölmedeki bilgi, Aç tuşu, Seri Diz / Çift Diz.
 //      Yerlerini masa motorunun ölçülerinden (`okeyLayout`) alır; ekran boyu değişince yeniden yerleşir.
 //
 // ISTAKA: 2 sıra × 15 yuva. Taşların hangi yuvada durduğu yalnızca bu cihazda tutulur (gerçek okeydeki
@@ -13,10 +13,11 @@
 // duran taşlar bir GRUP sayılır, araya boşluk konunca grup ayrılır. "Aç" tuşu geçerli grupları yere indirir.
 //
 // GÖSTERGE: Elinde göstergenin aynısı olan oyuncu ilk turunda onu kendiliğinden gösterir (-101); tuş yok.
-import { esc, avatarImg, toast } from '../ui.js';
+import { esc, avatarImg, icon, toast } from '../ui.js';
 import { flagEmoji } from '../countries.js';
 import { openPlayerSheet } from './player-sheet.js';
-import { playChecker, playTick, playTurn, soundOn, toggleSound, unlock } from './sound.js';
+import { playChecker, playTick, playTurn, unlock } from './sound.js';
+import { kitClick, seatActions, setHtml, settingsButton } from './table-kit.js';
 import { createOkeyBoard, okeyLayout } from './okey-board.js';
 import {
   ROWS, COLS, SLOTS, OPEN_MIN, PAIRS_MIN, faceOf, isFake, isJoker, canAttach, openPlan, arrange, placeInRack, placeGroupInRack,
@@ -111,7 +112,6 @@ function saveRack() {
 // ── Yardımcılar ─────────────────────────────────────────────────────────────
 const relOf = (seat) => (seat - match.me + 4) % 4;          // 0 ben, 1 sağ, 2 üst, 3 sol
 const seatAt = (rel) => (match.me + rel) % 4;
-const humans = () => (match ? match.players.filter((p) => !p.is_bot).length : 0);
 
 function flagsOf(s) {
   const me = match.me;
@@ -186,7 +186,7 @@ function seatHtml(rel) {
       <span class="okx-avatar">
         ${avatarImg(player, 'avatar-sm')}
         <span class="play-timer okx-ring" data-seat="${seat}"><i></i></span>
-        ${inVoice ? '<em class="okx-mic">🎙</em>' : ''}
+        ${inVoice ? `<em class="bt-mic">${icon('mic', 10)}</em>` : ''}
       </span>
       <span class="okx-seat-info">
         <b>${flag}${esc(name)}</b>
@@ -200,21 +200,6 @@ function seatHtml(rel) {
       </span>
       ${bubble ? `<span class="okx-bubble">${esc(bubble)}</span>` : ''}
     </button>`;
-}
-
-function voiceButtons() {
-  const v = ctx?.voice?.state;
-  if (!v || humans() < 2) return '<button class="okx-icon is-off" data-ok-novoice aria-label="Mikrofon">🎤</button>';
-  if (v.status === 'live') {
-    return `
-      <button class="okx-icon ${v.mic ? 'is-on' : 'is-muted'}" data-voice="mic" aria-label="Mikrofon">${v.mic ? '🎙️' : '🔇'}</button>
-      <button class="okx-icon ${v.speaker ? '' : 'is-muted'}" data-voice="speaker" aria-label="Diğerlerinin sesi">${v.speaker ? '🔊' : '🔈'}</button>
-      <button class="okx-icon is-end" data-voice="leave" aria-label="Sesli sohbetten çık">✕</button>`;
-  }
-  if (v.status === 'waiting' || v.status === 'connecting') {
-    return '<button class="okx-icon is-wait" data-voice="leave" aria-label="Bekleniyor, vazgeç">🎤<small>…</small></button>';
-  }
-  return `<button class="okx-icon ${v.invited ? 'is-invite' : ''}" data-voice="join" aria-label="Sesli sohbete katıl">🎤</button>`;
 }
 
 function paintLayer() {
@@ -237,21 +222,18 @@ function paintLayer() {
   }
   if (flags.canDiscard && plan && !plan.keepsOne) note = 'Atacak bir taş bırak';
   const canOpen = flags.canDiscard && plan && plan.keepsOne;
-  const unread = ctx?.unread?.() || 0;
   const untake = flags.myTurn && s.taken !== null && s.taken !== undefined;
   const sortStyle = `width:${L.btnW}px;height:${L.btnH}px`;
   const pill = Math.min(130, L.W * 0.16);                  // ortadaki "Sen" kartının yarı genişliği (yaklaşık)
-  layerEl.innerHTML = `
+  // Yalnızca değişince yazılır: süre halkası kırpışmasın, basılan tuş kaybolmasın
+  setHtml(layerEl, `
     <div class="okx-top" style="height:${L.tb}px">
       <div class="okx-top-left">
-        <button class="okx-icon" data-action="back" aria-label="Çık">←</button>
+        <button class="kit-btn" data-action="back" aria-label="Geri">${icon('chevron-left', 19)}</button>
         <span class="okx-chip">101 Okey</span>
       </div>
       <div class="okx-top-right">
-        <button class="okx-icon" data-ok-sound aria-label="Oyun sesi">${soundOn() ? '🔔' : '🔕'}</button>
-        <button class="okx-icon" data-ok-chat aria-label="Sohbet">💬${unread ? `<em>${unread}</em>` : ''}</button>
-        ${voiceButtons()}
-        ${playing ? '<button class="okx-icon is-red" data-action="resign" aria-label="Pes et">🏳️</button>' : ''}
+        ${seatActions(ctx, match, 'position:static')}${settingsButton()}
       </div>
     </div>
     ${[0, 1, 2, 3].map(seatHtml).join('')}
@@ -289,7 +271,7 @@ function paintLayer() {
       <span class="okx-sort-tiles"><i class="c2">5</i><i class="c2">5</i></span>
       <!-- Tuşun yazısı (büyüklüğü yine ".okx-sort b" kuralından gelir) -->
       <b>ÇİFT<br>DİZ</b></button>` : ''}
-    ${board ? '' : '<p class="okx-loading">Masa hazırlanıyor…</p>'}`;
+    ${board ? '' : '<p class="okx-loading">Masa hazırlanıyor…</p>'}`);
 }
 
 function announceEvents(s) {
@@ -461,20 +443,7 @@ function onClick(e) {
   unlock();
   if (!match) return;
   const s = match.state;
-  if (e.target.closest('[data-ok-sound]')) {
-    toggleSound();
-    paintLayer();
-    return;
-  }
-  if (e.target.closest('[data-ok-chat]')) {
-    if (humans() < 2) toast('Masada başka gerçek oyuncu yok; botlara mesaj gitmez.');
-    else ctx?.openChat?.();
-    return;
-  }
-  if (e.target.closest('[data-ok-novoice]')) {
-    toast('Sesli sohbet için masada başka gerçek oyuncu olmalı.');
-    return;
-  }
+  if (kitClick(e, { match, ctx, repaint: paintLayer })) return;
   if (e.target.closest('[data-ok-assist]')) {
     assist = !assist;
     try { localStorage.setItem(ASSIST_KEY, assist ? 'on' : 'off'); } catch { /* bu oturumluk */ }

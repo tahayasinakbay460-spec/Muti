@@ -31,16 +31,17 @@ async function expectOnTop(locator, what) {
 
 async function startBotMatch(page, game) {
   await page.goto(`/#/play/${game}`);
-  const bot = page.locator('[data-action="queue"][data-mode="bot"]').first();
-  await expectOnTop(bot, 'Botla oyna tuşu');
+  // Kelime tek kişilik: bot yok, tek tuş "Başla"
+  const bot = page.locator(`[data-action="queue"][data-mode="${game === 'wordconnect' ? 'human' : 'bot'}"]`).first();
+  await expectOnTop(bot, 'Başlatma tuşu');
   await bot.click();
   await expect(page.locator('.play-match')).toBeVisible();
 }
 
 const visible = (page, selector) => page.locator(`${selector}:visible`).first();
 
-// Ahşap masa düzenine geçen oyunlar: geri / pes et tuşu yok, tek çıkış yolu Ayarlar → Oyundan çık
-const SETTINGS_GAMES = ['batak', 'ludo', 'wordconnect', 'billiards'];
+// Çıkışı Ayarlar panelinde olan oyunlar: Ayarlar → Oyundan çık
+const SETTINGS_GAMES = ['batak', 'ludo', 'wordconnect', 'billiards', 'okey101'];
 
 for (const game of SETTINGS_GAMES) {
   test(`${game}: Ayarlar → Oyundan çık → vazgeç / onayla`, async ({ page }) => {
@@ -60,7 +61,7 @@ for (const game of SETTINGS_GAMES) {
     await leave();
     await sheet.locator('[data-confirm-leave]').click();
     const result = page.locator('.play-result');
-    const lobby = page.locator('[data-action="queue"][data-mode="bot"]').first();
+    const lobby = page.locator('.play-lobby [data-action="queue"]').first();
     await expect(result.or(lobby).first()).toBeVisible();
   });
 }

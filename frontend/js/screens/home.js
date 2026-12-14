@@ -23,7 +23,7 @@ const GAMES = [
   { id: 'batak', name: 'Batak', emoji: '♠️', quick: true },
   { id: 'billiards', name: 'Bilardo', emoji: '🎱', quick: true },
   { id: 'ludo', name: 'Ludo', emoji: '🎲', quick: true },
-  { id: 'wordconnect', name: 'Kelime Yarışı', emoji: '🔤', quick: true },
+  { id: 'wordconnect', name: 'Kelime Bulmaca', emoji: '🔤', quick: true },
   { id: 'connect4', name: 'Dört Bağla', emoji: '🔴', quick: true },
   { id: 'rps', name: 'Taş Kağıt Makas', emoji: '✂️', quick: true },
   { id: 'roulette', name: 'Rulet', emoji: '🎡', inRoom: true },

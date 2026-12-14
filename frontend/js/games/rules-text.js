@@ -30,10 +30,10 @@ export const GAME_RULES = {
     'Hiç el alamayan da ihale kadar eksi yazar.',
   ],
   wordconnect: [
-    'İkiniz aynı anda aynı bulmacayı çözersiniz; süre 2,5 dakikadır.',
     'Harflerin üstünden parmağını kaydırarak kelime kurarsın.',
-    'Kelimeyi ilk bulan harf sayısı kadar puan alır.',
-    'Bulmacada olmayan gerçek kelimeler bonustur: +1 puan.',
+    'Bulmacadaki bütün kelimeleri bulunca bulmaca çözülür; süre sınırı yok.',
+    'Her kelime harf sayısı kadar puandır. Bulmacada olmayan gerçek kelimeler bonustur: +1 puan.',
+    'Sıralama, çözdüğün bulmaca sayısına göredir.',
   ],
   billiards: [
     'Açılıştan sonra kurala uygun soktuğun ilk top grubunu belirler: düz ya da çizgili.',

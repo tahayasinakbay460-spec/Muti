@@ -98,7 +98,7 @@ def simulate(balls: list, speed: float, angle: float, spin: tuple[float, float] 
     first_hit = None
     pocketed: list[int] = []
     rail_after = False
-    frames: list[list[int]] = []
+    frames: list[list[float]] = []
     times: list[int] = []
     events: list[list] = []
     t = 0.0
@@ -110,7 +110,8 @@ def simulate(balls: list, speed: float, angle: float, spin: tuple[float, float] 
             return
         row = []
         for i in range(n):
-            row.extend((round(px[i]), round(py[i])) if on[i] else (-1, -1))
+            # 0,1 mm: tam mm'ye yuvarlanınca yavaşlayan toplar ekranda titriyordu
+            row.extend((round(px[i], 1), round(py[i], 1)) if on[i] else (-1, -1))
         frames.append(row)
         times.append(stamp)
 

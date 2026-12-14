@@ -178,8 +178,8 @@ class PlayManager:
             users = await user_service.load_users_out(db, {user_id}, viewer_id=None)
             rating = (await game_service.ratings(db, [user_id], game))[user_id]
         user = users[user_id].model_dump(mode="json")
-        if mode == "bot":
-            # Bekleme yok: bota karşı maç hemen başlar
+        if mode == "bot" or engine.seats(options) == 1:
+            # Bekleme yok: bota karşı maç (ve tek kişilik oyun) hemen başlar
             await self._start(engine, [user], rating=rating, options=options)
             return
         self.queues.setdefault(key, []).append(QueueEntry(user=user, rating=rating, options=options))

@@ -8,11 +8,12 @@
 //     yerine döner. Denetim iki kipte de aynı listeyle yapılır, sunucu da ayrıca denetler.
 // Tur sürerken "Geri al" bu turun hamlelerini geri alır; son hamle oynanınca sıra kendiliğinden geçer.
 //
-// NEDEN AYRI MOTOR? Oyun ekranı (play.js) her durumda kendi HTML'ini yeniden kurar. Tahta ise kalıcı bir
-// <canvas>'tır: her çizimde yeni yerine taşınır (silinmez), pullar kaybolup yeniden çıkmaz, kayarak gider.
+// NEDEN AYRI MOTOR? Tahta kalıcı bir <canvas>'tır: durum değişince silinmez, pullar kaybolup yeniden
+// çıkmaz, kayarak gider. Çevresindeki HTML'in de yalnızca değişen parçası yazılır.
 import { esc, icon, openSheet, toast } from '../ui.js';
 import { openReportSheet } from '../screens/report.js';
 import { createBoard, laneCenter } from './backgammon-board.js';
+import { setHtml } from './table-kit.js';
 import { soundOn, toggleSound, unlock } from './sound.js';
 
 const ASSIST_KEY = 'muti_bg_assist';
@@ -31,19 +32,13 @@ function saveAssist() {
   try { localStorage.setItem(ASSIST_KEY, assist ? 'on' : 'off'); } catch { /* bu oturumluk */ }
 }
 
-function render(match, { canMove }) {
-  const s = match.state;
-  const me = match.me;
-  const lane = laneCenter(landscape !== 'off');
-  const roll = canMove && (s.phase === 'roll' || (s.phase === 'opening' && s.opening[me] === null));
-  const undo = canMove && s.phase === 'move' && s.can_undo;
-  // Yan tuşlar: dikte tahtanın altında bir sıra, yatayda tahtanın iki yanında (boş kalan yerde)
+// İskelet: maç başına bir kez kurulur (play.js `keepsArena`). Değişen üç parçayı (zar at, geri al, yol) `paintTools` yazar.
+function render() {
   return `
     <div class="bg-table">
       <div class="bg-stage" id="bg-stage">
         ${board ? '' : '<div class="bg-loading">Tahta hazırlanıyor…</div>'}
-        ${roll ? `<button class="bg-roll" data-bg-roll style="left:${lane.x}%;top:${lane.y}%">
-          <span class="bg-roll-dice"><i></i><i></i></span>Zar at</button>` : ''}
+        <div data-bg="roll"></div>
       </div>
       <!-- Sağ sütun: üstte rakip kartı, altta benim kartım (play.js çizer); ortada bu tuşlar,
            altlarında mesaj + sesli sohbet. Sol taraf tamamen tahtanın. -->
@@ -51,12 +46,27 @@ function render(match, { canMove }) {
         <!-- Ayarlar (ses, yardımlı/yardımsız, şikâyet, oyundan çık) rakip kartının altında küçük yuvarlak tuş;
              Geri al ortada tek başına (kullanıcı: ikisi yan yana durmasın, karışıyor) -->
         <button class="kit-btn bg-gear" data-bg-settings aria-label="Ayarlar">${icon('settings', 20)}</button>
-        <div class="bg-tools">
-          <button class="bg-undo ${undo ? 'is-ready' : ''}" data-bg-undo ${undo ? '' : 'disabled'}><span>↶</span>Geri al</button>
-        </div>
-        <span class="bg-pips">Yol <b>${s.pips[me]}</b> · <b>${s.pips[1 - me]}</b></span>
+        <div class="bg-tools" data-bg="undo"></div>
+        <span class="bg-pips" data-bg="pips"></span>
       </div>
     </div>`;
+}
+
+function paintTools(container, match) {
+  const s = match.state;
+  const me = match.me;
+  const canMove = canMoveOf(match);
+  const lane = laneCenter(landscape !== 'off');
+  const roll = canMove && (s.phase === 'roll' || (s.phase === 'opening' && s.opening[me] === null));
+  const undo = canMove && s.phase === 'move' && s.can_undo;
+  const part = (name) => container.querySelector(`[data-bg="${name}"]`);
+  setHtml(part('roll'), roll ? `<button class="bg-roll" data-bg-roll style="left:${lane.x}%;top:${lane.y}%">
+    <span class="bg-roll-dice"><i></i><i></i></span>Zar at</button>` : '');
+  // Basınca kilitlenir (çift dokunma olmasın); yeni durumda hâlâ atma sırası bendeyse yeniden açılır
+  const rollBtn = part('roll').querySelector('button');
+  if (rollBtn) rollBtn.disabled = false;
+  setHtml(part('undo'), `<button class="bg-undo ${undo ? 'is-ready' : ''}" data-bg-undo ${undo ? '' : 'disabled'}>${icon('undo', 20)}Geri al</button>`);
+  setHtml(part('pips'), `Yol <b>${s.pips[me]}</b> · <b>${s.pips[1 - me]}</b>`);
 }
 
 const canMoveOf = (match) => match.status === 'playing' && match.to_move.includes(match.me);
@@ -66,6 +76,7 @@ function afterRender(container, match) {
   latest = match;
   const host = container.querySelector('#bg-stage');
   if (!host) return;
+  paintTools(container, match);
   if (board) {
     board.setRotated(landscape === 'rotated');
     board.mount(host);
@@ -230,6 +241,6 @@ function statusText(match) {
 }
 
 export const backgammonView = {
-  render, handle, attach, afterRender, onError, statusText, setLandscape, landscape: true, forceLandscape: true, icon: '🎲',
+  render, handle, attach, afterRender, onError, statusText, setLandscape, keepsArena: true, landscape: true, forceLandscape: true, icon: '🎲',
   hint: 'Pullarını evine getirip topla; 15 pulu ilk toplayan kazanır. Rakip hiç pul toplayamadan biterse mars (çift sayı)!',
 };

@@ -38,7 +38,7 @@ export function seatCard({ match, ctx, seat, style = '', cls = '', tags = '', ac
       <span class="okx-avatar kit-avatar">
         ${avatarImg(player, 'avatar-sm')}
         <span class="play-timer okx-ring" data-seat="${seat}"><i></i></span>
-        ${inVoice ? '<em class="okx-mic">🎙</em>' : ''}
+        ${inVoice ? `<em class="bt-mic">${icon('mic', 11)}</em>` : ''}
       </span>
       <span class="kit-seat-info">
         <b>${flag}${esc(isMe ? 'Sen' : player.display_name)}</b>
@@ -137,11 +137,11 @@ export function openTableSettings({ match, ctx, repaint }) {
     <h2 class="sheet-title">Ayarlar</h2>
     <div class="bg-settings-list">
       <button class="bg-setting" data-set="sound" role="switch" aria-checked="${soundOn()}">
-        <span><b>Oyun sesi</b><small>Kart, sıra ve süre sesleri</small></span><i class="${soundOn() ? 'is-on' : ''}"></i></button>
+        <span><b>Oyun sesi</b><small>Oyun, sıra ve süre sesleri</small></span><i class="${soundOn() ? 'is-on' : ''}"></i></button>
       ${rivals.map((p) => `<button class="bg-setting is-action" data-set="report" data-id="${p.id}">
         <span><b>Şikâyet et: ${esc(p.display_name)}</b><small>Kurallara ya da sohbet adabına uymuyorsa bildir</small></span><em>›</em></button>`).join('')}
       ${match.status === 'playing' ? `<button class="bg-setting is-danger" data-set="leave">
-        <span><b>Oyundan çık</b><small>Maçı pes etmiş sayılırsın</small></span><em>›</em></button>` : ''}
+        <span><b>Oyundan çık</b><small>${match.players.length === 1 ? 'Bulmacayı bırakırsın' : 'Maçı pes etmiş sayılırsın'}</small></span><em>›</em></button>` : ''}
     </div>`;
   const sheet = openSheet(html(), { className: 'sheet-dark bg-settings-sheet' });
   sheet.el.addEventListener('click', (event) => {

@@ -1,5 +1,5 @@
 """
-Kelime Yarışı sözlüğünü üretir (bir kez elle çalıştırılır; oyun yalnızca çıkan .txt dosyalarını okur).
+Kelime Bulmaca sözlüğünü üretir (bir kez elle çalıştırılır; oyun yalnızca çıkan .txt dosyalarını okur).
 
 KAYNAK: Zemberek-NLP (Apache 2.0, LICENSE-Zemberek.txt) — `master-dictionary.dict` (Türkçe kök sözlüğü)
 ve `first-10K` (en sık 10 bin kelime). İkisi de github.com/ahmetaa/zemberek-nlp deposunda.

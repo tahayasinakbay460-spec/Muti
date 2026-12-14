@@ -1,11 +1,11 @@
 """
-Kelime Yarışı (2 kişi, aynı bulmaca). Harf çarkındaki harflerle kelime kurulur; bulmacadaki kelimeyi
-İLK bulan alır (kutular onun renginde açılır), harf sayısı kadar puan. Bulmacada olmayan ama sözlükte olan
-kelime "bonus": bulana 1 puan (her kelime kişi başına bir kez). Bulmaca bitince ya da süre dolunca çok puanlı
-kazanır; eşitlik berabere.
+Kelime Bulmaca (tek kişilik). Harf çarkındaki harflerle kelime kurulur; bulmacadaki bütün kelimeler bulununca
+bulmaca çözülür. Harf sayısı kadar puan; bulmacada olmayan ama sözlükte olan kelime "bonus": 1 puan.
 
-İKİ OYUNCU AYNI ANDA OYNAR: sıra yok (`to_move` ikisini birden döner). Süre maç boyu tektir: biri kelime
-buldukça yeniden başlamaz (maç yöneticisi `turn_no` değişmedikçe süreyi uzatmaz).
+SÜRE BASKISI YOK: oyuncu istediği gibi oynar. Yalnızca IDLE_SECONDS boyunca hiç kelime bulunmazsa bulmaca
+bırakılmış sayılır (unutulan bulmacalar bellekte birikmesin); bulunan her kelime bu süreyi baştan başlatır.
+
+SIRALAMA: çözülen bulmaca sayısına göre (game_service.leaderboard).
 
 BULMACA ÜRETİMİ (sunucuda, güvenli şans kaynağıyla): sık kullanılan kelimelerden 5-6 harfli bir kök seçilir;
 harflerinden kurulabilen sık kelimeler bulunur; en uzundan başlayarak çapraz bulmacaya yerleştirilir
@@ -27,7 +27,7 @@ DATA = Path(__file__).parent / "data"
 MIN_WORDS, MAX_WORDS = 5, 8
 MAX_SPAN = 9                      # bulmaca en çok 9 × 9 kare (telefona sığsın)
 BONUS_POINTS = 1
-GAME_SECONDS = 150
+IDLE_SECONDS = 30 * 60
 
 TR_UPPER = str.maketrans("abcçdefgğhıijklmnoöprsştuüvyz", "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ")
 
@@ -141,25 +141,26 @@ def make_puzzle(rng: random.Random) -> dict:
 
 class WordConnect(GameEngine):
     name = "wordconnect"
-    title = "Kelime Yarışı"
-    players = 2
-    move_seconds = GAME_SECONDS
+    title = "Kelime Bulmaca"
+    players = 1
+    move_seconds = IDLE_SECONDS
 
     def new_state(self, rng: random.Random) -> dict:
         puzzle = make_puzzle(rng)
         return {
             "letters": puzzle["letters"],
-            "words": [{**w, "by": None} for w in puzzle["words"]],
-            "scores": [0, 0], "bonus": [[], []], "turn_no": 0,
-            "event_no": 0, "events": [], "result": None, "bot_level": "normal",
+            "words": [{**w, "found": False} for w in puzzle["words"]],
+            "score": 0, "bonus": [], "turn_no": 0, "event_no": 0, "events": [], "result": None,
         }
 
     def to_move(self, state: dict) -> list[int]:
-        return [] if state["result"] else [0, 1]
+        return [] if state["result"] else [0]
 
-    def _event(self, state: dict, seat: int, kind: str, **extra) -> None:
+    def _event(self, state: dict, kind: str, word: str, points: int) -> None:
+        state["score"] += points
+        state["turn_no"] += 1                        # yeni tur = bırakılmış sayılma süresi baştan başlar
         state["event_no"] += 1
-        state["events"] = [*state["events"], {"no": state["event_no"], "seat": seat, "kind": kind, **extra}][-12:]
+        state["events"] = [*state["events"], {"no": state["event_no"], "kind": kind, "word": word, "points": points}][-12:]
 
     def apply(self, state: dict, seat: int, move, rng: random.Random | None = None) -> Outcome:
         if state["result"]:
@@ -171,58 +172,31 @@ class WordConnect(GameEngine):
             raise InvalidMove("bad_letters", "Bu harflerle kurulamaz.")
         target = next((w for w in state["words"] if w["word"] == word), None)
         if target is not None:
-            if target["by"] is not None:
-                raise InvalidMove("taken" if target["by"] != seat else "already",
-                                  "Rakibin bunu senden önce buldu." if target["by"] != seat else "Bunu zaten buldun.")
-            target["by"] = seat
-            state["scores"][seat] += len(word)
-            self._event(state, seat, "found", word=word, points=len(word))
-            if all(w["by"] is not None for w in state["words"]):
-                return self._finish(state)
+            if target["found"]:
+                raise InvalidMove("already", "Bunu zaten buldun.")
+            target["found"] = True
+            self._event(state, "found", word, len(word))
+            if all(w["found"] for w in state["words"]):
+                state["result"] = {"score": state["score"]}
+                return Outcome(True, 0, "win")
             return Outcome()
         every, _ = dictionary()
         if word not in every:
             raise InvalidMove("not_a_word", "Böyle bir kelime yok.")
-        if word in state["bonus"][seat]:
+        if word in state["bonus"]:
             raise InvalidMove("already", "Bu bonus kelimeyi zaten buldun.")
-        state["bonus"][seat] = [*state["bonus"][seat], word]
-        state["scores"][seat] += BONUS_POINTS
-        self._event(state, seat, "bonus", word=word, points=BONUS_POINTS)
+        state["bonus"] = [*state["bonus"], word]
+        self._event(state, "bonus", word, BONUS_POINTS)
         return Outcome()
 
-    def _finish(self, state: dict) -> Outcome:
-        a, b = state["scores"]
-        winner = None if a == b else (0 if a > b else 1)
-        state["result"] = {"scores": list(state["scores"]), "winner": winner,
-                           "solution": [w["word"] for w in state["words"]]}
-        return Outcome(True, winner, "win" if winner is not None else "draw")
-
     def on_timeout(self, state: dict) -> Outcome:
-        """Süre doldu: kim önde ise kazanır (bulunamayan kelimeler sonuçta gösterilir)."""
-        return self._finish(state)
-
-    # Bot düşünme süresi: maç yöneticisinin süresi (0.7-1.8 sn) × bu çarpan → kolay ~16, orta ~11, zor ~7 sn'de bir kelime
-    BOT_PACE = {"easy": 13.0, "normal": 9.0, "hard": 5.5}
-
-    def bot_pace(self, state: dict) -> float:
-        return self.BOT_PACE.get(state.get("bot_level"), 9.0)
-
-    def bot_move(self, state: dict, seat: int, rng: random.Random):
-        open_words = [w["word"] for w in state["words"] if w["by"] is None]
-        # Kısa kelimeyi bulmak daha kolay: kısa olanlar daha çok seçilir
-        weights = [1 / len(w) ** 2 for w in open_words]
-        return {"word": rng.choices(open_words, weights=weights)[0]}
+        """Uzun süre hiç kelime bulunmadı: bulmaca bırakılmış sayılır."""
+        return Outcome(True, None, "forfeit")
 
     def view(self, state: dict, seat: int | None) -> dict:
-        over = state["result"] is not None
-        words = []
-        for w in state["words"]:
-            shown = w["by"] is not None or over
-            words.append({"row": w["row"], "col": w["col"], "dir": w["dir"], "length": len(w["word"]),
-                          "by": w["by"], "word": w["word"] if shown else None})
         return {
-            "letters": state["letters"], "words": words, "scores": state["scores"],
-            "bonus_counts": [len(b) for b in state["bonus"]],
-            "my_bonus": list(state["bonus"][seat]) if seat in (0, 1) else [],
+            "letters": state["letters"], "score": state["score"], "bonus": state["bonus"],
+            "words": [{"row": w["row"], "col": w["col"], "dir": w["dir"], "length": len(w["word"]),
+                       "word": w["word"] if w["found"] else None} for w in state["words"]],
             "events": state["events"], "result": state["result"], "turn_no": state["turn_no"],
         }
