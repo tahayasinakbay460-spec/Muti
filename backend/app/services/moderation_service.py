@@ -21,6 +21,7 @@ from app.core.logs import audit
 from app.core.security import hash_password
 from app.models import Room, RoomMember, RoomMessage
 from app.realtime import events
+from app.realtime.draw import draw_games
 from app.realtime.duels import duels
 from app.realtime.hub import room_hub
 from app.realtime.state import room_state
@@ -380,4 +381,5 @@ async def shut_down_room(db: AsyncSession, room: Room) -> None:
     music_service.drop_room(room.id)
     live_service.drop_room(room.id)
     duels.drop_room(room.id)
+    draw_games.drop_room(room.id)
     await voice_provider.close_room(room.id)

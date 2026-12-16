@@ -1,0 +1,205 @@
+"""
+Parmak Futbolu fiziği (saf Python, sunucuda). Bir vuruşu baştan sona hesaplar, cisimlerin kare kare yerini döner.
+
+NEDEN SUNUCUDA? Bilardodaki gibi: iki ekranda pulların ve topun AYNI yere gitmesi gerekir, hileci istemci
+"gol oldu" diyemesin. Sunucu hesaplar, kareleri iki ekrana gönderir; ekranlar yalnızca oynatır.
+
+SAHA: dik, 1000 × 1560 birim (yaklaşık mm). Sol üst köşe (0, 0), x sağa, y aşağı. Kaleler üst ve alt kenarın
+ortasında, ağız genişliği GOAL_W. Alt kale 0. oyuncunun (o yukarı hücum eder), üst kale 1. oyuncunun.
+
+CİSİMLER: 0-4 birinci oyuncunun pulları, 5-9 ikincininki, 10 top. Pullar ağır ve büyük, top hafif ve küçük:
+pul topa çarpınca top hızlı fırlar. Sürtünme hem sabit hem hıza bağlı: hızlı cisim çabuk yavaşlar, yavaş olan
+kısa süre sürünür ve durur. Dönüş/falso yok: masa üstünde kayan pul gibi.
+
+GOL: topun TAMAMI çizgiyi geçince (merkezi çizginin RB kadar ötesinde). Pullar kaleye giremez: onlar için
+kale ağzı da duvardır. Kale direkleri küçük sabit dairelerdir, hem topa hem pullara çarpar.
+"""
+import math
+
+W, H = 1000.0, 1560.0
+RP = 54.0                  # pul yarıçapı
+RB = 31.0                  # top yarıçapı
+MP, MB = 2.2, 1.0          # kütleler
+GOAL_W = 320.0             # kale ağzı
+GOAL_L, GOAL_R = (W - GOAL_W) / 2, (W + GOAL_W) / 2
+POST_R = 9.0
+POSTS = [(GOAL_L, 0.0), (GOAL_R, 0.0), (GOAL_L, H), (GOAL_R, H)]
+FPS = 30
+MAX_SECONDS = 9.0
+MIN_SPEED, MAX_SPEED = 500.0, 5200.0     # vuruş gücü 0 → 1
+
+FRICTION = 420.0           # sabit yavaşlama (birim/sn²)
+DRAG = 0.85                # hıza orantılı yavaşlama (1/sn)
+BALL_FRICTION = 300.0      # top daha uzun kayar
+BALL_DRAG = 0.7
+STOP = 14.0                # bunun altındaki hız = durdu
+E_BODY = 0.9               # çarpışma esnekliği
+E_WALL = 0.72              # kenar esnekliği
+BALL = 10
+
+
+def radius(i: int) -> float:
+    return RB if i == BALL else RP
+
+
+def mass(i: int) -> float:
+    return MB if i == BALL else MP
+
+
+def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool = True,
+             max_seconds: float = MAX_SECONDS) -> dict:
+    """
+    `bodies`: 11 öğe [x, y]. `piece`: vurulan pul (0-9). Dönüş: son yerler, kareler + zamanları (ms),
+    olaylar (ses için), gol (None | "top" = üst kaleye | "bottom" = alt kaleye), saniye.
+    """
+    n = len(bodies)
+    px = [b[0] for b in bodies]
+    py = [b[1] for b in bodies]
+    vx, vy = [0.0] * n, [0.0] * n
+    vx[piece], vy[piece] = math.cos(angle) * speed, math.sin(angle) * speed
+    frames: list[list[float]] = []
+    times: list[int] = []
+    events: list[list] = []
+    goal = None
+    touched = False             # top bu vuruşta hareket etti mi
+    t = 0.0
+    next_frame = 0.0
+
+    def snapshot(force: bool = False):
+        stamp = round(t * 1000)
+        if times and stamp - times[-1] < 2 and not force:
+            return
+        row = []
+        for i in range(n):
+            row.extend((round(px[i], 1), round(py[i], 1)))
+        frames.append(row)
+        times.append(stamp)
+
+    def event(kind: str, body: int, strength: float):
+        if record:
+            snapshot()
+            events.append([len(frames) - 1, kind, body, round(min(1.0, strength), 2)])
+
+    def wall(i: int, nx: float, ny: float):
+        vn = vx[i] * nx + vy[i] * ny
+        if vn >= 0:
+            return
+        vx[i] -= (1 + E_WALL) * vn * nx
+        vy[i] -= (1 + E_WALL) * vn * ny
+        if -vn > 60:
+            event("wall", i, -vn / 3000)
+
+    while t < max_seconds and goal is None:
+        moving = [i for i in range(n) if vx[i] or vy[i]]
+        if not moving:
+            break
+        if record and t >= next_frame:
+            snapshot()
+            next_frame += 1 / FPS
+        vmax = max(math.hypot(vx[i], vy[i]) for i in moving) or 1.0
+        dt = min(1 / 200, RB * 0.4 / vmax)
+        t += dt
+        for i in moving:
+            s = math.hypot(vx[i], vy[i])
+            fr, dr = (BALL_FRICTION, BALL_DRAG) if i == BALL else (FRICTION, DRAG)
+            ns = s - (fr + dr * s) * dt
+            if ns <= STOP:
+                vx[i] = vy[i] = 0.0
+                continue
+            k = ns / s
+            px[i] += vx[i] * (1 + k) / 2 * dt
+            py[i] += vy[i] * (1 + k) / 2 * dt
+            vx[i] *= k
+            vy[i] *= k
+        # Cisim-cisim çarpışması (en az biri hareket ediyorsa)
+        done = set()
+        for i in moving:
+            done.add(i)
+            for j in range(n):
+                if j in done:
+                    continue
+                reach = radius(i) + radius(j)
+                ex = px[j] - px[i]
+                if ex > reach or ex < -reach:
+                    continue
+                ey = py[j] - py[i]
+                d2 = ex * ex + ey * ey
+                if d2 >= reach * reach or d2 == 0:
+                    continue
+                d = math.sqrt(d2)
+                nx, ny = ex / d, ey / d
+                mi, mj = mass(i), mass(j)
+                # İç içe girmesinler: kütleyle ters orantılı ayır
+                overlap = reach - d + 0.01
+                px[i] -= nx * overlap * mj / (mi + mj)
+                py[i] -= ny * overlap * mj / (mi + mj)
+                px[j] += nx * overlap * mi / (mi + mj)
+                py[j] += ny * overlap * mi / (mi + mj)
+                rel = (vx[i] - vx[j]) * nx + (vy[i] - vy[j]) * ny
+                if rel <= 0:
+                    continue
+                imp = (1 + E_BODY) * rel / (1 / mi + 1 / mj)
+                vx[i] -= imp / mi * nx
+                vy[i] -= imp / mi * ny
+                vx[j] += imp / mj * nx
+                vy[j] += imp / mj * ny
+                if BALL in (i, j):
+                    touched = True
+                if rel > 40:
+                    event("kick" if BALL in (i, j) else "clack", j if i != BALL else i, rel / 4000)
+        # Kenarlar, direkler, gol
+        for i in range(n):
+            x, y = px[i], py[i]
+            r = radius(i)
+            if r < x < W - r and r < y < H - r:
+                continue                               # sahanın ortasında: bakacak bir şey yok
+            for qx, qy in POSTS:
+                ex, ey = x - qx, y - qy
+                d = math.hypot(ex, ey)
+                if 0 < d < r + POST_R:
+                    nx, ny = ex / d, ey / d
+                    px[i] = x = qx + nx * (r + POST_R)
+                    py[i] = y = qy + ny * (r + POST_R)
+                    vn = vx[i] * nx + vy[i] * ny
+                    if vn < 0:
+                        vx[i] -= (1 + E_WALL) * vn * nx
+                        vy[i] -= (1 + E_WALL) * vn * ny
+                        if -vn > 60:
+                            event("post", i, -vn / 3000)
+            if x < r:
+                px[i] = r
+                wall(i, 1.0, 0.0)
+            elif x > W - r:
+                px[i] = W - r
+                wall(i, -1.0, 0.0)
+            if i == BALL and (py[i] < 0 or py[i] > H):
+                # Çizginin ötesinde (kalenin içinde): yan ağlar topu ağızdan dışarı kaçırmaz
+                if px[i] < GOAL_L + r:
+                    px[i] = GOAL_L + r
+                    wall(i, 1.0, 0.0)
+                elif px[i] > GOAL_R - r:
+                    px[i] = GOAL_R - r
+                    wall(i, -1.0, 0.0)
+            in_mouth = i == BALL and GOAL_L < px[i] < GOAL_R
+            if in_mouth:
+                # Top kale ağzında: çizgiyi tamamen geçerse gol; kalenin içinde yan ağlar duvardır
+                if py[i] < -r:
+                    goal = "top"
+                elif py[i] > H + r:
+                    goal = "bottom"
+                if goal:
+                    event("goal", i, 1.0)
+                    vx[i] = vy[i] = 0.0
+                    break
+                continue
+            if py[i] < r:
+                py[i] = r
+                wall(i, 0.0, 1.0)
+            elif py[i] > H - r:
+                py[i] = H - r
+                wall(i, 0.0, -1.0)
+    if record:
+        snapshot(force=True)
+    final = [[round(px[i], 1), round(py[i], 1)] for i in range(n)]
+    return {"bodies": final, "frames": frames, "times": times, "events": events, "goal": goal,
+            "touched": touched, "seconds": round(t, 2)}

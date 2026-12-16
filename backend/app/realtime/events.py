@@ -15,9 +15,6 @@ CHAT_HISTORY = "chat:history"                  # { messages: [...] }  (yalnızca
 CHAT_MESSAGE_DELETED = "chat:message_deleted"  # { message_id }
 GIFT_SENT = "gift:sent"                        # { sender, receiver, gift, quantity, lucky_win, lucky_multiplier }
 GAME_DICE_ROLLED = "game:dice_rolled"          # { user, values: [zar1, zar2] }
-GAME_ROULETTE_STARTED = "game:roulette_started"      # { round_id, started_by, betting_seconds }
-GAME_ROULETTE_BET_PLACED = "game:roulette_bet_placed"  # { round_id, user, color }
-GAME_ROULETTE_RESULT = "game:roulette_result"        # { round_id, number, color, winners, player_count }
 ROOM_USER_JOINED = "room:user_joined"          # { user }
 ROOM_LISTENER_COUNT = "room:listener_count"    # { listener_count }
 ROOM_SEATS_UPDATED = "room:seats_updated"      # { seats: [...] }  (kopup dönene yalnızca ona da gider)
@@ -95,12 +92,27 @@ LIVE_SIGNAL = "live:signal"
 
 
 # ── İstemciden sunucuya gelen olaylar (yukarıdakilerden farklı olanlar) ────────
-GAME_ROULETTE_START = "game:roulette_start"    # {}  → turu başlat
-GAME_ROULETTE_BET = "game:roulette_bet"        # { color: "red" | "black" | "green" }
 GAME_DUEL_CREATE = "game:duel_create"          # { game: "connect4" }
 GAME_DUEL_JOIN = "game:duel_join"              # { table_id }
 GAME_DUEL_MOVE = "game:duel_move"              # { table_id, move }  (sütun 0-6)
 GAME_DUEL_LEAVE = "game:duel_leave"            # { table_id }
+# Çiz Tahmin Et (bkz. realtime/draw.py)
+DRAW_OPEN = "draw:open"                        # {}  → salon aç
+DRAW_JOIN = "draw:join"                        # {}
+DRAW_LEAVE = "draw:leave"                      # {}
+DRAW_START = "draw:start"                      # {}  (yalnızca açan)
+DRAW_PICK = "draw:pick"                        # { index }  (çizen, üç kelimeden biri)
+DRAW_STROKE = "draw:stroke"                    # { id, color, size, points: [[x, y], ...] }  (gelen ve giden aynı)
+DRAW_UNDO = "draw:undo"                        # {} → herkese { id }
+DRAW_CLEAR = "draw:clear"                      # {} → herkese {}
+DRAW_GUESS = "draw:guess"                      # { text } → herkese { user, text?, correct, points? }
+DRAW_SYNC = "draw:sync"                        # {} → yalnızca bana durum + çizim
+# Sunucudan giden (yalnızca Çiz Tahmin Et)
+DRAW_UPDATED = "draw:updated"                  # { game | null }
+DRAW_CHOICES = "draw:choices"                  # { words }  (yalnızca çizene)
+DRAW_WORD = "draw:word"                        # { word }   (çizene ve bilenlere)
+DRAW_CANVAS = "draw:canvas"                    # { strokes } (yalnızca isteyene)
+DRAW_CLOSE = "draw:close"                      # { text }   (yalnızca tahmin edene: "çok yaklaştın")
 
 
 # ── İstemciden sunucuya gelen veriler ─────────────────────────────────────────

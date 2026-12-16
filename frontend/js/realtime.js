@@ -2,8 +2,7 @@
 //   - connectRoom → oda kanalı (/ws/rooms/:id): sohbet, hediye, koltuklar.
 //   - connectUser → kişiye özel kanal (/ws/me): `message:new` (özel mesaj). Giriş yapılı olduğu sürece açık.
 //
-// İstemci yalnızca şunları gönderir: `chat:message` { text }, `game:dice_rolled` {},
-// `game:roulette_start` {} ve `game:roulette_bet` { color }.
+// İstemci yalnızca şunları gönderir: `chat:message` { text } ve `game:dice_rolled` {}.
 // Moderasyon (roller, koltuk, susturma, mesaj silme, atma, oda ayarları) REST ile yapılır;
 // sonucu sunucu `room:seats_updated`, `room:roles_updated`, `room:chat_muted`,
 // `chat:message_deleted`, `room:user_kicked`, `room:updated`, `room:closed` olarak yayınlar.

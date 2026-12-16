@@ -59,6 +59,13 @@ export const GAME_ART = {
       const fill = color === 'r' ? '#ef4f5a' : color === 'y' ? '#ffd84d' : '#163a9c';
       return `<circle cx="${30 + c * 13.3}" cy="${23 + r * 13.5}" r="5.2" fill="${fill}" stroke="${INK}" stroke-width="1.5"/>`;
     })).join('')}`),
+  soccer: svg(`<rect x="14" y="14" width="72" height="46" rx="6" fill="#169a8a" stroke="${INK}" stroke-width="3"/>
+    <line x1="50" y1="14" x2="50" y2="60" stroke="#e9fffb" stroke-width="2"/><circle cx="50" cy="37" r="9" fill="none" stroke="#e9fffb" stroke-width="2"/>
+    <circle cx="30" cy="30" r="8" fill="#3fe0dc" stroke="${INK}" stroke-width="2"/><circle cx="70" cy="44" r="8" fill="#ffc53d" stroke="${INK}" stroke-width="2"/>
+    <circle cx="52" cy="36" r="5" fill="#fff" stroke="${INK}" stroke-width="2"/>`),
+  draw: svg(`<rect x="18" y="12" width="56" height="46" rx="5" fill="#fffdf6" stroke="${INK}" stroke-width="3"/>
+    <path d="M26 46 q10 -22 20 -6 t20 -10" fill="none" stroke="#e23d4f" stroke-width="4" stroke-linecap="round"/>
+    <path d="M70 18 l12 12 l-26 26 l-14 3 l3 -14 z" fill="#ffd84d" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>`),
   more: svg(`<rect x="22" y="22" width="56" height="34" rx="17" fill="#8c6bff" stroke="${INK}" stroke-width="3"/>
     <path d="M36 33 v12 M30 39 h12" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
     <circle cx="62" cy="35" r="3.5" fill="#ffd84d"/><circle cx="68" cy="42" r="3.5" fill="#ef4f5a"/>`),
@@ -67,5 +74,5 @@ export const GAME_ART = {
 // Kartın üstündeki kalın oyun yazısı ("OKEY 101", "TAVLA")
 export const GAME_LOGO = {
   okey101: 'OKEY 101', backgammon: 'TAVLA', batak: 'BATAK', billiards: 'BİLARDO', ludo: 'LUDO',
-  wordconnect: 'KELİME', connect4: 'DÖRT BAĞLA', more: 'DAHA FAZLA',
+  wordconnect: 'KELİME', connect4: 'DÖRT BAĞLA', soccer: 'FUTBOL', draw: 'ÇİZ TAHMİN', more: 'DAHA FAZLA',
 };

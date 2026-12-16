@@ -35,8 +35,8 @@ from app.core.logs import request_id_var, user_id_var
 from app.core.security import decode_access_token
 from app.models import Room, User
 from app.realtime import events
+from app.realtime.draw import draw_games
 from app.realtime.duels import duels
-from app.realtime.games import roulette
 from app.realtime.hub import room_hub
 from app.realtime.state import room_state
 from app.services import (
@@ -129,6 +129,32 @@ async def _relay_live_signal(room_id: int, sender_id: int, signal: events.VoiceS
     })
 
 
+async def _draw_event(room_id: int, user_id: int, user_payload: dict, event: str, payload: dict) -> None:
+    """Çiz Tahmin Et olaylarını oyun yöneticisine yönlendirir (kurallar realtime/draw.py içinde)."""
+    if event == events.DRAW_OPEN:
+        await draw_games.open(room_id, user_payload)
+    elif event == events.DRAW_JOIN:
+        await draw_games.join(room_id, user_payload)
+    elif event == events.DRAW_LEAVE:
+        await draw_games.leave(room_id, user_id)
+    elif event == events.DRAW_START:
+        await draw_games.start(room_id, user_id)
+    elif event == events.DRAW_PICK:
+        await draw_games.pick(room_id, user_id, payload.get("index"))
+    elif event == events.DRAW_STROKE:
+        await draw_games.stroke(room_id, user_id, payload)
+    elif event == events.DRAW_UNDO:
+        await draw_games.undo(room_id, user_id)
+    elif event == events.DRAW_CLEAR:
+        await draw_games.clear(room_id, user_id)
+    elif event == events.DRAW_GUESS:
+        await draw_games.guess(room_id, user_payload, str(payload.get("text", "")))
+    elif event == events.DRAW_SYNC:
+        await draw_games.sync(room_id, user_id)
+    else:
+        raise AppError("Bilinmeyen olay.", code="unknown_event")
+
+
 async def _complete_departure(room_id: int, user_id: int) -> None:
     """Kişi odadan gerçekten gitti: koltuğunu boşalt, odaya duyur, oyun ve karaoke sırasından çıkar."""
     if await room_state.leave_seat(room_id, user_id):
@@ -139,6 +165,7 @@ async def _complete_departure(room_id: int, user_id: int) -> None:
     await room_hub.publish(room_id, events.ROOM_USER_LEFT, {"user_id": user_id})
     # Odadan tamamen çıkan oyuncu masasında hükmen kaybeder, karaoke sırasından düşer.
     await duels.leave(room_id, user_id)
+    await draw_games.leave(room_id, user_id)
     await activity_service.leave_karaoke(user_id, room_id)
     # Yayıncı gittiyse kameralı yayın da biter.
     await live_service.on_departure(room_id, user_id)
@@ -227,10 +254,11 @@ async def room_socket(websocket: WebSocket, room_id: int, token: str = "", resum
     await room_hub.disconnect_other_connections(room_id, user_id, websocket, events.CLOSE_REPLACED)
     chat_limiter = RateLimiter(limit=5, period=5)    # 5 saniyede en fazla 5 mesaj
     dice_limiter = RateLimiter(limit=1, period=1.5)  # 1.5 saniyede en fazla 1 zar
-    game_limiter = RateLimiter(limit=5, period=5)    # rulet: 5 saniyede en fazla 5 işlem
     # İki kişilik oyunlar: sıra tabanlı, insan saniyede bir hamleyi zor geçer; sınır yalnızca
     # otomatik gönderimi (bot, hile) keser.
     duel_limiter = RateLimiter(limit=20, period=10)
+    # Çiz Tahmin Et: çizerken saniyede ~20 parça gider; tahmin ve tuşlar da aynı sınırı paylaşır.
+    draw_limiter = RateLimiter(limit=300, period=10)
     # Ses bağlantısı kurulurken her karşı taraf için onlarca küçük mesaj gider; sınır geniş.
     voice_limiter = RateLimiter(limit=300, period=10)
     left_on_purpose = False
@@ -304,17 +332,6 @@ async def room_socket(websocket: WebSocket, room_id: int, token: str = "", resum
                 values = [secrets.randbelow(6) + 1, secrets.randbelow(6) + 1]
                 await room_hub.publish(room_id, events.GAME_DICE_ROLLED, {"user": user_payload, "values": values})
 
-            elif event in (events.GAME_ROULETTE_START, events.GAME_ROULETTE_BET):
-                if not game_limiter.allow():
-                    continue
-                try:
-                    if event == events.GAME_ROULETTE_START:
-                        await roulette.start(room_id, user_payload)
-                    else:
-                        await roulette.bet(room_id, user_id, user_payload, str(payload.get("color", "")))
-                except AppError as error:
-                    await _send_error(websocket, error.code, error.detail)
-
             elif event in (events.GAME_DUEL_CREATE, events.GAME_DUEL_JOIN, events.GAME_DUEL_MOVE, events.GAME_DUEL_LEAVE):
                 if not duel_limiter.allow():
                     # Sessizce atmıyoruz: hamlesi kaybolan oyuncu nedenini bilsin.
@@ -330,6 +347,15 @@ async def room_socket(websocket: WebSocket, room_id: int, token: str = "", resum
                         await duels.move(room_id, user_id, table_id, payload.get("move"))
                     else:
                         await duels.leave(room_id, user_id, table_id)
+                except AppError as error:
+                    await _send_error(websocket, error.code, error.detail)
+
+            elif event.startswith("draw:"):
+                if not draw_limiter.allow():
+                    await _send_error(websocket, "rate_limited", "Çok hızlı, biraz yavaşla.")
+                    continue
+                try:
+                    await _draw_event(room_id, user_id, user_payload, event, payload)
                 except AppError as error:
                     await _send_error(websocket, error.code, error.detail)
 

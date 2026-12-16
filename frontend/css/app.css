@@ -877,42 +877,6 @@ small { font-size: 12px; color: var(--muted); }
 .dice.is-rolling span:last-child { animation-direction: reverse; }
 @keyframes roll { to { transform: rotate(360deg); } }
 .game-tabs { margin-bottom: 14px; }
-
-/* Rulet: tur sürerken çark döner; sonuç gelince ortadaki sayı rengini alır */
-.roulette { display: grid; justify-items: center; gap: 12px; padding: 16px; border-radius: var(--radius); background: linear-gradient(135deg, rgba(255, 77, 157, 0.14), rgba(26, 163, 204, 0.16)); border: 1px solid var(--line); text-align: center; }
-.roulette-wheel {
-  width: 132px;
-  height: 132px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: repeating-conic-gradient(#d7263d 0 9.73deg, #1b1b22 9.73deg 19.46deg);
-  border: 6px solid #c8952b;
-  box-shadow: 0 0 0 3px #5b3a0c, 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 10px rgba(0, 0, 0, 0.25);
-}
-.roulette-wheel.is-spinning { animation: wheel-spin 1.2s linear infinite; }
-.roulette-wheel.is-spinning .roulette-number { animation: wheel-spin 1.2s linear infinite reverse; }
-@keyframes wheel-spin { to { transform: rotate(360deg); } }
-.roulette-number { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: #2a2640; border: 3px solid #c8952b; font-size: 24px; font-weight: 800; animation: pop 0.45s ease; }
-.roulette-status { font-size: 13px; color: #dfe9ee; }
-.roulette-colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
-.roulette-color { display: grid; gap: 2px; padding: 10px 4px; border-radius: 14px; border: 2px solid transparent; transition: transform 0.12s, border-color 0.15s; }
-.roulette-color:active { transform: scale(0.95); }
-.roulette-color:disabled { opacity: 0.5; }
-.roulette-color b { font-size: 13px; }
-.roulette-color small { font-size: 10px; color: rgba(255, 255, 255, 0.75); }
-.roulette-color.is-active { border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25); }
-.roulette-bg-red { background: #d7263d; }
-.roulette-bg-black { background: #1b1b22; }
-.roulette-bg-green { background: #138a4f; }
-.roulette-text-red { color: #ff5a6e; }
-.roulette-text-black { color: #dfe9ee; }
-.roulette-text-green { color: var(--green); }
-.roulette-bets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 26px; }
-.roulette-bet { padding: 2px; border-radius: 50%; }
-.roulette-ring-red { background: #d7263d; }
-.roulette-ring-black { background: #8d8a9e; }
-.roulette-ring-green { background: #138a4f; }
 .chat-join { margin-left: 6px; padding: 2px 10px; border-radius: 999px; background: var(--grad); font-size: 11px; font-weight: 700; }
 
 .user-sheet { display: grid; justify-items: center; gap: 8px; text-align: center; }
@@ -1306,7 +1270,6 @@ small { font-size: 12px; color: var(--muted); }
 .home-section > .section-head { margin-bottom: 10px; }
 .section-head h2 { font-size: 18px; }
 
-.art-roulette { --g1: #ff8a3d; --g2: #d6264a; }
 .art-connect4 { --g1: #4da3ff; --g2: #2b3bd6; }
 .art-ludo { --g1: #ffd84d; --g2: #ff6b3d; }
 .art-okey, .art-okey101 { --g1: #ff6b8b; --g2: #9b1d4a; }
@@ -2395,6 +2358,35 @@ small { font-size: 12px; color: var(--muted); }
 .c4-cols.can-play button { cursor: pointer; }
 .c4-cols.can-play button:hover, .c4-cols.can-play button:active { background: linear-gradient(180deg, rgba(111, 243, 238, 0), rgba(111, 243, 238, 0.07)); }
 
+/* Parmak Futbolu (js/games/soccer.js): saha <canvas>; üstte skor tabelası (ben solda, rakip sağda), altta sohbet çubuğu */
+.sc-host { position: absolute; inset: 0; }
+.sc-table { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
+  background: radial-gradient(120% 70% at 50% 45%, #0f4a5f 0%, #072536 55%, #030f18 100%); }
+.sc-layer { display: flex; flex-direction: column; pointer-events: auto; }
+.sc-top { position: relative; flex: none; height: 116px; }
+.sc-board { position: absolute; left: 56px; right: 56px; top: 6px; display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.sc-seat { position: relative; display: grid; justify-items: center; gap: 4px; width: 74px; padding: 0; border: 0; background: none; color: #fff; }
+.sc-seat b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 800; }
+.sc-avatar { --av: 52px; }
+.sc-seat.is-me .avatar-sm { border-color: #6ff3ee; }
+.sc-seat.is-rival .avatar-sm { border-color: #ffc53d; }
+.sc-seat.is-turn .sc-avatar { filter: drop-shadow(0 0 10px rgba(111, 243, 238, 0.7)); }
+.sc-seat.is-rival.is-turn .sc-avatar { filter: drop-shadow(0 0 10px rgba(255, 197, 61, 0.7)); }
+.sc-score { display: grid; grid-template-columns: auto auto auto; align-items: center; justify-content: center; column-gap: 8px; margin-top: 4px; padding: 6px 16px 7px; border-radius: 18px;
+  background: linear-gradient(180deg, #123f57, #061b29); box-shadow: 0 0 0 1.5px rgba(111, 243, 238, 0.35), 0 8px 20px rgba(0, 10, 18, 0.5); }
+.sc-score b { font: 400 34px/1 'Lilita One', var(--display); font-variant-numeric: tabular-nums; }
+.sc-score b.is-me { color: #6ff3ee; }
+.sc-score b.is-rival { color: #ffd35c; }
+.sc-score span { font: 400 26px/1 'Lilita One', var(--display); color: #9cc6d2; }
+.sc-score small { grid-column: 1 / -1; text-align: center; font-size: 10px; font-weight: 700; color: #9cc6d2; white-space: nowrap; }
+.sc-bubble { top: calc(100% + 4px); bottom: auto; z-index: 6; }
+.sc-status { flex: none; height: 24px; }
+.sc-status p { margin: 0; text-align: center; font-size: 13px; line-height: 24px; color: #d5edf3; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+.sc-status b { color: #6ff3ee; }
+.sc-pitch { position: relative; flex: 1; min-height: 0; }
+.sc-canvas { position: absolute; inset: 0; display: block; touch-action: none; pointer-events: auto; }
+.sc-bar { position: relative; flex: none; height: 64px; }
+
 /* Oyuncu plakası: rakip üstte, ben altta; sırası olan parlar, fotoğrafın üstünde geri sayım */
 .c4-seat { position: relative; display: flex; align-items: center; gap: 10px; min-width: 190px; max-width: 100%; padding: 5px 16px 5px 5px; border: 0; border-radius: 999px; color: #fff; text-align: left;
   background: linear-gradient(180deg, #123f57, #061b29); box-shadow: 0 0 0 1.5px rgba(111, 243, 238, 0.3), 0 8px 20px rgba(0, 10, 18, 0.5); transition: box-shadow 0.2s; }
@@ -3394,3 +3386,68 @@ html:has(.play-screen.is-portrait-own), html:has(.play-screen.is-portrait-own) b
 .gp-bio { margin-top: 12px; font-size: 14px; line-height: 1.45; color: #cfe1e8; text-align: left; }
 .gp-actions { display: flex; gap: 10px; margin-top: 16px; }
 .gp-actions .btn { flex: 1; height: 44px; border-radius: 14px; font-size: 14.5px; box-shadow: none; }
+
+/* ── Çiz Tahmin Et (oda içi, js/screens/room-draw.js) ─────────────────────── */
+.dg-sheet { max-height: 96%; padding-top: 6px; }
+.dg-sheet .sheet-handle { margin-bottom: 6px; }
+.dg { display: flex; flex-direction: column; gap: 8px; }
+.dg-head { display: flex; align-items: center; gap: 8px; }
+.dg-head .sheet-title { margin: 0; flex: 1; font-size: 17px; }
+.dg-round { font-size: 12px; font-weight: 700; color: #9fc3cf; }
+.dg-clock { min-width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font-weight: 800; color: #04313b; background: #4fe3d2; box-shadow: 0 0 12px rgba(79, 227, 210, 0.45); }
+.dg-clock:empty { display: none; }
+.dg-clock.is-low { background: #ff6b6b; color: #fff; box-shadow: 0 0 12px rgba(255, 107, 107, 0.55); animation: pop-in 0.5s ease infinite alternate; }
+.dg-word { min-height: 34px; display: grid; place-items: center; text-align: center; font-size: 14px; color: #d6e7ee; }
+.dg-word b { color: #fff; }
+.dg-secret b { color: #4fe3d2; letter-spacing: 1px; font-size: 18px; }
+.dg-reveal { color: #ffd27a !important; font-size: 18px; letter-spacing: 1px; }
+.dg-hint { display: flex; align-items: flex-end; gap: 5px; flex-wrap: wrap; justify-content: center; }
+.dg-hint i { width: 18px; height: 24px; display: grid; place-items: center; border-bottom: 3px solid #4fe3d2; font-style: normal; font-weight: 800; font-size: 17px; color: #fff; }
+.dg-hint i.is-space { border: 0; width: 10px; }
+.dg-hint small { margin-left: 6px; font-size: 11px; color: #8fb2bf; }
+.dg-paper { position: relative; width: 100%; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 0 0 3px #164a5c, 0 0 0 5px rgba(79, 227, 210, 0.45), 0 10px 26px rgba(0, 0, 0, 0.45); }
+.dg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.dg-paper.can-draw .dg-canvas { cursor: crosshair; }
+.dg-over { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.dg-over:empty { display: none; }
+.dg-card { pointer-events: auto; width: 84%; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 16px; border-radius: 18px; text-align: center; color: #eaf6f9; background: rgba(8, 34, 48, 0.94); border: 1px solid rgba(79, 227, 210, 0.35); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); animation: pop-in 0.25s ease; }
+.dg-card.is-small { width: auto; padding: 12px 18px; }
+.dg-card h3 { font-size: 18px; font-weight: 800; color: #fff; }
+.dg-card small { color: #9fc3cf; font-size: 12px; }
+.dg-card .btn { width: 100%; }
+.dg-lobby { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.dg-lobby span { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 58px; font-size: 11px; }
+.dg-lobby b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-choices { display: grid; gap: 8px; width: 100%; }
+.dg-choices .btn { font-size: 16px; letter-spacing: 1px; }
+.dg-podium { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.dg-podium li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font-size: 14px; }
+.dg-podium li.is-me { background: rgba(79, 227, 210, 0.16); }
+.dg-podium em { width: 22px; font-style: normal; text-align: center; }
+.dg-podium span { flex: 1; text-align: left; }
+.dg-podium b { color: #ffd27a; }
+.dg-tools { display: flex; flex-direction: column; gap: 8px; }
+.dg-tools[hidden] { display: none; }
+.dg-colors, .dg-sizes { display: flex; justify-content: space-between; gap: 4px; }
+.dg-colors button { width: 28px; height: 28px; border-radius: 50%; background: var(--c); border: 2px solid rgba(255, 255, 255, 0.25); }
+.dg-colors button.is-on { transform: scale(1.18); border-color: #4fe3d2; box-shadow: 0 0 0 2px #0a2233, 0 0 10px rgba(79, 227, 210, 0.7); }
+.dg-sizes button { flex: 1; height: 36px; display: grid; place-items: center; border-radius: 12px; background: rgba(255, 255, 255, 0.07); color: #d6e7ee; }
+.dg-sizes button.is-on { background: rgba(79, 227, 210, 0.22); box-shadow: inset 0 0 0 1px #4fe3d2; }
+.dg-sizes i { width: var(--s); height: var(--s); border-radius: 50%; background: #fff; }
+.dg-players { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.dg-players:empty { display: none; }
+.dg-player { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; width: 62px; padding: 6px 2px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); font-size: 11px; }
+.dg-player.is-drawer { background: rgba(255, 210, 122, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 210, 122, 0.6); }
+.dg-player.is-got { background: rgba(60, 194, 106, 0.18); box-shadow: inset 0 0 0 1px rgba(60, 194, 106, 0.7); }
+.dg-player em { position: absolute; top: 2px; right: 6px; font-style: normal; font-size: 12px; }
+.dg-player b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
+.dg-player small { color: #ffd27a; font-weight: 700; }
+.dg-player small i { color: #4fe3d2; font-style: normal; }
+.dg-feed { max-height: 96px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #d6e7ee; }
+.dg-feed:empty { display: none; }
+.dg-feed p.is-correct { color: #63e08f; font-weight: 700; }
+.dg-feed p.is-close { color: #ffd27a; }
+.dg-guess { display: flex; gap: 8px; }
+.dg-guess[hidden] { display: none; }
+.dg-guess input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(79, 227, 210, 0.4); background: rgba(255, 255, 255, 0.06); color: #fff; font-size: 15px; }
+.dg-guess .btn { height: 42px; padding: 0 18px; }

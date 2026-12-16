@@ -9,6 +9,10 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
+**2026-12-16 (3) — Parmak Futbolu ve oda içi Çiz Tahmin Et eklendi.** Kullanıcı: "1 ve 4'ü yapacağız (top oyunu + çiz tahmin et), güzel dursun, sonra yayınla". Yapılan: (1) **Parmak Futbolu** hızlı oyun: iki kişi, 5'er pul + top, pulu geri çekip bırakarak vuruş; fizik sunucuda (`soccer_physics.py`), 3 gol kazanır, 40 vuruş sınırı, 3 kez üst üste süre dolarsa hükmen; bot (hayalet top planı + savunma); turkuaz saha, ışıklı çerçeve, GOL! yazısı, giriş görseli `soccer.webp`. (2) **Çiz Tahmin Et** sesli odada: oyun panelinde sekme, sohbette "Katıl"; 2-10 kişi sırayla çizer, kelime üç seçenekten, 80 sn, harf ipuçları, "çok yaklaştın", puan tablosu. Önceki iş (rulet kaldırma) de bu işle birlikte. Doğrulama: backend + frontend + tarayıcı testleri (iki kişilik çizim testi dahil); ekran görüntülerine bakıldı; gerçek telefonda denenmedi. **Sırada:** kullanıcının bakması, sonra animasyonlar.
+
+**2026-12-16 (2) — Oda içi Rulet kaldırıldı.** Kullanıcı: "ruleti kaldıralım". Yapılan: `realtime/games.py`, oda WebSocket'indeki rulet olayları, testi, oda oyun panelindeki Rulet sekmesi (panel artık Zar ile açılır), ana sayfadaki Rulet kartı ve stilleri silindi. Doğrulama: 276 backend + 61 frontend + 31 tarayıcı testi. Önceki iş (Dört Bağla, TKM kaldırma) canlıda (commit `a321933`). **Sırada:** yeni oyun seçimi (öneriler: Parmak Futbolu, Türk Daması, Domino).
+
 **2026-12-16 — Dört Bağla profesyonel masaya geçti, Taş-Kağıt-Makas kaldırıldı (commit'lenmedi).** Kullanıcı: "Dört Bağla'yı da aynı profesyonel temada yap, Taş-Kağıt-Makas'ı kaldır; sonra bir iki oyun daha ekleriz". Yapılan: Dört Bağla dik tam ekran kendi masasını çiziyor (`js/games/connect4.js`): lacivert cilalı gövde + ışıklı turkuaz şerit, pullar delikli levhanın arkasında düşüp sekiyor, benim pullarım turkuaz / rakibinki altın, sütunun üstünde gölge pul, fotoğrafta geri sayım, kazanan dörtlü ışıklı çizgiyle, ortak Ayarlar / ses / mikrofon / sohbet tuşları; giriş görseli aynı renklerle yeniden çizildi. Taş-Kağıt-Makas her yerden silindi. Doğrulama: 277 backend + 61 frontend + 31 tarayıcı testi; ekran görüntülerine bakıldı; gerçek telefonda denenmedi. **Sırada:** kullanıcının bakması; yeni 1-2 oyun seçimi. **Açık:** oda içindeki Dört Bağla masası (oda oyun paneli) hâlâ eski basit tahta.
 
 **2026-12-14 (5) — Tavla klasik ahşaba döndü, sayaç rakamlı, birleşik hamle taş yer, yeni avatarlar.** Kullanıcı: "tavlanın normal rengini geri getir, yalnızca arka plan Muti olsun; süre sayıyla görünsün, 1 dakika; 6-3'te direkt 9 oynarsam yoldaki taşı yesin; tuş kısmı ve profil resimleri hoşuma gitmiyor". Yapılan: ahşap dokular geri geldi (akıcılık işleri kaldı), tuşlar nötr/krem; fotoğrafın üstünde 60'tan geri sayan rakam + halka; `backgammon.reach` aynı yere giden iki yoldan ara durakta KIRAN yolu seçer (eskiden kırmayanı seçiyordu); sağ sütun: kutusuz oyuncular (pul rengi + yol), büyük Geri al, altında tek parça mesaj / ses / ayarlar takımı. Fotoğrafı olmayan herkes çizim avatar, botlar robot yüzü alır (`js/avatar-art.js`, bütün uygulamada). Önceki iş (4) canlıda (commit `e656aab`).
@@ -229,6 +233,26 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 ---
 
 # Kayıtlar
+
+## 2026-12-16 (3) — Parmak Futbolu (hızlı oyun) ve Çiz Tahmin Et (oda içi)
+
+**Amaç:** Kullanıcı yeni oyun istedi; önerilerden 1 (bilardo gibi pulla topu kaleye atma) ve 4 (çiz tahmin et) seçildi: "temayı biliyorsun, güzelce dursun, sonra yayınla".
+
+**Ne yapıldı:**
+- **Parmak Futbolu** (`games/soccer.py`, `games/soccer_physics.py`, `frontend/js/games/soccer.js`): dik saha 1000×1560, her oyuncuda 5 pul (kaleci, 2 defans, 2 orta saha), top. Vuruş = pul + açı + güç; fizik sunucuda (sürtünme, sekme, direk, kale ağı), istemci kareleri `times` ile oynatır, olaylardan ses çıkar. Gol olunca dizilim sıfırlanır, yiyen taraf başlar. 3 gol kazanır; 40 vuruşta skor üstün olan kazanır ya da beraberlik. Süre dolarsa sıra geçer, aynı oyuncu 3 kez üst üste kaçırırsa hükmen kaybeder. Bot: üç kale noktasına hayalet top planı, en iyi 5'i ve bir savunma seçeneğini benzetip seçer, seviyesine göre sapma. Ekran: turkuaz çizgili çim, beyaz çizgiler, ağlı kaleler, lacivert çerçeve + ışıklı şerit; benim pullarım turkuaz, rakibinki altın yıldızlı; geri çek-bırak nişanı (renk yeşilden kırmızıya), rakibin nişanı canlı görünür; GOL! yazısı. Ana sayfaya kart, kural metni, 3D giriş görseli (`tools/game-art/scene.html` → `soccer.webp`).
+- Tarayıcı denemesinde pula dokunulunca vuruş olmuyordu: oyun katmanının `pointer-events: none` kuralı tuvale de geçiyordu → tuvale `pointer-events: auto`.
+- **Çiz Tahmin Et** (`realtime/draw.py`, `realtime/draw_words.py`, `frontend/js/screens/room-draw.js`): sesli odada oda başına bir oyun. Masa açılır (sohbete "Katıl" satırı düşer), açan kişi 2+ oyuncuyla başlatır; herkes sırayla (2-3 kişide iki tur) çizer. Çizen üç kelimeden seçer (12 sn), 80 sn çizer; sürenin yarısında ve dörtte üçünde birer harf açılır. Puan: bilen 50 + kalan süreye göre en fazla 50 (+20 ilk bilene), çizen her bilen için 25. Kelime yalnızca çizene ve bilene gider; doğru tahmin yazı olarak yayınlanmaz; bir harf eksik/fazla tahmine yalnızca tahmin edene "çok yaklaştın". Çizgiler 0-1000 birimlik nokta parçaları; renk ve kalınlık sabit listeden; tur başına nokta sınırı ve hız sınırı. Odaya sonradan bakan o ana kadarki çizimi alır. Çizen ayrılırsa tur biter; 2 kişinin altına düşülürse oyun biter. Oda kapanınca oyun silinir. ~200 çizilebilir Türkçe kelime.
+
+**Doğrulama:** `test_soccer.py` (8) ve `test_draw.py` (3) dahil bütün backend testleri, ruff, frontend testleri; tarayıcı testleri: futbolda çek-bırak vuruşu, Çiz Tahmin Et'te iki ayrı tarayıcıyla masa aç → katıl → kelime seç → çiz (çizgi öbür ekranda) → yanlış + doğru tahmin. Ekran görüntülerine bakıldı. Gerçek telefonda denenmedi.
+
+**Açık kalanlar:** Çiz Tahmin Et'te çizime oyuncu olmayanlar yalnızca bakabilir (izleyici tahmini yok); oyun bellek içi (DEMO).
+
+## 2026-12-16 (2) — Oda içi Rulet kaldırıldı
+
+- **Amaç:** Kullanıcı ruleti istemedi.
+- **Ne yapıldı:** backend `app/realtime/games.py` silindi; `room_socket.py` rulet olayları ve hız sınırı, `events.py` `GAME_ROULETTE_*` adları, `test_api.py` rulet testi kaldırıldı. Frontend: `room.js` rulet durumu, paneli ve olay dinleyicileri (Oda Oyunları paneli Zar sekmesiyle açılır), `home.js` Rulet kartı, `realtime.js` yorumu, `app.css` `.roulette-*` / `.art-roulette` / çark stilleri.
+- **Doğrulama:** pytest 276, ruff temiz, frontend 61, Playwright 31 test geçti.
+- **Açık kalanlar:** commit/push yapılmadı.
 
 ## 2026-12-16 — Dört Bağla masası yenilendi, Taş-Kağıt-Makas kaldırıldı
 

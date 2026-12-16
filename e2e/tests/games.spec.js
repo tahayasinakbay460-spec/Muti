@@ -3,7 +3,7 @@
 // kalmasın: 2026-12-05'te dik oyunlarda çıkış/pes et panelleri masanın arkasında açılıyordu).
 import { test, expect } from '@playwright/test';
 
-const GAMES = ['ludo', 'batak', 'wordconnect', 'billiards', 'backgammon', 'okey101', 'connect4'];
+const GAMES = ['ludo', 'batak', 'wordconnect', 'billiards', 'backgammon', 'okey101', 'connect4', 'soccer'];
 
 // Her test kendi misafir hesabıyla başlar: önceki testin süren maçı karışmasın
 test.beforeEach(async ({ page, request }) => {
@@ -41,7 +41,7 @@ async function startBotMatch(page, game) {
 const visible = (page, selector) => page.locator(`${selector}:visible`).first();
 
 // Çıkışı Ayarlar panelinde olan oyunlar: Ayarlar → Oyundan çık
-const SETTINGS_GAMES = ['batak', 'ludo', 'wordconnect', 'billiards', 'okey101', 'connect4'];
+const SETTINGS_GAMES = ['batak', 'ludo', 'wordconnect', 'billiards', 'okey101', 'connect4', 'soccer'];
 
 for (const game of SETTINGS_GAMES) {
   test(`${game}: Ayarlar → Oyundan çık → vazgeç / onayla`, async ({ page }) => {
@@ -282,4 +282,21 @@ test('connect4: sütuna dokununca pul düşer, bot cevap verir', async ({ page }
   await column.click();
   await expect(page.locator('.c4-disc.is-me')).toHaveCount(mine + 1);
   await expect(page.locator('.c4-disc.is-rival')).not.toHaveCount(0, { timeout: 10_000 });
+});
+
+// Parmak Futbolu: kendi pulunu tutup geri çekince ok çıkar, bırakınca vuruş sunucuya gider ve pullar hareket eder
+test('soccer: pulu çekip bırakınca vuruş yapılır', async ({ page }) => {
+  await startBotMatch(page, 'soccer');
+  const canvas = page.locator('.sc-canvas');
+  await expect(canvas).toBeVisible();
+  // Sıra bota geçtiyse bot vurur, sonra sıra bize gelir
+  await expect(page.locator('.sc-status b', { hasText: 'Sıra sende' })).toBeVisible({ timeout: 20_000 });
+  const box = await canvas.boundingBox();
+  // Benim kalecim: alt kale çizgisinin hemen önünde, ortada
+  const [x, y] = JSON.parse(await canvas.getAttribute('data-mine'))[0];
+  await page.mouse.move(box.x + x, box.y + y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + x, box.y + y + 120, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('.sc-status b', { hasText: 'Sıra sende' })).toHaveCount(0, { timeout: 5_000 });
 });

@@ -365,6 +365,54 @@ window.scenes = {
     place(s.scene, tile('?', 0x2f7bff), [0.8, -0.65, 0.65], [-0.05, -0.08, 0.12]);
     return shoot(s);
   },
+  soccer() {
+    const s = setup({ pos: [0, 4.2, 10], look: [0, 0.1, 0], light: [-4, 8, 7], fov: 33 });
+    // Kale: beyaz direkler + ince ağ
+    const goal = place(s.scene, new THREE.Group(), [0, 0.6, -2.6]);
+    const post = mat(0xffffff, { roughness: 0.25 });
+    add(goal, cyl(0.09, 2.2), post, [-2.2, 0, 0]);
+    add(goal, cyl(0.09, 2.2), post, [2.2, 0, 0]);
+    add(goal, cyl(0.09, 4.5), post, [0, 1.1, 0], [0, 0, HALF]);
+    const net = tex(1024, 512, (c, w, h) => {
+      c.strokeStyle = 'rgba(255,255,255,0.85)';
+      c.lineWidth = 4;
+      for (let x = 0; x <= w; x += 36) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+      for (let y = 0; y <= h; y += 36) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+    });
+    add(goal, new THREE.PlaneGeometry(4.4, 2.2), new THREE.MeshStandardMaterial({ map: net, transparent: true, side: THREE.DoubleSide }), [0, 0, -0.4]);
+    // Pullar: turkuaz ve altın, üstte beyaz halka + yıldız
+    const disc = (color, pos, rot) => {
+      const g = place(s.scene, new THREE.Group(), pos, rot);
+      add(g, puck(0.95, 0.42, 0.12), mat(color));
+      add(g, new THREE.TorusGeometry(0.68, 0.06, 12, 64), mat(0xffffff), [0, 0.22, 0], [HALF, 0, 0]);
+      const st = new THREE.Shape();
+      for (let k = 0; k < 10; k++) {
+        const a = -HALF + (k * Math.PI) / 5;
+        const r = k % 2 ? 0.16 : 0.36;
+        if (k) st.lineTo(Math.cos(a) * r, Math.sin(a) * r); else st.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      add(g, new THREE.ExtrudeGeometry(st, { depth: 0.05, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 3 }), mat(0xffffff), [0, 0.22, 0], [-HALF, 0, 0]);
+      return g;
+    };
+    disc(0x2fd8d8, [-1.9, -0.55, 0.6], [0.5, 0.25, 0.12]);
+    disc(0xffc02e, [2.0, -0.35, 0.1], [0.45, -0.3, -0.1]);
+    // Top: beyaz, koyu beşgen lekeler
+    const map = tex(2048, 1024, (c, w, h) => {
+      c.fillStyle = '#fbfdfd';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#16232b';
+      const spot = (x, y, r) => {
+        c.beginPath();
+        for (let k = 0; k < 5; k++) { const a = -HALF + (k * Math.PI * 2) / 5; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 1.15); }
+        c.closePath(); c.fill();
+      };
+      for (let k = 0; k < 6; k++) { spot((k + 0.5) * w / 6, h * 0.5, 95); spot(k * w / 6, h * 0.17, 70); spot(k * w / 6, h * 0.83, 70); }
+    });
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.85, 96, 64), mat(0xffffff, { map, roughness: 0.3, clearcoat: 0.6 }));
+    ball.castShadow = ball.receiveShadow = true;
+    place(s.scene, ball, [0.1, 0.05, 1.1], [0.4, 0.6, 0.1]);
+    return shoot(s);
+  },
   connect4() {
     const s = setup({ pos: [-2.6, 2.6, 10], look: [0, 0.2, 0], light: [-4, 7, 8], fov: 36 });
     const sh = new THREE.Shape();

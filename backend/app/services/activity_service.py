@@ -15,7 +15,7 @@ Her tarayıcı videoyu YouTube'dan kendisi açar ve sunucunun söylediği saniye
 sunucumuz video trafiği taşımaz (binlerce izleyicide bile yük yok).
 
 DEMO KISAYOLU: Bu durumlar sürecin belleğinde. Birden fazla sunucuda Redis'te tutulmalı ve PK'yi
-bitirme işini tek bir sunucu yapmalı (süreli kilit). Rulet ve hazine sandığı ile aynı not.
+bitirme işini tek bir sunucu yapmalı (süreli kilit). Hazine sandığı ile aynı not.
 """
 import asyncio
 import re
