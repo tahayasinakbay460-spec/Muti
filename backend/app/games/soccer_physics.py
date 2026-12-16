@@ -25,16 +25,21 @@ GOAL_L, GOAL_R = (W - GOAL_W) / 2, (W + GOAL_W) / 2
 POST_R = 9.0
 POSTS = [(GOAL_L, 0.0), (GOAL_R, 0.0), (GOAL_L, H), (GOAL_R, H)]
 FPS = 30
-MAX_SECONDS = 9.0
-MIN_SPEED, MAX_SPEED = 500.0, 5200.0     # vuruş gücü 0 → 1
+MAX_SECONDS = 10.0
+MIN_SPEED, MAX_SPEED = 300.0, 3400.0     # vuruş gücü 0 → 1
+POWER_CURVE = 1.5          # güç eğrisi: az çekişte ince ayar, sona doğru sertleşir
 
-FRICTION = 420.0           # sabit yavaşlama (birim/sn²)
-DRAG = 0.85                # hıza orantılı yavaşlama (1/sn)
-BALL_FRICTION = 300.0      # top daha uzun kayar
-BALL_DRAG = 0.7
-STOP = 14.0                # bunun altındaki hız = durdu
-E_BODY = 0.9               # çarpışma esnekliği
-E_WALL = 0.72              # kenar esnekliği
+# Yavaşlama: sabit kısım (sürtünme) + hıza orantılı kısım. Hızlı cisim yumuşakça yavaşlar, sonunda süzülerek
+# durur (2026-12-16: eski ayar her şeyi 2 saniyede bitiriyordu, "fizik berbat" geri bildirimi).
+FRICTION = 150.0           # pul: sabit yavaşlama (birim/sn²)
+DRAG = 1.2                 # pul: hıza orantılı yavaşlama (1/sn)
+BALL_FRICTION = 110.0      # top daha hafif, daha uzun yuvarlanır
+BALL_DRAG = 0.95
+STOP = 10.0                # bunun altındaki hız = durdu
+E_DISC = 0.8               # pul-pul çarpışması (bilye gibi sekmesin)
+E_BALL = 0.9               # pul-top çarpışması (top canlı fırlasın)
+E_WALL = 0.6               # pul kenara çarpınca
+E_WALL_BALL = 0.75         # top kenara çarpınca
 BALL = 10
 
 
@@ -44,6 +49,11 @@ def radius(i: int) -> float:
 
 def mass(i: int) -> float:
     return MB if i == BALL else MP
+
+
+def shot_speed(power: float) -> float:
+    """Çekiş gücünü (0-1) başlangıç hızına çevirir."""
+    return MIN_SPEED + (MAX_SPEED - MIN_SPEED) * max(0.0, min(1.0, power)) ** POWER_CURVE
 
 
 def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool = True,
@@ -84,10 +94,11 @@ def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool 
         vn = vx[i] * nx + vy[i] * ny
         if vn >= 0:
             return
-        vx[i] -= (1 + E_WALL) * vn * nx
-        vy[i] -= (1 + E_WALL) * vn * ny
+        e = E_WALL_BALL if i == BALL else E_WALL
+        vx[i] -= (1 + e) * vn * nx
+        vy[i] -= (1 + e) * vn * ny
         if -vn > 60:
-            event("wall", i, -vn / 3000)
+            event("wall", i, -vn / 2200)
 
     while t < max_seconds and goal is None:
         moving = [i for i in range(n) if vx[i] or vy[i]]
@@ -138,7 +149,8 @@ def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool 
                 rel = (vx[i] - vx[j]) * nx + (vy[i] - vy[j]) * ny
                 if rel <= 0:
                     continue
-                imp = (1 + E_BODY) * rel / (1 / mi + 1 / mj)
+                e = E_BALL if BALL in (i, j) else E_DISC
+                imp = (1 + e) * rel / (1 / mi + 1 / mj)
                 vx[i] -= imp / mi * nx
                 vy[i] -= imp / mi * ny
                 vx[j] += imp / mj * nx
@@ -146,7 +158,7 @@ def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool 
                 if BALL in (i, j):
                     touched = True
                 if rel > 40:
-                    event("kick" if BALL in (i, j) else "clack", j if i != BALL else i, rel / 4000)
+                    event("kick" if BALL in (i, j) else "clack", j if i != BALL else i, rel / 2800)
         # Kenarlar, direkler, gol
         for i in range(n):
             x, y = px[i], py[i]
@@ -162,10 +174,10 @@ def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool 
                     py[i] = y = qy + ny * (r + POST_R)
                     vn = vx[i] * nx + vy[i] * ny
                     if vn < 0:
-                        vx[i] -= (1 + E_WALL) * vn * nx
-                        vy[i] -= (1 + E_WALL) * vn * ny
+                        vx[i] -= (1 + E_WALL_BALL) * vn * nx
+                        vy[i] -= (1 + E_WALL_BALL) * vn * ny
                         if -vn > 60:
-                            event("post", i, -vn / 3000)
+                            event("post", i, -vn / 2200)
             if x < r:
                 px[i] = r
                 wall(i, 1.0, 0.0)

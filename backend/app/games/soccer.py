@@ -21,7 +21,7 @@ import random
 
 from app.games.base import GameEngine, InvalidMove, Outcome
 from app.games.soccer_physics import (
-    BALL, GOAL_L, GOAL_R, GOAL_W, H, MAX_SPEED, MIN_SPEED, RB, RP, W, simulate,
+    BALL, GOAL_L, GOAL_R, GOAL_W, H, RB, RP, W, shot_speed, simulate,
 )
 
 GOALS_TO_WIN = 3
@@ -76,7 +76,7 @@ class Soccer(GameEngine):
         power = min(1.0, max(0.05, power))
         body = seat * 5 + piece
         start = [list(b) for b in state["bodies"]]
-        sim = simulate(start, body, MIN_SPEED + power * (MAX_SPEED - MIN_SPEED), angle)
+        sim = simulate(start, body, shot_speed(power), angle)
         state["shot_no"] += 1
         state["turn_no"] += 1
         state["timeout"] = None
@@ -153,7 +153,7 @@ class Soccer(GameEngine):
                 cut = (vx * ux + vy * uy) / dist
                 if cut < 0.35:
                     continue
-                plans.append((cut * 1000 / (dist + d), k, math.atan2(vy, vx), min(1.0, 0.45 + (dist + d) / 2600)))
+                plans.append((cut * 1000 / (dist + d), k, math.atan2(vy, vx), 1.0))
         plans.sort(reverse=True)
         if not plans:
             # Topu kaleye çeviremiyorsa en yakın pulla topa doğrudan vur (en azından uzaklaştır)
@@ -166,13 +166,21 @@ class Soccer(GameEngine):
         tx, ty = (ball[0] + W / 2) / 2, (ball[1] * 2 + own_y) / 3
         defend = (0, guard, math.atan2(ty - gy, tx - gx), min(0.5, 0.08 + math.dist((gx, gy), (tx, ty)) / 3000))
         best, best_score = None, -math.inf
-        for _, k, angle, power in [*plans[:5], defend]:
-            sim = simulate([list(b) for b in bodies], seat * 5 + k, MIN_SPEED + power * (MAX_SPEED - MIN_SPEED), angle,
-                           record=False, max_seconds=5)
-            bx, by = sim["bodies"][BALL]
-            mine = (sim["goal"] == "top") == (seat == 0)
-            score = (10000 if mine else -10000) if sim["goal"] else 0
-            score += abs(by - own_y) - abs(by - attack_y) * 0.6 - abs(bx - W / 2) * 0.1
+        # Her hücum planını üç güçle dener (yavaş, orta, sert): hangisi topu en iyi yere götürüyorsa o
+        tries = [(k, angle, p) for _, k, angle, _ in plans[:3] for p in (0.6, 0.8, 1.0)]
+        spread = max(noise, math.radians(1.5))
+        for k, angle, power in [*tries, defend[1:]]:
+            # Elin titremesi hesaba katılır: biraz sağa ve sola sapan iki vuruşun KÖTÜ olanı plana puan olur
+            # (yoksa bot ufak sapmayla kendi kalesine giden riskli vuruşları seçiyordu)
+            score = math.inf
+            for side in (-1, 1):
+                sim = simulate([list(b) for b in bodies], seat * 5 + k, shot_speed(power), angle + side * spread * 0.8,
+                               record=False, max_seconds=5)
+                bx, by = sim["bodies"][BALL]
+                mine = (sim["goal"] == "top") == (seat == 0)
+                value = (10000 if mine else -10000) if sim["goal"] else 0
+                value += abs(by - own_y) - abs(by - attack_y) * 0.6 - abs(bx - W / 2) * 0.1
+                score = min(score, value)
             if score > best_score:
                 best, best_score = (k, angle, power), score
         k, angle, power = best
