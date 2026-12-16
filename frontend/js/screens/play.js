@@ -275,9 +275,7 @@ export async function renderPlay(root, { params }) {
 
   function statusText() {
     if (match.status === 'finished') return '';
-    const myTurn = match.to_move.includes(match.me);
     if (view.statusText) return view.statusText(match);
-    if (game === 'connect4') return myTurn ? '<b>Sıra sende!</b> Bir sütuna dokun.' : 'Rakibin hamlesi bekleniyor…';
     return '';
   }
 
@@ -347,7 +345,7 @@ export async function renderPlay(root, { params }) {
 
   // Sesli sohbet şeridi: kapalı → "Sesli sohbet", bekliyor, bağlanıyor, açık (mikrofon / hoparlör / kapat)
   // Mesaj + sesli sohbet tuşları: çizgi ikon + kısa yazı. Tavlada (yatay) masa tuşu (.kit-btn gibi) görünür,
-  // iki kişilik dik oyunlarda (Dört Bağla, TKM) hap şeklinde. Kendi masasını çizen oyunlar kendi tuşlarını çizer.
+  // iki kişilik dik oyunlarda hap şeklinde. Kendi masasını çizen oyunlar kendi tuşlarını çizer.
   function voiceBtn({ cls = '', attr, ic, text, badge = '' }) {
     return `<button class="play-voice-btn ${cls}" ${attr} aria-label="${text}"><span class="pv-ic">${icon(ic, 19)}${badge}</span><span class="pv-tx">${text}</span></button>`;
   }
@@ -690,14 +688,6 @@ export async function renderPlay(root, { params }) {
     // Kendi dokunma mantığı olan oyunlar (tavla: pul seç → hedefe dokun, geri al, tamam)
     if (view.handle && phase === 'playing' && match
       && view.handle(event, match, { send: (move) => send('play:move', { move }), rerender: renderMatch })) return;
-    const move = event.target.closest('[data-move]');
-    if (move && !move.disabled && phase === 'playing') {
-      const value = game === 'connect4' ? Number(move.dataset.move) : move.dataset.move;
-      send('play:move', { move: value });
-      // Hemen tepki: ikinci dokunuşu engelle (cevap birkaç ms içinde gelir)
-      mainEl.querySelectorAll('[data-move]').forEach((b) => { b.disabled = true; });
-      return;
-    }
     const lobbyAction = event.target.closest('[data-lobby]')?.dataset.lobby;
     if (lobbyAction) {
       if (lobbyAction === 'rules') openRules();

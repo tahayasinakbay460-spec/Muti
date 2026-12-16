@@ -1,5 +1,5 @@
 """
-Oda içi etkinlik testleri: PK, birlikte izleme, karaoke, iki kişilik oyunlar (Dört Bağla, Taş-Kağıt-Makas).
+Oda içi etkinlik testleri: PK, birlikte izleme, karaoke, iki kişilik oda oyunu (Dört Bağla).
 """
 from contextlib import ExitStack
 
@@ -197,34 +197,13 @@ def test_connect_four_column_full_and_winner_check():
     assert connect4_winner(board, 2, 3) and not connect4_winner([[0] * 7 for _ in range(5)] + [[2, 2, 2, 0, 0, 0, 0]], 5, 2)
 
 
-def test_rock_paper_scissors_hides_choices_until_both_chose(client):
-    a, b = new_guest(client), new_guest(client)
-    room = new_room(client, a, "TKM")
+def test_removed_rock_paper_scissors_table_is_refused(client):
+    a = new_guest(client)
+    room = new_room(client, a, "TKM yok")
     with ExitStack() as stack:
-        sa, sb = join(stack, client, room["id"], a), join(stack, client, room["id"], b)
+        sa = join(stack, client, room["id"], a)
         sa.send_json({"event": "game:duel_create", "payload": {"game": "rps"}})
-        table_id = receive_until(sb, "game:duel_updated")["table"]["table_id"]
-        sb.send_json({"event": "game:duel_join", "payload": {"table_id": table_id}})
-        receive_until(sb, "game:duel_updated")
-
-        def choose(socket, move):
-            socket.send_json({"event": "game:duel_move", "payload": {"table_id": table_id, "move": move}})
-
-        choose(sa, "rock")
-        seen_by_b = receive_until(sb, "game:duel_updated")["table"]
-        # Rakip yalnızca "seçti" bilgisini görür, taş olduğunu göremez.
-        assert seen_by_b["chosen"] == [True, False] and seen_by_b["last_round"] is None and "rock" not in str(seen_by_b)
-        choose(sa, "paper")
-        assert receive_until(sa, "error")["code"] == "already_chosen"
-
-        choose(sb, "scissors")      # taş makası yener → 1-0
-        round_one = receive_until(sb, "game:duel_updated")["table"]
-        assert round_one["scores"] == [1, 0] and round_one["last_round"] == {"choices": ["rock", "scissors"], "winner": 0}
-        choose(sa, "paper")
-        receive_until(sb, "game:duel_updated")
-        choose(sb, "rock")          # kağıt taşı yener → 2-0, oyun biter
-        final = receive_until(sb, "game:duel_updated")["table"]
-        assert final["status"] == "finished" and final["winner"] == 0 and final["scores"] == [2, 0]
+        assert receive_until(sa, "error")["code"] == "invalid_game"
 
 
 def test_duel_forfeit_on_timeout_and_on_leaving(client, monkeypatch):
@@ -244,7 +223,7 @@ def test_duel_forfeit_on_timeout_and_on_leaving(client, monkeypatch):
         assert timed_out["reason"] == "forfeit" and timed_out["winner"] == 1 - playing["turn"]
 
         monkeypatch.setattr(duels, "move_seconds", 45)
-        sb.send_json({"event": "game:duel_create", "payload": {"game": "rps"}})
+        sb.send_json({"event": "game:duel_create", "payload": {"game": "connect4"}})
         second = receive_until(sw, "game:duel_updated")["table"]
         if second["table_id"] == table_id:   # bitmiş masanın kapanma yayını araya girebilir
             second = receive_until(sw, "game:duel_updated")["table"]

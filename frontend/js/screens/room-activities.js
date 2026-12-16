@@ -1,17 +1,11 @@
 // Oda içi etkinlikler: PK (takım hediye yarışı), birlikte izleme (YouTube), karaoke sırası ve
-// iki kişilik oyun masaları (Dört Bağla, Taş-Kağıt-Makas). Oda ekranı (room.js) bu modülü bağlar.
+// iki kişilik oyun masası (Dört Bağla). Oda ekranı (room.js) bu modülü bağlar.
 // Durumun sahibi sunucu: burada yalnızca gelen olayları çiziyor ve istekleri gönderiyoruz.
 import { api } from '../api.js';
 import { esc, avatarImg, formatCoins, toast, openSheet } from '../ui.js';
 
 const PK_MINUTES = [1, 3, 5, 10];
 const TEAM_LABELS = { red: 'Kırmızı', blue: 'Mavi' };
-const RPS = [
-  { id: 'rock', emoji: '✊', label: 'Taş' },
-  { id: 'paper', emoji: '✋', label: 'Kağıt' },
-  { id: 'scissors', emoji: '✌️', label: 'Makas' },
-];
-const RPS_EMOJI = Object.fromEntries(RPS.map((r) => [r.id, r.emoji]));
 
 // ─── YouTube oynatıcı ─────────────────────────────────────────────────────────
 // YouTube'un resmi "IFrame Player API"si: videoyu durdurup belirli saniyeye götürebilmek için gerekli.
@@ -260,7 +254,7 @@ export function mountRoomActivities({ root, getRoom, me, channel, isModerator, a
 
   // ─── İki kişilik oyunlar ───────────────────────────────────────────────────
   function playerChip(user, index, table) {
-    const isTurn = table.game === 'connect4' && table.status === 'playing' && table.turn === index;
+    const isTurn = table.status === 'playing' && table.turn === index;
     const isWinner = table.status === 'finished' && table.winner === index;
     return `<span class="duel-player duel-p${index + 1} ${isTurn ? 'is-turn' : ''} ${isWinner ? 'is-winner' : ''}">${avatarImg(user, 'avatar-sm')}<b>${esc(user.display_name)}</b></span>`;
   }
@@ -268,8 +262,7 @@ export function mountRoomActivities({ root, getRoom, me, channel, isModerator, a
   function resultText(table) {
     if (table.status === 'waiting') return 'Rakip bekleniyor...';
     if (table.status === 'playing') {
-      if (table.game === 'connect4') return table.players[table.turn]?.id === me.id ? '<b>Sıra sende!</b> Bir sütuna dokun.' : 'Rakibin hamlesi bekleniyor';
-      return 'Seçimini yap: üç turdan ikisini alan kazanır.';
+      return table.players[table.turn]?.id === me.id ? '<b>Sıra sende!</b> Bir sütuna dokun.' : 'Rakibin hamlesi bekleniyor';
     }
     if (table.winner === null || table.winner === undefined) return 'Berabere!';
     const name = esc(table.players[table.winner].display_name);
@@ -286,26 +279,13 @@ export function mountRoomActivities({ root, getRoom, me, channel, isModerator, a
       </div>`;
   }
 
-  function rpsPanel(table) {
-    const mine = table.players.findIndex((p) => p.id === me.id);
-    const canChoose = table.status === 'playing' && mine >= 0 && !table.chosen?.[mine];
-    const last = table.last_round;
-    return `
-      <div class="rps">
-        <div class="rps-score">${table.scores?.[0] ?? 0} — ${table.scores?.[1] ?? 0}</div>
-        ${last ? `<div class="rps-last">${RPS_EMOJI[last.choices[0]]} vs ${RPS_EMOJI[last.choices[1]]} · ${last.winner === null ? 'berabere' : `${esc(table.players[last.winner].display_name)} aldı`}</div>` : ''}
-        ${table.status === 'playing' ? `<div class="rps-chosen">${table.players.map((p, i) => `${esc(p.display_name)}: ${table.chosen?.[i] ? '✔ seçti' : '…'}`).join(' · ')}</div>` : ''}
-        ${canChoose ? `<div class="rps-choices">${RPS.map((r) => `<button data-rps="${r.id}"><i>${r.emoji}</i>${r.label}</button>`).join('')}</div>` : ''}
-      </div>`;
-  }
-
   function tableCard(table) {
     const isPlayer = table.players.some((p) => p.id === me.id);
     return `
       <div class="duel-table" data-table="${table.table_id}">
         <div class="duel-players">${table.players.map((p, i) => playerChip(p, i, table)).join('<span class="duel-vs">VS</span>')}</div>
         <p class="duel-status">${resultText(table)}</p>
-        ${table.status !== 'waiting' ? (table.game === 'connect4' ? connect4Board(table) : rpsPanel(table)) : ''}
+        ${table.status !== 'waiting' ? connect4Board(table) : ''}
         <div class="activity-options">
           ${table.status === 'waiting' && !isPlayer ? '<button class="btn btn-sm btn-primary" data-duel="join">Rakip ol</button>' : ''}
           ${isPlayer && table.status !== 'finished' ? '<button class="btn btn-sm btn-soft" data-duel="leave">Masadan kalk</button>' : ''}
@@ -325,12 +305,10 @@ export function mountRoomActivities({ root, getRoom, me, channel, isModerator, a
       const tableId = tableEl?.dataset.table;
       const action = event.target.closest('[data-duel]')?.dataset.duel;
       const column = event.target.closest('[data-column]');
-      const rps = event.target.closest('[data-rps]');
       if (action === 'create') channel.send('game:duel_create', { game });
       else if (action === 'join') channel.send('game:duel_join', { table_id: tableId });
       else if (action === 'leave') channel.send('game:duel_leave', { table_id: tableId });
       else if (column && !column.disabled) channel.send('game:duel_move', { table_id: tableId, move: Number(column.dataset.column) });
-      else if (rps) channel.send('game:duel_move', { table_id: tableId, move: rps.dataset.rps });
     };
     panel.addEventListener('click', onClick);
     render();
@@ -345,7 +323,7 @@ export function mountRoomActivities({ root, getRoom, me, channel, isModerator, a
     const previous = state.duels.get(table.table_id);
     state.duels.set(table.table_id, table);
     const names = table.players.map((p) => esc(p.display_name));
-    const gameName = table.game === 'connect4' ? 'Dört Bağla' : 'Taş-Kağıt-Makas';
+    const gameName = 'Dört Bağla';
     if (!previous && table.status === 'waiting') {
       addSystemLine(`🎮 <b>${names[0]}</b> ${gameName} masası açtı, rakip arıyor! <button class="chat-join" data-action="game">Katıl</button>`);
     } else if (previous?.status !== 'finished' && table.status === 'finished') {

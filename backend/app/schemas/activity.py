@@ -59,7 +59,7 @@ class KaraokeOut(BaseModel):
     queue: list[dict]         # sırada bekleyenler
 
 
-DuelGame = Literal["connect4", "rps"]
+DuelGame = Literal["connect4"]
 
 
 class DuelOut(BaseModel):
@@ -69,9 +69,6 @@ class DuelOut(BaseModel):
     players: list[dict]       # 1 ya da 2 kişi
     turn: int | None = None   # Dört Bağla: sıradaki oyuncunun sırası (0 ya da 1)
     board: list[list[int]] | None = None     # Dört Bağla: 6 satır × 7 sütun, 0 boş / 1 / 2
-    scores: list[int] | None = None          # Taş-Kağıt-Makas: tur galibiyetleri
-    chosen: list[bool] | None = None         # Taş-Kağıt-Makas: bu turda seçim yaptı mı (seçim gizli)
-    last_round: dict | None = None           # Taş-Kağıt-Makas: son turun açıklanan seçimleri
     winner: int | None = None                # kazanan oyuncunun sırası; berabere ise None
     reason: str | None = None                # "win" | "draw" | "forfeit"
     deadline: datetime | None = None         # bu süreye kadar hamle yapılmazsa sıradaki kaybeder

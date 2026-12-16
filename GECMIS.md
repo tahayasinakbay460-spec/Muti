@@ -9,6 +9,8 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
+**2026-12-16 — Dört Bağla profesyonel masaya geçti, Taş-Kağıt-Makas kaldırıldı (commit'lenmedi).** Kullanıcı: "Dört Bağla'yı da aynı profesyonel temada yap, Taş-Kağıt-Makas'ı kaldır; sonra bir iki oyun daha ekleriz". Yapılan: Dört Bağla dik tam ekran kendi masasını çiziyor (`js/games/connect4.js`): lacivert cilalı gövde + ışıklı turkuaz şerit, pullar delikli levhanın arkasında düşüp sekiyor, benim pullarım turkuaz / rakibinki altın, sütunun üstünde gölge pul, fotoğrafta geri sayım, kazanan dörtlü ışıklı çizgiyle, ortak Ayarlar / ses / mikrofon / sohbet tuşları; giriş görseli aynı renklerle yeniden çizildi. Taş-Kağıt-Makas her yerden silindi. Doğrulama: 277 backend + 61 frontend + 31 tarayıcı testi; ekran görüntülerine bakıldı; gerçek telefonda denenmedi. **Sırada:** kullanıcının bakması; yeni 1-2 oyun seçimi. **Açık:** oda içindeki Dört Bağla masası (oda oyun paneli) hâlâ eski basit tahta.
+
 **2026-12-14 (5) — Tavla klasik ahşaba döndü, sayaç rakamlı, birleşik hamle taş yer, yeni avatarlar.** Kullanıcı: "tavlanın normal rengini geri getir, yalnızca arka plan Muti olsun; süre sayıyla görünsün, 1 dakika; 6-3'te direkt 9 oynarsam yoldaki taşı yesin; tuş kısmı ve profil resimleri hoşuma gitmiyor". Yapılan: ahşap dokular geri geldi (akıcılık işleri kaldı), tuşlar nötr/krem; fotoğrafın üstünde 60'tan geri sayan rakam + halka; `backgammon.reach` aynı yere giden iki yoldan ara durakta KIRAN yolu seçer (eskiden kırmayanı seçiyordu); sağ sütun: kutusuz oyuncular (pul rengi + yol), büyük Geri al, altında tek parça mesaj / ses / ayarlar takımı. Fotoğrafı olmayan herkes çizim avatar, botlar robot yüzü alır (`js/avatar-art.js`, bütün uygulamada). Önceki iş (4) canlıda (commit `e656aab`).
 
 **2026-12-14 (4) — Tavla ve Okey turkuaz-siyah, Kelime tek kişilik, Batak 1 dakika, bilardo titremesi.** Kullanıcı: "süreyi bir dakika yapalım; bu ambiyansı tavla ve okey için de istiyorum, daha akıcı olsunlar; bilardoda titreme var, kaldır; kelime oyunu tek kişilik olsun, sadece sıralama, çıkış ayarlardan". Yapılan: (1) Batak hamle süresi 20 → 60 sn. (2) Tavla: lacivert cilalı gövde, ışıklı şerit, petrol çuha, turkuaz/lacivert haneler, beyaz/siyah pullar; bırakılan pul sunucuyu beklemeden yerine oturur (reddedilirse döner), ekran iskeleti maç boyunca kalır (`keepsArena`). (3) Okey: bütün mor/ahşap turkuaz-laciverte; üstte ortak tuşlar (geri, sohbet, mikrofon, ⚙; pes etme yalnızca Ayarlar'da); sürüklenen taş hafif yatar. İki tahtada çizim çözünürlüğü en fazla 2x. (4) Bilardo: sert vuruştaki masa sarsıntısı ve istekanın gezinmesi kalktı, top konumları 0,1 mm hassasiyetle gider, beyaza yakın nişan yumuşatıldı. (5) Kelime Yarışı → "Kelime Bulmaca": tek kişi, hamle süresi yok (30 dk dokunulmazsa kapanır), Elo değişmez, sıralama çözülen bulmaca sayısına göre. Doğrulama: 278 backend + 61 frontend + 30 tarayıcı testi; ekran görüntülerine bakıldı. **Açık:** gerçek telefonda akıcılık denenmedi; Dört Bağla ve Taş-Kağıt-Makas masaları eski.
@@ -227,6 +229,18 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 ---
 
 # Kayıtlar
+
+## 2026-12-16 — Dört Bağla masası yenilendi, Taş-Kağıt-Makas kaldırıldı
+
+- **Amaç:** Kullanıcı Dört Bağla'nın da diğer oyunlar gibi turkuaz-siyah profesyonel masada olmasını, Taş-Kağıt-Makas'ın tamamen kaldırılmasını istedi.
+- **Ne yapıldı:**
+  - `frontend/js/games/connect4.js` (yeni): `ownPlayers` + `fullscreen` görünüm. Pullar ayrı katmanda, üstünde delikli SVG ön levha; düşüş Web Animations ile (hızlanarak iner, küçük sekme, plastik fiş sesi). Kendi hamlem sunucuyu beklemeden düşer, reddedilirse `onError` kaldırır. Renk kişiye göre (ben turkuaz, rakip altın). Kazanan dörtlü parlar + çizgi; `resultReady` sonuç panelini 1,7 sn bekletir. Oyuncu plakaları tahtanın hemen üstünde/altında (süre sayacı `table-kit` `clockHtml`/`paintClocks`), altta ortak ses/mikrofon/sohbet çubuğu.
+  - `sound.js`: `connect4` ses grubu (mevcut Kenney CC0 dosyaları, yeni dosya yok). `css/app.css`: eski büyük tahta ve TKM stilleri yerine `.c4-*` masa stilleri; ortak belirme animasyonu `rps-pop` → `pop-in`.
+  - `play.js`: Dört Bağla'ya özel durum yazısı ve genel `[data-move]` tıklaması kaldırıldı (artık kullanan oyun yok).
+  - Taş-Kağıt-Makas silindi: `backend/app/games/rps.py`, `ENGINES`, `realtime/duels.py` (oda masası), `schemas/activity.py`, `events.py`; frontend `views.js`, `room-activities.js`, `room.js` sekmesi, `home.js`, `game-art.js`, `rules-text.js`, `assets/games3d/rps.webp`, `tools/game-art/scene.html`. Eski TKM maç kayıtları veritabanında zararsız kalır; sıralama adresi artık 404. Dört Bağla 3D görseli turkuaz/altın pullarla yeniden üretildi.
+  - Testler: TKM testleri Dört Bağla ile yeniden yazıldı (iki gerçek oyuncu eşleşir, ilk oynayan dikey dörtlüyle kazanır, Elo +16); odada `rps` masası açmak `invalid_game` döner; e2e'ye Dört Bağla eklendi (Ayarlar → çık, giriş ekranı, sütuna dokununca pul düşer + bot cevap verir).
+- **Doğrulama:** `pytest` 277 geçti, ruff temiz; frontend 61 test geçti; Playwright 31 test geçti; telefon boyutunda ekran görüntülerine bakıldı (oyun içi, kazanan çizgisi, sonuç).
+- **Açık kalanlar:** gerçek telefonda denenmedi; oda içi Dört Bağla masası (oda oyun paneli) eski basit tahtada; commit/push yapılmadı.
 
 ## 2026-12-14 — Profil ekranları: Yalla'ya yakın, turkuaz-siyah
 

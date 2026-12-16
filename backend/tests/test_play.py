@@ -83,25 +83,6 @@ def test_connect4_bot_wins_and_blocks():
     assert all(drop_row(state["board"], c) is not None for c in range(COLUMNS))
 
 
-def test_rps_hides_choice_and_best_of_three():
-    engine = ENGINES["rps"]
-    state = engine.new_state(random.Random(4))
-    engine.apply(state, 0, "rock")
-    rival_view = engine.view(state, 1)
-    assert rival_view["chosen"] == [True, False] and rival_view["my_choice"] is None and "choices" not in rival_view
-    assert engine.view(state, 0)["my_choice"] == "rock"
-    with pytest.raises(InvalidMove):
-        engine.apply(state, 0, "paper")
-    assert not engine.apply(state, 1, "scissors").finished      # 1-0
-    engine.apply(state, 0, "paper")
-    outcome = engine.apply(state, 1, "rock")                     # 2-0
-    assert outcome.finished and outcome.winner == 0
-    # Süre: yalnızca biri seçtiyse seçmeyen kaybeder
-    state = engine.new_state(random.Random(5))
-    engine.apply(state, 1, "rock")
-    assert engine.on_timeout(state).winner == 1
-
-
 def test_elo_rewards_upsets_more():
     assert elo_delta(1000, 1000, 1.0) == 16
     assert elo_delta(1000, 1400, 1.0) > elo_delta(1000, 600, 1.0) > 0
@@ -136,44 +117,45 @@ def test_two_players_are_matched_and_play(client):
             client.websocket_connect(f"/ws/me?token={token_of(b)}") as sb:
         wait_until_registered(sa)
         wait_until_registered(sb)
-        sa.send_json({"event": "play:queue", "payload": {"game": "rps"}})
-        assert receive_until(sa, "play:queued")["game"] == "rps"
+        sa.send_json({"event": "play:queue", "payload": {"game": "connect4"}})
+        assert receive_until(sa, "play:queued")["game"] == "connect4"
         # Lobide "kaç kişi arıyor"
-        rps = next(g for g in client.get(f"{API}/games", headers=a).json() if g["game"] == "rps")
-        assert rps["searching"] == 1
-        sb.send_json({"event": "play:queue", "payload": {"game": "rps"}})
+        listed = next(g for g in client.get(f"{API}/games", headers=a).json() if g["game"] == "connect4")
+        assert listed["searching"] == 1
+        sb.send_json({"event": "play:queue", "payload": {"game": "connect4"}})
         match_a, match_b = receive_until(sa, "play:state"), receive_until(sb, "play:state")
         assert match_a["match_id"] == match_b["match_id"] and match_a["status"] == "playing"
         assert {p["id"] for p in match_a["players"]} == {me(client, a)["id"], me(client, b)["id"]}
         assert not any(p.get("is_bot") for p in match_a["players"])
 
-        # İkisi de "rock" der (berabere), sonra A hep kağıt, B hep taş → A kazanır
-        sa.send_json({"event": "play:move", "payload": {"move": "paper"}})
-        sb.send_json({"event": "play:move", "payload": {"move": "rock"}})
-        sa.send_json({"event": "play:move", "payload": {"move": "nope"}})
-        assert receive_until(sa, "play:error")["code"] in ("invalid_move", "already_chosen")
-        final = None
-        for _ in range(3):
-            state = receive_until(sb, "play:state")
+        # İlk oynayan hep 0. sütuna, öteki hep 1. sütuna atar → ilk oynayan dikey dörtlüyle kazanır
+        sockets = {"a": sa, "b": sb}
+        starter = "a" if match_a["me"] in match_a["to_move"] else "b"
+        waiter = "b" if starter == "a" else "a"
+        sockets[waiter].send_json({"event": "play:move", "payload": {"move": 3}})
+        assert receive_until(sockets[waiter], "play:error")["code"] == "not_your_turn"
+        state, final = match_a, None
+        for _ in range(7):
+            mover = "a" if state["me"] in state["to_move"] else "b"
+            sockets[mover].send_json({"event": "play:move", "payload": {"move": 0 if mover == starter else 1}})
+            state = receive_until(sa, "play:state")
+            receive_until(sb, "play:state")
             if state["status"] == "finished":
                 final = state
                 break
-            if state["me"] in state["to_move"]:
-                sb.send_json({"event": "play:move", "payload": {"move": "rock"}})
-            sa.send_json({"event": "play:move", "payload": {"move": "paper"}})
-        while final is None:
-            state = receive_until(sb, "play:state")
-            final = state if state["status"] == "finished" else None
+        assert final is not None and final["reason"] == "win"
         winner_id = final["players"][final["winner"]]["id"]
-        assert winner_id == me(client, a)["id"] and final["reason"] == "win"
+        winner_headers = a if starter == "a" else b
+        assert winner_id == me(client, winner_headers)["id"]
+        assert final["state"]["line"] and all(c == 0 for _, c in final["state"]["line"])
         # Puan: eşit puanlılar arası galibiyet +16 / -16
         assert final["ratings"][str(winner_id)] == {"before": 1000, "after": 1016, "outcome": "win"}
 
-    stats = next(g for g in client.get(f"{API}/games", headers=a).json() if g["game"] == "rps")["stats"]
+    stats = next(g for g in client.get(f"{API}/games", headers=winner_headers).json() if g["game"] == "connect4")["stats"]
     assert stats == {"played": 1, "wins": 1, "losses": 0, "draws": 0, "rating": 1016}
-    board = client.get(f"{API}/games/rps/leaderboard", headers=b).json()
+    board = client.get(f"{API}/games/connect4/leaderboard", headers=b).json()
     assert board[0]["user"]["id"] == winner_id and board[0]["rating"] == 1016
-    assert client.get(f"{API}/games/nope/leaderboard", headers=b).status_code == 404
+    assert client.get(f"{API}/games/rps/leaderboard", headers=b).status_code == 404   # kaldırılan oyun
 
 
 def test_bot_mode_starts_at_once_and_rating_stays(client):

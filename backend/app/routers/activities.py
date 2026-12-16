@@ -5,7 +5,7 @@ Oda içi etkinlik uçları (/api/v1/rooms/{room_id}/...):
   media            — birlikte izleme (YouTube)
   karaoke          — şarkı sırası
   live / camera    — tam ekran kameralı canlı yayın (yalnızca onaylı yayıncılar açar)
-İki kişilik oyunlar (Dört Bağla, Taş-Kağıt-Makas) WebSocket üzerinden oynanır (bkz. realtime/duels.py).
+İki kişilik oda oyunu (Dört Bağla) WebSocket üzerinden oynanır (bkz. realtime/duels.py).
 """
 from fastapi import APIRouter, Response, status
 

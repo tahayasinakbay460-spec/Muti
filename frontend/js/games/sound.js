@@ -21,6 +21,7 @@ const inDir = (dir, names) => names.map((n) => `${dir}/${n}`);
 //   cards/       Kenney "Casino Audio" (karıştırma, dağıtma, kart koyma, el toplama)
 //   ui/          Kenney "Interface Sounds" (kelime oyunu: harf seçme, doğru, yanlış)
 //   billiards/   Kenney "Impact Sounds" (seramik vuruş = top çarpması, yumuşak = bant, ağır ahşap = cep)
+//   connect4     ludo/ plastik fiş sesleri (pul düşmesi) + ui/ bitiş sesi; yeni dosya yok
 // Hepsi CC0; lisans metinleri klasörlerinde.
 const GROUPS = {
   backgammon: {
@@ -50,6 +51,10 @@ const GROUPS = {
     bad: inDir('ui', ['error_004.ogg', 'error_006.ogg']),
     rival: inDir('ui', ['maximize_006.ogg']),
     shuffle: inDir('ui', ['pluck_001.ogg', 'pluck_002.ogg']),
+  },
+  connect4: {
+    drop: inDir('ludo', list('chip-lay', 3)),
+    win: inDir('ui', ['confirmation_004.ogg']),
   },
   billiards: {
     clack: inDir('billiards', range('impactPlate_light', 5)),

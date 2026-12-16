@@ -551,7 +551,6 @@ export async function renderRoom(root, { params }) {
         <button class="is-active" data-game-tab="roulette">🎡 Rulet</button>
         <button data-game-tab="dice">🎲 Zar</button>
         <button data-game-tab="connect4">🔴 Dört Bağla</button>
-        <button data-game-tab="rps">✊ TKM</button>
       </div>
       <div id="game-panel"></div>`, { className: 'sheet-dark' });
 

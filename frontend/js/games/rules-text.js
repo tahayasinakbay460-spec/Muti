@@ -42,13 +42,10 @@ export const GAME_RULES = {
     'Grubunu bitirip 8 numarayı sokan kazanır. 8 erken girerse kaybedersin.',
   ],
   connect4: [
-    'Sırayla bir sütun seçersin, taşın en alttaki boş yere düşer.',
-    'Yatay, dikey ya da çapraz dört taşını yan yana getiren kazanır.',
+    'Sırayla bir sütuna dokunursun, pulun o sütunun en altındaki boş yere düşer.',
+    'Yatay, dikey ya da çapraz dört pulunu yan yana getiren kazanır.',
+    'Senin pulların turkuaz, rakibinkiler altın rengi. İlk hamleyi kimin yapacağını kura belirler.',
+    'Her hamle için 30 saniyen var; süre dolarsa maçı kaybedersin.',
     'Tahta dolarsa oyun berabere biter.',
-  ],
-  rps: [
-    'İkiniz aynı anda seçersiniz; seçimler ikisi de yapılınca açılır.',
-    'Taş makası, makas kağıdı, kağıt taşı yener.',
-    'Üç turdan ikisini alan kazanır.',
   ],
 };

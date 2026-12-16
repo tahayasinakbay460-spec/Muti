@@ -97,9 +97,9 @@ LIVE_SIGNAL = "live:signal"
 # ── İstemciden sunucuya gelen olaylar (yukarıdakilerden farklı olanlar) ────────
 GAME_ROULETTE_START = "game:roulette_start"    # {}  → turu başlat
 GAME_ROULETTE_BET = "game:roulette_bet"        # { color: "red" | "black" | "green" }
-GAME_DUEL_CREATE = "game:duel_create"          # { game: "connect4" | "rps" }
+GAME_DUEL_CREATE = "game:duel_create"          # { game: "connect4" }
 GAME_DUEL_JOIN = "game:duel_join"              # { table_id }
-GAME_DUEL_MOVE = "game:duel_move"              # { table_id, move }  (sütun 0-6 ya da rock/paper/scissors)
+GAME_DUEL_MOVE = "game:duel_move"              # { table_id, move }  (sütun 0-6)
 GAME_DUEL_LEAVE = "game:duel_leave"            # { table_id }
 
 

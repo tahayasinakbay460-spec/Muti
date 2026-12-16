@@ -3,7 +3,7 @@
 // kalmasın: 2026-12-05'te dik oyunlarda çıkış/pes et panelleri masanın arkasında açılıyordu).
 import { test, expect } from '@playwright/test';
 
-const GAMES = ['ludo', 'batak', 'wordconnect', 'billiards', 'backgammon', 'okey101'];
+const GAMES = ['ludo', 'batak', 'wordconnect', 'billiards', 'backgammon', 'okey101', 'connect4'];
 
 // Her test kendi misafir hesabıyla başlar: önceki testin süren maçı karışmasın
 test.beforeEach(async ({ page, request }) => {
@@ -41,7 +41,7 @@ async function startBotMatch(page, game) {
 const visible = (page, selector) => page.locator(`${selector}:visible`).first();
 
 // Çıkışı Ayarlar panelinde olan oyunlar: Ayarlar → Oyundan çık
-const SETTINGS_GAMES = ['batak', 'ludo', 'wordconnect', 'billiards', 'okey101'];
+const SETTINGS_GAMES = ['batak', 'ludo', 'wordconnect', 'billiards', 'okey101', 'connect4'];
 
 for (const game of SETTINGS_GAMES) {
   test(`${game}: Ayarlar → Oyundan çık → vazgeç / onayla`, async ({ page }) => {
@@ -234,7 +234,7 @@ test('bilardo: cetvelle nişan, isteka kutusuyla vuruş', async ({ page }) => {
 });
 
 // 2026-12-13: bütün oyunların ortak giriş ekranı (3D görsel, Kural / Sıralama panelleri)
-for (const game of [...GAMES, 'connect4', 'rps']) {
+for (const game of GAMES) {
   test(`${game}: giriş ekranı görseli, kuralları ve sıralaması açılır`, async ({ page }) => {
     await page.goto(`/#/play/${game}`);
     const art = page.locator('.play-stage .play-art');
@@ -270,4 +270,16 @@ test('ludo: zara dokununca atılır', async ({ page }) => {
   });
   await page.touchscreen.tap(spot.x, spot.y);
   await sent;
+});
+
+// Dört Bağla: sıra bende olunca sütuna dokunulur, turkuaz pul tahtaya düşer; sonra bot oynar (altın pul)
+test('connect4: sütuna dokununca pul düşer, bot cevap verir', async ({ page }) => {
+  await startBotMatch(page, 'connect4');
+  await expect(page.locator('.c4-cols.can-play')).toBeVisible({ timeout: 10_000 });
+  const column = page.locator('.c4-cols [data-col="3"]');
+  await expectOnTop(column, 'Dört Bağla sütunu');
+  const mine = await page.locator('.c4-disc.is-me').count();
+  await column.click();
+  await expect(page.locator('.c4-disc.is-me')).toHaveCount(mine + 1);
+  await expect(page.locator('.c4-disc.is-rival')).not.toHaveCount(0, { timeout: 10_000 });
 });
