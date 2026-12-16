@@ -11,7 +11,14 @@ import { BUBBLE_MS, LOW_SECONDS, bottomBar, clockHtml, cornerTop, kitClick, pain
 
 const BALL = 10;
 const GOAL_DEPTH = 70;          // kalenin çizgiden dışarı taşan derinliği (çizim)
-const PULL_FULL = 4.2;          // pul yarıçapının kaç katı çekilince tam güç
+// Sürükle-bırak (fiske): pula dokun, gitmesini istediğin yöne parmağını kaydır, bırak. Pul parmağın son
+// anlardaki hızıyla kayar. Hız sunucudaki güç eğrisinin tersiyle güce çevrilir (bkz. soccer_physics.shot_speed).
+const MIN_SPEED = 300;
+const MAX_SPEED = 3400;
+const POWER_CURVE = 1.5;
+const FLICK_GAIN = 1.15;         // parmak hızı → pul hızı (biraz canlı hissettirsin)
+const FLICK_WINDOW = 90;         // hız son kaç ms'deki harekete göre ölçülür
+const FOLLOW = 0.7;              // sürüklerken pul parmağın peşinden en fazla yarıçapın bu katı kadar kayar
 const GOAL_SHOW_MS = 1900;
 
 let ctx = null;
@@ -28,7 +35,7 @@ let seenShot = null;
 let replay = null;               // { shot, start, nextEvent, then }
 let goalBanner = null;           // { scorer, own, until }
 let settle = null;               // { from, to, start } gol sonrası yerine dönüş
-let aim = null;                  // benim nişanım { body, x, y, angle, power }
+let aim = null;                  // benim sürüklemem { body, x0, y0, sx, sy, samples: [[t, x, y]] }
 let rivalAim = null;             // { body?, cue, angle, power, until }
 let sent = false;
 let raf = 0;
@@ -194,7 +201,13 @@ const TEAM = {
 };
 
 function drawDisc(i) {
-  const [x, y] = toScreen(bodies[i][0], bodies[i][1]);
+  let [x, y] = toScreen(bodies[i][0], bodies[i][1]);
+  if (aim && aim.body === i) {
+    // Sürüklenen pul parmağın peşinden biraz kayar (gerçek yeri vuruşta sunucudan gelir)
+    const [ox, oy] = dragOffset();
+    x += ox;
+    y += oy;
+  }
   const r = field.rp * view.scale;
   const team = mine(i) ? TEAM.me : TEAM.rival;
   const selectable = myTurn() && !busy() && !sent && mine(i);
@@ -267,54 +280,31 @@ function pentagon(x, y, r, rot) {
   g.fill();
 }
 
-// Nişan oku: pulun önünden, gücüne göre uzayan ve yeşilden kırmızıya dönen ok; arkada çekilen parmağa ince çizgi
-function arrow(body, angle, power, own) {
-  const [x, y] = toScreen(bodies[body][0], bodies[body][1]);
-  const r = field.rp * view.scale;
-  const a = flip ? angle + Math.PI : angle;            // sunucu açısı → ekran açısı
-  const len = r * 1.2 + power * r * 5.5;
-  const hue = 150 - power * 150;
-  g.save();
-  g.globalAlpha = own ? 1 : 0.7;
-  // Yön kılavuzu: noktalı çizgi
-  g.setLineDash([4, 7]);
-  g.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-  g.lineTo(x + Math.cos(a) * (r + len * 2.2), y + Math.sin(a) * (r + len * 2.2));
-  g.stroke();
-  g.setLineDash([]);
-  const ex = x + Math.cos(a) * (r + len);
-  const ey = y + Math.sin(a) * (r + len);
-  g.strokeStyle = `hsl(${hue}, 90%, 58%)`;
-  g.shadowColor = g.strokeStyle; g.shadowBlur = 10;
-  g.lineWidth = Math.max(4, r * 0.28);
-  g.lineCap = 'round';
-  g.beginPath(); g.moveTo(x + Math.cos(a) * r * 1.05, y + Math.sin(a) * r * 1.05); g.lineTo(ex, ey); g.stroke();
-  g.fillStyle = g.strokeStyle;
-  const head = Math.max(10, r * 0.55);
-  g.beginPath();
-  g.moveTo(ex + Math.cos(a) * head, ey + Math.sin(a) * head);
-  g.lineTo(ex + Math.cos(a + 2.4) * head, ey + Math.sin(a + 2.4) * head);
-  g.lineTo(ex + Math.cos(a - 2.4) * head, ey + Math.sin(a - 2.4) * head);
-  g.closePath(); g.fill();
-  g.restore();
-}
-
 function drawAims() {
-  if (aim && aim.power > 0.02) {
-    // Parmağın çektiği yere ince lastik çizgi
-    const [x, y] = toScreen(bodies[aim.body][0], bodies[aim.body][1]);
+  if (aim) {
+    // Parmağın izi: pulun arkasında kısa, solan bir çizgi (yön oku yok)
+    const pts = aim.samples.slice(-12);
     g.save();
-    g.strokeStyle = 'rgba(255, 255, 255, 0.35)'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(aim.sx, aim.sy); g.stroke();
+    g.lineCap = 'round';
+    for (let k = 1; k < pts.length; k++) {
+      g.strokeStyle = `rgba(111, 243, 238, ${(k / pts.length) * 0.5})`;
+      g.lineWidth = 3 + (k / pts.length) * field.rp * view.scale * 0.5;
+      g.beginPath(); g.moveTo(pts[k - 1][1], pts[k - 1][2]); g.lineTo(pts[k][1], pts[k][2]); g.stroke();
+    }
     g.restore();
-    arrow(aim.body, aim.angle, aim.power, true);
   }
   if (rivalAim && rivalAim.until > Date.now() && !busy() && match.state.turn !== match.me) {
+    // Rakip bir pula dokunmuş: o pulun çevresinde altın halka
     const body = nearestRival(rivalAim.cue);
-    if (body !== null) arrow(body, rivalAim.angle, rivalAim.power, false);
+    if (body !== null) {
+      const [x, y] = toScreen(bodies[body][0], bodies[body][1]);
+      const r = field.rp * view.scale;
+      g.save();
+      g.strokeStyle = 'rgba(255, 210, 90, 0.85)'; g.lineWidth = 3;
+      g.shadowColor = '#ffd25a'; g.shadowBlur = 14;
+      g.beginPath(); g.arc(x, y, r + 6, 0, Math.PI * 2); g.stroke();
+      g.restore();
+    }
   }
 }
 
@@ -444,7 +434,7 @@ function statusText() {
   if (match.status !== 'playing' || s.result) return '';
   if (busy()) return '';
   if (s.message && s.timeout) return esc(s.message);
-  return myTurn() ? '<b>Sıra sende:</b> pulunu geri çek, bırak' : `<b>${esc(match.players[s.turn].display_name)}</b> nişan alıyor…`;
+  return myTurn() ? '<b>Sıra sende:</b> pulu gideceği yöne kaydır' : `<b>${esc(match.players[s.turn].display_name)}</b> nişan alıyor…`;
 }
 
 function paintLayer() {
@@ -476,10 +466,18 @@ function paintClock() {
   }
 }
 
-// ── Dokunma: tut, geri çek, bırak ────────────────────────────────────────────
+// ── Dokunma: pula dokun, sürükle, bırak (fiske) ─────────────────────────────
 function pointerPos(e) {
   const rect = canvas.getBoundingClientRect();
   return [e.clientX - rect.left, e.clientY - rect.top];
+}
+
+function dragOffset() {
+  const dx = aim.sx - aim.x0;
+  const dy = aim.sy - aim.y0;
+  const d = Math.hypot(dx, dy);
+  const max = field.rp * view.scale * FOLLOW;
+  return d > max ? [(dx / d) * max, (dy / d) * max] : [dx, dy];
 }
 
 function onDown(e) {
@@ -488,7 +486,7 @@ function onDown(e) {
   const [sx, sy] = pointerPos(e);
   const [fx, fy] = toField(sx, sy);
   let best = null;
-  let bestD = field.rp * 1.5;
+  let bestD = field.rp * 1.6;
   for (let i = 0; i < 10; i++) {
     if (!mine(i)) continue;
     const d = Math.hypot(bodies[i][0] - fx, bodies[i][1] - fy);
@@ -497,37 +495,68 @@ function onDown(e) {
   if (best === null) return;
   e.preventDefault();
   canvas.setPointerCapture?.(e.pointerId);
-  aim = { body: best, sx, sy, angle: 0, power: 0 };
+  aim = { body: best, x0: sx, y0: sy, sx, sy, samples: [[performance.now(), sx, sy]] };
+  sendTouch();
 }
 
 function onMove(e) {
   if (!aim) return;
   const [sx, sy] = pointerPos(e);
-  const [x, y] = toScreen(bodies[aim.body][0], bodies[aim.body][1]);
-  const dx = x - sx;
-  const dy = y - sy;
-  const pull = Math.hypot(dx, dy);
   aim.sx = sx;
   aim.sy = sy;
-  aim.power = Math.min(1, Math.max(0, (pull - field.rp * view.scale * 0.5) / (field.rp * view.scale * PULL_FULL)));
-  aim.angle = fieldAngle(Math.atan2(dy, dx));
   const now = performance.now();
-  if (now - lastAimSent > 90 && !match.players[1 - match.me].is_bot) {
-    lastAimSent = now;
-    const [cx, cy] = bodies[aim.body];
-    ctx?.sendAim?.({ angle: normal(aim.angle), power: aim.power, cue: [Math.max(0, cx), Math.max(0, cy)] });
-  }
+  aim.samples.push([now, sx, sy]);
+  if (aim.samples.length > 40) aim.samples.shift();
+  if (now - lastAimSent > 120) sendTouch();
+}
+
+// Rakibin ekranında dokunduğum pul parlasın (yalnızca hangi pul; yön ve güç gitmez)
+function sendTouch() {
+  if (match.players[1 - match.me].is_bot) return;
+  lastAimSent = performance.now();
+  const [cx, cy] = bodies[aim.body];
+  ctx?.sendAim?.({ angle: 0, power: 0, cue: [Math.max(0, cx), Math.max(0, cy)] });
 }
 
 const normal = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+// Bırakınca: yön = parmağın gittiği yön; güç = parmağın son anlardaki hızı ya da (yavaş sürükleyip
+// bıraktıysa) sürüklenen mesafe, hangisi büyükse.
+function flick(drag) {
+  const last = drag.samples[drag.samples.length - 1];
+  const totalX = last[1] - drag.x0;
+  const totalY = last[2] - drag.y0;
+  const length = Math.hypot(totalX, totalY);
+  const r = field.rp * view.scale;
+  if (length < r * 0.35) return null;                // yerinde dokunup bıraktı: vazgeçti
+  // Son FLICK_WINDOW ms içindeki hareket (parmağın hızı)
+  let first = drag.samples[0];
+  for (const sample of drag.samples) {
+    if (last[0] - sample[0] <= FLICK_WINDOW) { first = sample; break; }
+  }
+  const fx = last[1] - first[1];
+  const fy = last[2] - first[2];
+  const fast = Math.hypot(fx, fy) >= 6 && performance.now() - last[0] < 120;
+  let share = 0;
+  if (fast) {
+    const dt = Math.max(0.016, (last[0] - first[0]) / 1000);
+    const speed = (Math.hypot(fx, fy) / dt / view.scale) * FLICK_GAIN;     // saha birimi / sn
+    share = Math.min(1, Math.max(0, (speed - MIN_SPEED) / (MAX_SPEED - MIN_SPEED))) ** (1 / POWER_CURVE);
+  }
+  share = Math.max(share, Math.min(1, length / (r * 6)));
+  // Yön: hızlı fiskede son hareketin yönü, yoksa baştan sona
+  const [dx, dy] = fast ? [fx, fy] : [totalX, totalY];
+  return { angle: fieldAngle(Math.atan2(dy, dx)), power: Math.max(0.05, share) };
+}
+
 function onUp() {
   if (!aim) return;
-  const shot = aim;
+  const drag = aim;
   aim = null;
-  if (shot.power < 0.04) return;                     // çekmeden bıraktı: vazgeçti
+  const shot = flick(drag);
+  if (!shot) return;                                  // sürüklemeden bıraktı: vazgeçti
   sent = true;
-  ctx?.send({ piece: shot.body - match.me * 5, angle: normal(shot.angle), power: Math.round(shot.power * 1000) / 1000 });
+  ctx?.send({ piece: drag.body - match.me * 5, angle: normal(shot.angle), power: Math.round(shot.power * 1000) / 1000 });
 }
 
 function onClick(e) {
@@ -640,6 +669,6 @@ export const soccerView = {
   render: () => '<div class="sc-host" id="sc-host"></div>',
   afterRender, attach, onError, onAim, onChat, onVoice: () => paintLayer(), statusText: () => '', resultExtra, resultReady,
   ownPlayers: true, fullscreen: true, icon: '⚽',
-  hint: 'Sıra sende iken kendi pullarından birini parmakla tut, geriye çek ve bırak. Topu rakip kaleye sok; 3 gol atan kazanır.',
+  hint: 'Sıra sende iken kendi pullarından birine dokun, gitmesini istediğin yöne parmağını kaydırıp bırak: ne kadar hızlı kaydırırsan o kadar sert gider. Topu rakip kaleye sok; 3 gol atan kazanır.',
   lobby: { human: 'Gerçek bir rakiple maç yap', bot: 'Botla hemen başla' },
 };

@@ -285,7 +285,7 @@ test('connect4: sütuna dokununca pul düşer, bot cevap verir', async ({ page }
 });
 
 // Parmak Futbolu: kendi pulunu tutup geri çekince ok çıkar, bırakınca vuruş sunucuya gider ve pullar hareket eder
-test('soccer: pulu çekip bırakınca vuruş yapılır', async ({ page }) => {
+test('soccer: pulu kaydırıp bırakınca vuruş yapılır', async ({ page }) => {
   await startBotMatch(page, 'soccer');
   const canvas = page.locator('.sc-canvas');
   await expect(canvas).toBeVisible();
@@ -295,8 +295,13 @@ test('soccer: pulu çekip bırakınca vuruş yapılır', async ({ page }) => {
   // Benim kalecim: alt kale çizgisinin hemen önünde, ortada
   const [x, y] = JSON.parse(await canvas.getAttribute('data-mine'))[0];
   await page.mouse.move(box.x + x, box.y + y);
+  // Yerinde dokunup bırakmak vuruş değildir
   await page.mouse.down();
-  await page.mouse.move(box.x + x, box.y + y + 120, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('.sc-status b', { hasText: 'Sıra sende' })).toBeVisible();
+  // Yukarı doğru kaydırıp bırak (fiske)
+  await page.mouse.down();
+  await page.mouse.move(box.x + x, box.y + y - 140, { steps: 6 });
   await page.mouse.up();
   await expect(page.locator('.sc-status b', { hasText: 'Sıra sende' })).toHaveCount(0, { timeout: 5_000 });
 });
