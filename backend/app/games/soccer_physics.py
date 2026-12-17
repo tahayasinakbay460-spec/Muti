@@ -4,7 +4,7 @@ Parmak Futbolu fiziği (saf Python, sunucuda). Bir vuruşu baştan sona hesaplar
 NEDEN SUNUCUDA? Bilardodaki gibi: iki ekranda pulların ve topun AYNI yere gitmesi gerekir, hileci istemci
 "gol oldu" diyemesin. Sunucu hesaplar, kareleri iki ekrana gönderir; ekranlar yalnızca oynatır.
 
-SAHA: dik, 1000 × 1560 birim (yaklaşık mm). Sol üst köşe (0, 0), x sağa, y aşağı. Kaleler üst ve alt kenarın
+SAHA: dik, 1000 × 1700 birim (telefon ekranını boydan boya doldursun diye uzun) (yaklaşık mm). Sol üst köşe (0, 0), x sağa, y aşağı. Kaleler üst ve alt kenarın
 ortasında, ağız genişliği GOAL_W. Alt kale 0. oyuncunun (o yukarı hücum eder), üst kale 1. oyuncunun.
 
 CİSİMLER: 0-4 birinci oyuncunun pulları, 5-9 ikincininki, 10 top. Pullar ağır ve büyük, top hafif ve küçük:
@@ -16,17 +16,17 @@ kale ağzı da duvardır. Kale direkleri küçük sabit dairelerdir, hem topa he
 """
 import math
 
-W, H = 1000.0, 1560.0
-RP = 54.0                  # pul yarıçapı
-RB = 31.0                  # top yarıçapı
+W, H = 1000.0, 1700.0
+RP = 68.0                  # pul yarıçapı (2026-12-17: büyütüldü, parmakla rahat tutulsun)
+RB = 40.0                  # top yarıçapı
 MP, MB = 2.2, 1.0          # kütleler
-GOAL_W = 320.0             # kale ağzı
+GOAL_W = 380.0             # kale ağzı (büyük topla gol atılabilsin)
 GOAL_L, GOAL_R = (W - GOAL_W) / 2, (W + GOAL_W) / 2
 POST_R = 9.0
 POSTS = [(GOAL_L, 0.0), (GOAL_R, 0.0), (GOAL_L, H), (GOAL_R, H)]
 FPS = 30
 MAX_SECONDS = 10.0
-MIN_SPEED, MAX_SPEED = 300.0, 3400.0     # vuruş gücü 0 → 1
+MIN_SPEED, MAX_SPEED = 300.0, 3600.0     # vuruş gücü 0 → 1
 POWER_CURVE = 1.5          # güç eğrisi: az çekişte ince ayar, sona doğru sertleşir
 
 # Yavaşlama: sabit kısım (sürtünme) + hıza orantılı kısım. Hızlı cisim yumuşakça yavaşlar, sonunda süzülerek

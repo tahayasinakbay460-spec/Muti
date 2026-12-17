@@ -18,7 +18,7 @@ ENGINE = ENGINES["soccer"]
 
 def clear_field() -> list:
     """Bütün pullar kenarda, ortada yalnızca top: tek bir pulla denemek için."""
-    bodies = [[70 if i < 5 else W - 70, 200 + (i % 5) * 120 + (0 if i < 5 else 700)] for i in range(10)]
+    bodies = [[70 if i < 5 else W - 70, 160 + (i % 5) * 145 + (0 if i < 5 else 760)] for i in range(10)]
     return [*bodies, [W / 2, H / 2]]
 
 

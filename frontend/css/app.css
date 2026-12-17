@@ -2363,16 +2363,16 @@ small { font-size: 12px; color: var(--muted); }
 .sc-table { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
   background: radial-gradient(120% 70% at 50% 45%, #0f4a5f 0%, #072536 55%, #030f18 100%); }
 .sc-layer { display: flex; flex-direction: column; pointer-events: auto; }
-.sc-top { position: relative; flex: none; height: 116px; }
+.sc-top { position: relative; flex: none; height: 98px; }
 .sc-board { position: absolute; left: 56px; right: 56px; top: 6px; display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
 .sc-seat { position: relative; display: grid; justify-items: center; gap: 4px; width: 74px; padding: 0; border: 0; background: none; color: #fff; }
 .sc-seat b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 800; }
-.sc-avatar { --av: 52px; }
+.sc-avatar { --av: 46px; }
 .sc-seat.is-me .avatar-sm { border-color: #6ff3ee; }
 .sc-seat.is-rival .avatar-sm { border-color: #ffc53d; }
 .sc-seat.is-turn .sc-avatar { filter: drop-shadow(0 0 10px rgba(111, 243, 238, 0.7)); }
 .sc-seat.is-rival.is-turn .sc-avatar { filter: drop-shadow(0 0 10px rgba(255, 197, 61, 0.7)); }
-.sc-score { display: grid; grid-template-columns: auto auto auto; align-items: center; justify-content: center; column-gap: 8px; margin-top: 4px; padding: 6px 16px 7px; border-radius: 18px;
+.sc-score { display: grid; grid-template-columns: auto auto auto; align-items: center; justify-content: center; column-gap: 8px; margin-top: 2px; padding: 4px 16px 5px; border-radius: 18px;
   background: linear-gradient(180deg, #123f57, #061b29); box-shadow: 0 0 0 1.5px rgba(111, 243, 238, 0.35), 0 8px 20px rgba(0, 10, 18, 0.5); }
 .sc-score b { font: 400 34px/1 'Lilita One', var(--display); font-variant-numeric: tabular-nums; }
 .sc-score b.is-me { color: #6ff3ee; }
@@ -2380,8 +2380,10 @@ small { font-size: 12px; color: var(--muted); }
 .sc-score span { font: 400 26px/1 'Lilita One', var(--display); color: #9cc6d2; }
 .sc-score small { grid-column: 1 / -1; text-align: center; font-size: 10px; font-weight: 700; color: #9cc6d2; white-space: nowrap; }
 .sc-bubble { top: calc(100% + 4px); bottom: auto; z-index: 6; }
-.sc-status { flex: none; height: 24px; }
-.sc-status p { margin: 0; text-align: center; font-size: 13px; line-height: 24px; color: #d5edf3; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+/* Durum yazısı sahanın altında, kalenin üstünde küçük hap; dokunmayı engellemez */
+.sc-status { position: absolute; left: 0; right: 0; bottom: 4px; z-index: 2; display: flex; justify-content: center; pointer-events: none; }
+.sc-status p { margin: 0; padding: 0 12px; border-radius: 999px; background: rgba(3, 15, 26, 0.62); font-size: 12px; line-height: 22px; color: #d5edf3; }
+.sc-status p:empty { display: none; }
 .sc-status b { color: #6ff3ee; }
 .sc-pitch { position: relative; flex: 1; min-height: 0; }
 .sc-canvas { position: absolute; inset: 0; display: block; touch-action: none; pointer-events: auto; }

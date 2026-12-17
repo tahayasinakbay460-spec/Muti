@@ -1,7 +1,7 @@
 """
 Parmak Futbolu (2 kişi). Fizik `soccer_physics.py` içinde; burası KURALLAR, bot ve görünüm.
 
-OYUN: Her oyuncunun 5 pulu var. Sırası gelen kendi pullarından birini parmakla geri çekip bırakır (açı + güç);
+OYUN: Her oyuncunun 5 pulu var. Sırası gelen kendi pullarından birini sapan gibi geri çeker (ok yönü + güç) ve bırakır;
 pul topa ya da diğer pullara çarpar. Topu rakibin kalesine sokan gol atar.
 
 KURALLAR:
@@ -30,7 +30,7 @@ AIM_SECONDS = 0.9                     # rakibin nişanı ekranda bu kadar göste
 BOT_NOISE = {"easy": 4.0, "normal": 1.8, "hard": 0.7}     # bot nişan sapması (derece)
 
 # Alt yarıdaki (0. oyuncunun) dizilişi: kaleci, iki defans, iki orta saha
-FORMATION = [(W / 2, H - 120), (W * 0.27, H - 340), (W * 0.73, H - 340), (W * 0.36, H - 590), (W * 0.64, H - 590)]
+FORMATION = [(W / 2, H - 130), (W * 0.26, H - 380), (W * 0.74, H - 380), (W * 0.34, H - 650), (W * 0.66, H - 650)]
 
 
 def kickoff() -> list:

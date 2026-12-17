@@ -42,7 +42,7 @@ export const GAME_RULES = {
     'Grubunu bitirip 8 numarayı sokan kazanır. 8 erken girerse kaybedersin.',
   ],
   soccer: [
-    'Sıra sende iken kendi pullarından birine dokun, gitmesini istediğin yöne parmağını kaydırıp bırak; ne kadar hızlı kaydırırsan o kadar sert gider.',
+    'Sıra sende iken kendi pullarından birine dokun ve parmağını geriye çek: pulun önünde ok çıkar. Ne kadar çok çekersen o kadar sert gider; bırakınca pul okun yönünde fırlar.',
     'Pul topa ya da diğer pullara çarpar; topu rakibin kalesine sokan gol atar.',
     'Herkes sırayla tek vuruş yapar. Gol olunca herkes yerine döner, golü yiyen başlar.',
     '3 gol atan kazanır. 40 vuruş bitince çok gol atan kazanır; eşitse berabere.',
