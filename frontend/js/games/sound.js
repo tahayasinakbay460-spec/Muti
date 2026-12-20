@@ -22,6 +22,7 @@ const inDir = (dir, names) => names.map((n) => `${dir}/${n}`);
 //   ui/          Kenney "Interface Sounds" (kelime oyunu: harf seçme, doğru, yanlış)
 //   billiards/   Kenney "Impact Sounds" (seramik vuruş = top çarpması, yumuşak = bant, ağır ahşap = cep)
 //   connect4     ludo/ plastik fiş sesleri (pul düşmesi) + ui/ bitiş sesi; yeni dosya yok
+//   soccer       ludo/ yumruk (topa vuruş), backgammon/ ahşap (pul-pul), billiards/ bant ve direk; yeni dosya yok
 // Hepsi CC0; lisans metinleri klasörlerinde.
 const GROUPS = {
   backgammon: {
@@ -62,6 +63,12 @@ const GROUPS = {
     pocket: inDir('billiards', ['impactWood_heavy_001.ogg', 'impactWood_heavy_003.ogg']),
     cue: inDir('billiards', ['impactWood_light_002.ogg', 'impactWood_light_004.ogg']),
   },
+};
+GROUPS.soccer = {
+  kick: GROUPS.ludo.capture,
+  clack: GROUPS.backgammon.place,
+  wall: GROUPS.billiards.cushion,
+  post: GROUPS.billiards.clack,
 };
 const wanted = new Set(['backgammon']);     // tavla eskiden beri unlock() ile yükler
 
@@ -307,6 +314,21 @@ export const wordSounds = {
   bad: () => playSound('ui:bad', { volume: 0.6, fallback: () => tone(220, { type: 'square', gain: 0.08, slide: 0.8 }) }),
   rival: () => playSound('ui:rival', { volume: 0.6, fallback: () => tone(440, { slide: 1.5 }) }),
   shuffle: () => playSound('ui:shuffle', { volume: 0.6, fallback: () => tone(600, { slide: 0.7, length: 0.1 }) }),
+};
+
+// Parmak Futbolu: topa vuruş tok ve derin, pul pula ahşap tıkırtısı, direk tiz, ağ yumuşak bir hışırtı
+export const soccerSounds = {
+  flick: (power = 1) => playSound('soccer:clack', { volume: 0.15 + power * 0.25, rate: 0.8,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 1400, q: 1, gain: 0.2, length: 0.03 }) }),
+  kick: (power = 1) => playSound('soccer:kick', { volume: 0.25 + power * 0.75, rate: 1.25 - power * 0.25,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 500, q: 0.8, gain: 0.3 + power * 0.5, length: 0.07, thump: 120 }) }),
+  clack: (power = 1) => playSound('soccer:clack', { volume: 0.2 + power * 0.8, rate: 1 + power * 0.15,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 1800, q: 1.4, gain: 0.2 + power * 0.4, length: 0.04, thump: 180 }) }),
+  wall: (power = 1) => playSound('soccer:wall', { volume: 0.15 + power * 0.6,
+    fallback: (d) => click(ctx.currentTime + d, { freq: 500, q: 0.8, gain: 0.15 + power * 0.3, length: 0.06, thump: 120 }) }),
+  post: (power = 1) => playSound('soccer:post', { volume: 0.5 + power * 0.5, rate: 0.8,
+    fallback: (d) => tone(900, { at: d, length: 0.25, gain: 0.2 }) }),
+  net: (power = 1) => { if (ready()) click(ctx.currentTime, { freq: 2600, q: 0.4, gain: 0.15 + power * 0.2, length: 0.28 }); },
 };
 
 // Bilardo: şiddet 0..1 (hızlı çarpışma daha yüksek ve daha parlak)

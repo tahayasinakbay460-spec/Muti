@@ -9,7 +9,9 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
-**2026-12-17 — Parmak Futbolu: sapan oku geri geldi, pullar ve top büyüdü, saha tam ekran (commit'lenmedi).** Kullanıcı: "oklu yapalım, oku alacak, gerecek, atacak; hissiyatı iyi olsun; topların boyutu artsın, masa tüm ekranı kaplasın; fizik güzel dursun". Yapılan: pula dokun → geri çek → pulun önünde ok (uzunluğu ve rengi güce göre turkuaz → sarı → kırmızı), pulun çevresinde güç halkası, parmağa uzanan lastik çizgi, ileriye kısa kesik yol çizgisi; tam güçte telefon bir kez titrer; pulun üstüne geri bırakmak vazgeçmek. Rakip nişanımı altın ok olarak görür. Saha 1000×1560 → 1000×1700 (telefonda boydan boya), pul yarıçapı 54 → 68, top 31 → 40, kale ağzı 320 → 380, en yüksek hız 3600; diziliş yeni ölçüye göre. Üst tabela küçüldü, durum yazısı sahanın altında hap. Doğrulama: futbol + maç testleri (19), 61 frontend, 3 futbol tarayıcı testi, ekran görüntüleri; 20 bot maçında 87 gol, 13 kendi kalesine, ortalama vuruş 1,8 sn. **Sırada:** kullanıcının telefonda denemesi; sonra animasyonlar.
+**2026-12-20 — Parmak Futbolu: kale büyüdü, vuruş hissi ve fizik yenilendi (commit'lenmedi).** Kullanıcı: "kale çok küçük, hissiyatı iyi değil, topa vuruyoruz ama gerçekçi değil; düzelt, sonra animasyonlara geçelim". Yapılan: kale 380 → 520 ve derin ağ (top ağa girip söner, ağ esner), sabit sürtünme ağırlıklı fizik, gerçekten yuvarlanan top, vuruşta tok ses + halka + kısa sarsıntı + titreşim, nişanda değme yeri ve topun çıkış yönü. Doğrulama: 288 backend + 61 frontend + 3 futbol tarayıcı testi, ekran görüntüleri; gerçek telefonda denenmedi, diğer oyunların tarayıcı testleri koşulmadı. **Sırada:** kullanıcının telefonda denemesi, sonra animasyonlar (kapsamı konuşulacak).
+
+**2026-12-17 — Parmak Futbolu: sapan oku geri geldi, pullar ve top büyüdü, saha tam ekran (commit `129b0d9`).** Kullanıcı: "oklu yapalım, oku alacak, gerecek, atacak; hissiyatı iyi olsun; topların boyutu artsın, masa tüm ekranı kaplasın; fizik güzel dursun". Yapılan: pula dokun → geri çek → pulun önünde ok (uzunluğu ve rengi güce göre turkuaz → sarı → kırmızı), pulun çevresinde güç halkası, parmağa uzanan lastik çizgi, ileriye kısa kesik yol çizgisi; tam güçte telefon bir kez titrer; pulun üstüne geri bırakmak vazgeçmek. Rakip nişanımı altın ok olarak görür. Saha 1000×1560 → 1000×1700 (telefonda boydan boya), pul yarıçapı 54 → 68, top 31 → 40, kale ağzı 320 → 380, en yüksek hız 3600; diziliş yeni ölçüye göre. Üst tabela küçüldü, durum yazısı sahanın altında hap. Doğrulama: futbol + maç testleri (19), 61 frontend, 3 futbol tarayıcı testi, ekran görüntüleri; 20 bot maçında 87 gol, 13 kendi kalesine, ortalama vuruş 1,8 sn. **Sırada:** kullanıcının telefonda denemesi; sonra animasyonlar.
 
 **2026-12-16 (5) — CANLIDA (commit `f309945`) Parmak Futbolu: ok ve geri çekme kalktı, sürükle-kaydır geldi.** Kullanıcı: "ok istemiyorum, sürükleyerek gidecek, kayacak". Yapılan: pula dokunup gideceği yöne parmağı kaydırıp bırakınca pul o yöne kayar; güç parmağın son 90 ms'deki hızından (sunucunun güç eğrisinin tersiyle) ya da yavaş sürüklendiyse mesafeden; sürüklerken pul parmağın peşinden biraz kayar, arkasında solan iz; yerinde dokunup bırakmak vuruş değil. Rakibe yalnızca dokunulan pul altın halkayla görünür. Doğrulama: 3 futbol tarayıcı testi (yerinde dokunma vuruş saymıyor, kaydırma vuruyor), ekran görüntüleri. 4. kayıt canlıda (commit `224915c`).
 
@@ -239,6 +241,22 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 ---
 
 # Kayıtlar
+
+## 2026-12-20 — Parmak Futbolu: büyük kale, gerçekçi vuruş
+
+**Amaç:** Kullanıcı telefonda denedi: kale küçük, vuruş gerçekçi hissettirmiyor.
+
+**Ne yapıldı:**
+- Fizik (`soccer_physics.py`): saha 1000×1580, kale 520, ağ derinliği 100 (`GOAL_DEPTH`). Yavaşlama hıza orantılı ağırlıktan sabit sürtünme ağırlığına geçti (pul 900 + 0,45·hız, top 480 + 0,5·hız): eskisi suda gibi başta aniden yavaşlayıp sonda sürünüyordu. Hız 450-3900, güç eğrisi 1,15. Golden sonra `NET_SECONDS` (0,6 sn) daha oynatılır.
+- Bot: her planı tam isabet + iki yana sapmayla dener. 16 bot maçında 76 gol, 10'u kendi kalesine; ortalama vuruş 1,27 sn.
+- Ekran (`soccer.js`): top 3 boyutlu desenle yuvarlanır, arkasında iz; çarpma halkası, sert vuruşta sarsıntı (hareketi azalt ayarında kapalı), titreşim; ağ şişip sallanır; pul nişanda geri gerilir, bırakınca öne fırlar; değme yeri halkası + topun çıkış çizgisi. Saha bir kez çizilip kopyalanır (her karede yeniden çizilmez). Skor artık top ağa girince değişir (önceden golü önceden söylüyordu). Durum yazısı sahanın üstüne alındı.
+- Ses (`sound.js` `soccerSounds`): mevcut CC0 kayıtlar, yeni dosya yok.
+
+**Doğrulama:** 288 backend + 61 frontend + 3 futbol tarayıcı testi, ruff temiz; ekran görüntülerine bakıldı.
+
+**Açık kalanlar:** gerçek telefonda his ve ses denenmedi; commit / push / canlı kullanıcı onayı bekliyor.
+
+---
 
 ## 2026-12-16 (3) — Parmak Futbolu (hızlı oyun) ve Çiz Tahmin Et (oda içi)
 

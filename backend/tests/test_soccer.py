@@ -9,7 +9,7 @@ import pytest
 
 from app.games import ENGINES, InvalidMove
 from app.games.soccer import GOALS_TO_WIN, MAX_TURNS, kickoff
-from app.games.soccer_physics import BALL, GOAL_L, GOAL_R, H, RB, RP, W, simulate
+from app.games.soccer_physics import BALL, GOAL_DEPTH, GOAL_L, GOAL_R, H, RB, RP, W, simulate
 from tests.test_api import new_guest, receive_until
 from tests.test_play import token_of, wait_until_registered
 
@@ -27,14 +27,26 @@ def test_straight_shot_scores_in_the_top_goal():
     bodies[0] = [W / 2, H / 2 + 200]               # topun tam arkasında, yukarı vuracak
     sim = simulate(bodies, 0, 5200, -math.pi / 2)
     assert sim["goal"] == "top" and sim["touched"]
-    assert any(e[1] == "kick" for e in sim["events"]) and sim["events"][-1][1] == "goal"
+    assert any(e[1] == "kick" for e in sim["events"]) and any(e[1] == "goal" for e in sim["events"])
     assert len(sim["frames"]) == len(sim["times"]) and sim["times"] == sorted(sim["times"])
+
+
+def test_ball_settles_inside_the_net_after_a_goal():
+    bodies = clear_field()
+    bodies[0] = [W / 2, H / 2 + 200]
+    sim = simulate(bodies, 0, 3900, -math.pi / 2)
+    assert sim["goal"] == "top"
+    goal_frame = next(e[0] for e in sim["events"] if e[1] == "goal")
+    assert len(sim["frames"]) > goal_frame + 5                  # gol anında donmaz, ağa giriş oynatılır
+    for frame in sim["frames"][goal_frame:]:
+        x, y = frame[BALL * 2], frame[BALL * 2 + 1]
+        assert GOAL_L + RB <= x <= GOAL_R - RB and -(GOAL_DEPTH - RB) <= y <= -RB
 
 
 def test_wide_shot_bounces_off_the_wall_and_no_goal():
     bodies = clear_field()
-    bodies[0] = [280, H / 2 + 200]
-    bodies[BALL] = [280, H / 2]
+    bodies[0] = [189, H / 2 + 200]
+    bodies[BALL] = [189, H / 2]
     sim = simulate(bodies, 0, 5200, -math.pi / 2)
     assert sim["goal"] is None
     assert any(e[1] == "wall" for e in sim["events"])

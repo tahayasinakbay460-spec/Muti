@@ -21,7 +21,7 @@ import random
 
 from app.games.base import GameEngine, InvalidMove, Outcome
 from app.games.soccer_physics import (
-    BALL, GOAL_L, GOAL_R, GOAL_W, H, RB, RP, W, shot_speed, simulate,
+    BALL, GOAL_DEPTH, GOAL_L, GOAL_R, GOAL_W, H, RB, RP, W, shot_speed, simulate,
 )
 
 GOALS_TO_WIN = 3
@@ -142,7 +142,7 @@ class Soccer(GameEngine):
         plans = []
         for k in range(5):
             px, py = bodies[seat * 5 + k]
-            for gx in (W / 2, GOAL_L + 60, GOAL_R - 60):
+            for gx in (W / 2, GOAL_L + 90, GOAL_R - 90):
                 ux, uy = gx - ball[0], attack_y - ball[1]
                 d = math.hypot(ux, uy) or 1.0
                 ux, uy = ux / d, uy / d
@@ -170,11 +170,11 @@ class Soccer(GameEngine):
         tries = [(k, angle, p) for _, k, angle, _ in plans[:3] for p in (0.6, 0.8, 1.0)]
         spread = max(noise, math.radians(1.5))
         for k, angle, power in [*tries, defend[1:]]:
-            # Elin titremesi hesaba katılır: biraz sağa ve sola sapan iki vuruşun KÖTÜ olanı plana puan olur
+            # Elin titremesi hesaba katılır: tam isabet ile sağa ve sola sapan vuruşların EN KÖTÜSÜ plana puan olur
             # (yoksa bot ufak sapmayla kendi kalesine giden riskli vuruşları seçiyordu)
             score = math.inf
-            for side in (-1, 1):
-                sim = simulate([list(b) for b in bodies], seat * 5 + k, shot_speed(power), angle + side * spread * 0.8,
+            for side in (-1.6, 0, 1.6):
+                sim = simulate([list(b) for b in bodies], seat * 5 + k, shot_speed(power), angle + side * spread,
                                record=False, max_seconds=5)
                 bx, by = sim["bodies"][BALL]
                 mine = (sim["goal"] == "top") == (seat == 0)
@@ -188,7 +188,7 @@ class Soccer(GameEngine):
 
     def view(self, state: dict, seat: int | None) -> dict:
         view = dict(state)
-        view["field"] = {"w": W, "h": H, "rp": RP, "rb": RB, "goal_w": GOAL_W}
+        view["field"] = {"w": W, "h": H, "rp": RP, "rb": RB, "goal_w": GOAL_W, "goal_depth": GOAL_DEPTH}
         view["goals_to_win"] = GOALS_TO_WIN
         view["max_turns"] = MAX_TURNS
         return view

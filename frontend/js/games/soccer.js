@@ -7,11 +7,10 @@
 // Vuruş (sapan): kendi pulunu parmakla tut, geriye çek; pulun önünde ok çıkar (yönü + gücü), bırakınca gider.
 // Parmağı pulun üstüne geri getirip bırakmak vazgeçmektir.
 import { esc, avatarImg, icon } from '../ui.js';
-import { billiardSounds, playSound, playTick, playTurn, useSounds, unlock } from './sound.js';
+import { playSound, playTick, playTurn, soccerSounds, useSounds, unlock } from './sound.js';
 import { BUBBLE_MS, LOW_SECONDS, bottomBar, clockHtml, cornerTop, kitClick, paintClocks, setHtml } from './table-kit.js';
 
 const BALL = 10;
-const GOAL_DEPTH = 60;          // kalenin çizgiden dışarı taşan derinliği (çizim)
 const FRAME = 22;               // sahanın çevresindeki çerçeve (saha birimi)
 // Sapan: çekiş uzunluğu → güç (0-1). Pulun yarıçapının PULL_CANCEL katından az çekiş = vazgeç;
 // PULL_MAX katı (en az PULL_MIN_PX piksel) = tam güç. Güç eğrisi sunucuda (soccer_physics.shot_speed).
@@ -19,6 +18,9 @@ const PULL_CANCEL = 0.5;
 const PULL_MAX = 4.2;
 const PULL_MIN_PX = 120;
 const GOAL_SHOW_MS = 1900;
+const LAUNCH_MS = 70;           // bırakınca pulun geri çekildiği yerden öne fırlaması
+const TRAIL_MS = 170;           // topun arkasındaki izin ömrü
+const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 let ctx = null;
 let rootEl = null;
@@ -27,7 +29,7 @@ let g = null;                    // canvas 2D çizim bağlamı
 let match = null;
 let matchId = null;
 let bodies = null;               // ekranda çizilen yerler (oynatma sırasında karelerden)
-let field = { w: 1000, h: 1700, rp: 68, rb: 40, goal_w: 380 };
+let field = { w: 1000, h: 1580, rp: 68, rb: 40, goal_w: 520, goal_depth: 100 };
 let view = { scale: 1, ox: 0, oy: 0, dpr: 1, cw: 0, ch: 0 };
 let flip = false;
 let seenShot = null;
@@ -39,7 +41,12 @@ let maxBuzzed = false;
 let rivalAim = null;             // { body?, cue, angle, power, until }
 let sent = false;
 let raf = 0;
-let ballSpin = 0;
+let pitch = null;                // durağan saha: bir kez çizilir, her karede kopyalanır (telefonda akıcılık)
+let launch = null;               // { body, dx, dy, start } bırakılan pulun öne fırlaması
+let trail = [];                  // topun son yerleri { x, y, at } (saha birimi)
+let sparks = [];                 // çarpma halkaları { x, y, at, power, kick }
+let shake = null;                // { at, power } sert vuruşta kısa sarsıntı
+let netHit = null;               // { top, x, at, power } ağın şişmesi (ekrandaki üst/alt kale)
 let lastAimSent = 0;
 let wasMyTurn = false;
 let lastTick = 0;
@@ -77,8 +84,22 @@ function fit() {
   canvas.style.width = `${cw}px`;
   canvas.style.height = `${ch}px`;
   // Saha ekranı boydan boya doldursun: yalnızca ince çerçeve kadar pay
-  const scale = Math.min(cw / (field.w + FRAME * 2), (ch - 4) / (field.h + GOAL_DEPTH * 2 + 8));
+  const scale = Math.min(cw / (field.w + FRAME * 2), (ch - 4) / (field.h + field.goal_depth * 2 + 8));
   view = { scale, dpr, cw, ch, ox: (cw - field.w * scale) / 2, oy: (ch - field.h * scale) / 2 };
+  paintPitch();
+}
+
+// Saha, çizgiler ve çerçeve hiç değişmez: ayrı bir tuvale bir kez çizilir
+function paintPitch() {
+  if (!canvas?.width || !canvas.height) return;
+  pitch = document.createElement('canvas');
+  pitch.width = canvas.width;
+  pitch.height = canvas.height;
+  const main = g;
+  g = pitch.getContext('2d');
+  g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  drawPitch(view.scale);
+  g = main;
 }
 
 // ── Çizim ────────────────────────────────────────────────────────────────────
@@ -86,14 +107,25 @@ function draw() {
   raf = requestAnimationFrame(draw);
   if (!g || !match || !bodies) return;
   step();
-  const { dpr, cw, ch, scale } = view;
+  const { dpr, cw, ch } = view;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, cw, ch);
-  drawPitch(scale);
+  g.save();
+  if (shake) {
+    const age = (performance.now() - shake.at) / 180;
+    if (age >= 1) shake = null;
+    else g.translate(Math.sin(age * 26) * shake.power * 4 * (1 - age), Math.cos(age * 21) * shake.power * 4 * (1 - age));
+  }
+  if (pitch) g.drawImage(pitch, 0, 0, cw, ch);
+  drawNets();
+  drawTrail();
   // Pullar, sonra top (top üstte görünsün)
   for (let i = 0; i < 10; i++) drawDisc(i);
   drawAims();
   drawBall();
+  drawPosts();
+  drawSparks();
+  g.restore();
   if (goalBanner) drawGoalBanner();
 }
 
@@ -102,7 +134,7 @@ function drawPitch(s) {
   const w = field.w * s;
   const h = field.h * s;
   const gw = field.goal_w * s;
-  const gd = GOAL_DEPTH * s;
+  const gd = field.goal_depth * s;
   // Çerçeve: lacivert gövde + ışıklı turkuaz şerit
   const frame = FRAME * s;
   g.save();
@@ -120,15 +152,6 @@ function drawPitch(s) {
     g.save();
     g.fillStyle = '#04141e';
     g.fillRect(gx, gy, gw, gd);
-    g.strokeStyle = 'rgba(220, 250, 255, 0.22)';
-    g.lineWidth = 1;
-    g.beginPath();
-    for (let k = 0; k <= gw; k += 9) { g.moveTo(gx + k, gy); g.lineTo(gx + k, gy + gd); }
-    for (let k = 0; k <= gd; k += 9) { g.moveTo(gx, gy + k); g.lineTo(gx + gw, gy + k); }
-    g.stroke();
-    g.strokeStyle = '#f4fbfc';
-    g.lineWidth = Math.max(2, 5 * s);
-    g.strokeRect(gx, gy, gw, gd);
     g.restore();
   }
   // Çim şeritleri
@@ -156,7 +179,7 @@ function drawPitch(s) {
   for (const top of [true, false]) {
     const dir = top ? 1 : -1;
     const ly = top ? y0 : y0 + h;
-    const bw = 620 * s; const bh = 230 * s; const sw = 360 * s; const sh = 90 * s;
+    const bw = 780 * s; const bh = 270 * s; const sw = 600 * s; const sh = 115 * s;
     g.strokeRect(x0 + (w - bw) / 2, top ? ly : ly - bh, bw, bh);
     g.strokeRect(x0 + (w - sw) / 2, top ? ly : ly - sh, sw, sh);
     g.beginPath();
@@ -177,7 +200,47 @@ function drawPitch(s) {
   roundRect(x0 - 5, y0 - 5, w + 10, h + 10, 8);
   g.stroke();
   g.restore();
-  // Direkler
+}
+
+// Ağlar: top girince arkaya doğru şişer, birkaç kez sallanıp durur
+function drawNets() {
+  const s = view.scale;
+  const gw = field.goal_w * s;
+  const gd = field.goal_depth * s;
+  const gx = view.ox + (field.w * s - gw) / 2;
+  const cell = gd / 5;
+  const cols = Math.round(gw / cell);
+  for (const top of [true, false]) {
+    const gy = top ? view.oy : view.oy + field.h * s;
+    const dir = top ? -1 : 1;
+    let amp = 0;
+    if (netHit && netHit.top === top) {
+      const age = (performance.now() - netHit.at) / 1000;
+      if (age > 1.2) netHit = null;
+      else amp = gd * (0.25 + 0.35 * netHit.power) * Math.exp(-age * 3.5) * Math.cos(age * 13);
+    }
+    const point = (c, r) => {
+      const x = gx + (gw * c) / cols;
+      const sag = amp ? amp * (r / 5) * Math.exp(-(((x - netHit.x) / (gd * 0.9)) ** 2)) : 0;
+      return [x, gy + dir * (cell * r + sag)];
+    };
+    g.strokeStyle = 'rgba(220, 250, 255, 0.3)';
+    g.lineWidth = 1;
+    g.beginPath();
+    for (let c = 0; c <= cols; c++) for (let r = 0; r <= 5; r++) g[r ? 'lineTo' : 'moveTo'](...point(c, r));
+    for (let r = 1; r <= 5; r++) for (let c = 0; c <= cols; c++) g[c ? 'lineTo' : 'moveTo'](...point(c, r));
+    g.stroke();
+    g.strokeStyle = '#f4fbfc';
+    g.lineWidth = Math.max(2, 6 * s);
+    g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(gx, gy); g.lineTo(gx, gy + dir * gd); g.lineTo(gx + gw, gy + dir * gd); g.lineTo(gx + gw, gy);
+    g.stroke();
+  }
+}
+
+function drawPosts() {
+  const s = view.scale;
   for (const [px, py] of [[(field.w - field.goal_w) / 2, 0], [(field.w + field.goal_w) / 2, 0], [(field.w - field.goal_w) / 2, field.h], [(field.w + field.goal_w) / 2, field.h]]) {
     const [sx, sy] = toScreen(px, py);
     g.fillStyle = '#ffffff';
@@ -201,7 +264,10 @@ const TEAM = {
 };
 
 function drawDisc(i) {
-  const [x, y] = toScreen(bodies[i][0], bodies[i][1]);
+  const [ox, oy] = discOffset(i);
+  const [bx, by] = toScreen(bodies[i][0], bodies[i][1]);
+  const x = bx + ox;
+  const y = by + oy;
   const r = field.rp * view.scale;
   const team = mine(i) ? TEAM.me : TEAM.rival;
   const selectable = myTurn() && !busy() && !sent && mine(i);
@@ -232,6 +298,22 @@ function drawDisc(i) {
   g.restore();
 }
 
+// Nişan alırken pul parmağa doğru biraz geri kayar (yay gerilir); bırakınca yerinden öne fırlar
+function discOffset(i) {
+  if (aim?.body === i) {
+    const pull = aimPull(aim);
+    if (!pull) return [0, 0];
+    const back = field.rp * view.scale * 0.5 * pull.power;
+    return [-Math.cos(pull.screenAngle) * back, -Math.sin(pull.screenAngle) * back];
+  }
+  if (launch?.body === i) {
+    const t = (performance.now() - launch.start) / LAUNCH_MS;
+    if (t < 1) return [launch.dx * (1 - t * t), launch.dy * (1 - t * t)];
+    launch = null;
+  }
+  return [0, 0];
+}
+
 function star(x, y, r) {
   g.beginPath();
   for (let k = 0; k < 10; k++) {
@@ -253,25 +335,119 @@ function drawBall() {
   body.addColorStop(0, '#ffffff'); body.addColorStop(0.7, '#e9eef1'); body.addColorStop(1, '#9fb0b8');
   g.fillStyle = body;
   g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-  // Siyah beşgenler: top yuvarlandıkça döner
   g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
+  // Dikişler: iki komşu beşgenin köşeleri arası
+  g.strokeStyle = 'rgba(40, 55, 64, 0.55)';
+  g.lineWidth = Math.max(0.8, r * 0.07);
+  g.beginPath();
+  for (const [a, b] of BALL_EDGES) {
+    const p = between(a, b);
+    const q = between(b, a);
+    if (p[2] < 0 || q[2] < 0) continue;
+    g.moveTo(x + p[0] * r, y + p[1] * r);
+    g.lineTo(x + q[0] * r, y + q[1] * r);
+  }
+  g.stroke();
+  // Siyah beşgenler: yalnızca topun bize bakan yüzündekiler
   g.fillStyle = '#1b2329';
-  pentagon(x, y, r * 0.36, ballSpin);
-  for (let k = 0; k < 5; k++) {
-    const a = ballSpin + (k * Math.PI * 2) / 5 - Math.PI / 2;
-    pentagon(x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95, r * 0.3, a);
+  ballPoints.forEach((v, i) => {
+    if (v[2] < -0.1) return;
+    g.beginPath();
+    for (const n of BALL_NEAR[i]) {
+      const p = between(i, n);
+      g.lineTo(x + p[0] * r, y + p[1] * r);
+    }
+    g.closePath();
+    g.fill();
+  });
+  // Işık sabit kalır, desen altında döner: küre hissini veren bu
+  const shade = g.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.1, x, y, r);
+  shade.addColorStop(0, 'rgba(255, 255, 255, 0.45)'); shade.addColorStop(0.45, 'rgba(255, 255, 255, 0)'); shade.addColorStop(1, 'rgba(0, 14, 24, 0.5)');
+  g.fillStyle = shade;
+  g.fillRect(x - r, y - r, r * 2, r * 2);
+  g.restore();
+}
+
+// Futbol topu = köşeleri kesilmiş yirmiyüzlü: 12 köşesinin her biri bir siyah beşgendir. Köşeler küre üstünde
+// tutulur ve top ilerledikçe gerçekten yuvarlanır (yol / yarıçap kadar döner).
+const PHI = (1 + Math.sqrt(5)) / 2;
+const unit = (v) => { const d = Math.hypot(...v); return v.map((k) => k / d); };
+let ballPoints = [-1, 1].flatMap((a) => [-PHI, PHI].flatMap((b) => [[0, a, b], [a, b, 0], [b, 0, a]]))
+  .map((v) => { const [x, y, z] = unit(v); return [x * 0.9 + z * 0.436, y, z * 0.9 - x * 0.436]; });
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+// Her köşenin beş komşusu, çevresinde dönüş sırasıyla
+const BALL_NEAR = ballPoints.map((v, i) => {
+  const near = ballPoints.map((_, n) => n).filter((n) => n !== i && dot(v, ballPoints[n]) > 0.4);
+  const ring = [near.shift()];
+  while (near.length) {
+    const last = ballPoints[ring[ring.length - 1]];
+    near.sort((a, b) => dot(last, ballPoints[b]) - dot(last, ballPoints[a]));
+    ring.push(near.shift());
+  }
+  return ring;
+});
+const BALL_EDGES = BALL_NEAR.flatMap((near, i) => near.filter((n) => n > i).map((n) => [i, n]));
+// a köşesinden b'ye üçte bir yol: beşgenin o yöndeki köşesi
+const between = (a, b) => unit(ballPoints[a].map((k, n) => k * 2 + ballPoints[b][n]));
+
+// Topu ekranda (dx, dy) piksel yuvarla: yola dik eksen çevresinde dönüş
+function rollBall(dx, dy) {
+  const d = Math.hypot(dx, dy);
+  if (d < 0.01) return;
+  const angle = d / (field.rb * view.scale);
+  const [ax, ay] = [-dy / d, dx / d];
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  ballPoints = ballPoints.map(([x, y, z]) => {
+    const k = (ax * x + ay * y) * (1 - c);
+    return unit([x * c + ay * z * s + ax * k, y * c - ax * z * s + ay * k, z * c + (ax * y - ay * x) * s]);
+  });
+}
+
+// Hızlı topun arkasında solan iz
+function drawTrail() {
+  const now = performance.now();
+  trail = trail.filter((p) => now - p.at < TRAIL_MS);
+  if (trail.length < 2) return;
+  const r = field.rb * view.scale;
+  g.save();
+  g.lineCap = 'butt';             // yuvarlak uç parçaların üst üste bindiği yerde boncuk gibi iz bırakıyor
+  for (let i = 1; i < trail.length; i++) {
+    const a = trail[i - 1];
+    const b = trail[i];
+    const speed = Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1, b.at - a.at);      // birim/ms
+    const life = 1 - (now - b.at) / TRAIL_MS;
+    const alpha = Math.min(0.3, Math.max(0, speed - 0.7) * 0.2) * life;
+    if (alpha <= 0.01) continue;
+    g.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+    g.lineWidth = r * 1.7 * life;
+    g.beginPath(); g.moveTo(...toScreen(a.x, a.y)); g.lineTo(...toScreen(b.x, b.y)); g.stroke();
   }
   g.restore();
 }
 
-function pentagon(x, y, r, rot) {
-  g.beginPath();
-  for (let k = 0; k < 5; k++) {
-    const a = rot + (k * Math.PI * 2) / 5 - Math.PI / 2;
-    g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+// Çarpma anı: dışa açılan halka, topa vuruşta kısa ışın çizgileri
+function drawSparks() {
+  const now = performance.now();
+  sparks = sparks.filter((p) => now - p.at < 260);
+  for (const p of sparks) {
+    const t = (now - p.at) / 260;
+    const [x, y] = toScreen(p.x, p.y);
+    const r = field.rb * view.scale * (0.5 + t * (1 + p.power * 1.6));
+    g.save();
+    g.strokeStyle = `rgba(255, 255, 255, ${(1 - t) * (0.3 + p.power * 0.6)})`;
+    g.lineWidth = 1 + (1 - t) * 3 * p.power;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
+    if (p.kick) {
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4 + 0.3;
+        g.moveTo(x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.2);
+        g.lineTo(x + Math.cos(a) * r * 1.6, y + Math.sin(a) * r * 1.6);
+      }
+    }
+    g.stroke();
+    g.restore();
   }
-  g.closePath();
-  g.fill();
 }
 
 // Gücün rengi: turkuaz → sarı → kırmızı
@@ -283,26 +459,70 @@ function powerColor(p, alpha = 1) {
   return `rgba(${a.map((v, n) => Math.round(v + (b[n] - v) * k)).join(', ')}, ${alpha})`;
 }
 
-// Ok: pulun kenarından vuruş yönüne, gücü kadar uzun. Arkasında kesik çizgiyle kısa bir yol tahmini.
+// Pul bu yönde ilk neye değer? Dönüş (ekran): { x, y, hit, nx, ny }; hit = değdiği cisim (null = kenar)
+function firstContact(body, angle) {
+  const r = field.rp * view.scale;
+  const [x, y] = toScreen(bodies[body][0], bodies[body][1]);
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  const s = view.scale;
+  const limits = [
+    ux > 0 ? (view.ox + field.w * s - r - x) / ux : ux < 0 ? (view.ox + r - x) / ux : Infinity,
+    uy > 0 ? (view.oy + field.h * s - r - y) / uy : uy < 0 ? (view.oy + r - y) / uy : Infinity,
+  ];
+  let dist = Math.max(0, Math.min(...limits));
+  let hit = null;
+  for (let i = 0; i < bodies.length; i++) {
+    if (i === body) continue;
+    const [bx, by] = toScreen(bodies[i][0], bodies[i][1]);
+    const along = (bx - x) * ux + (by - y) * uy;
+    const side = (bx - x) * uy - (by - y) * ux;
+    const reach = r + (i === BALL ? field.rb * s : r);
+    if (along <= 0 || Math.abs(side) >= reach) continue;
+    const d = Math.max(0, along - Math.sqrt(reach * reach - side * side));
+    if (d < dist) { dist = d; hit = i; }
+  }
+  const at = { x: x + ux * dist, y: y + uy * dist, hit, dist };
+  if (hit !== null) {
+    const [bx, by] = toScreen(bodies[hit][0], bodies[hit][1]);
+    const d = Math.hypot(bx - at.x, by - at.y) || 1;
+    Object.assign(at, { bx, by, nx: (bx - at.x) / d, ny: (by - at.y) / d });
+  }
+  return at;
+}
+
+// Nişan yardımı: pulun değeceği yer (boş halka) ve topa değiyorsa topun çıkış yönü
+function drawPrediction(body, angle) {
+  const r = field.rp * view.scale;
+  const [x, y] = toScreen(bodies[body][0], bodies[body][1]);
+  const c = firstContact(body, angle);
+  g.save();
+  g.strokeStyle = 'rgba(240, 255, 255, 0.4)';
+  g.lineWidth = 2;
+  g.lineCap = 'round';
+  g.setLineDash([4, 9]);
+  g.beginPath(); g.moveTo(x, y); g.lineTo(c.x, c.y); g.stroke();
+  g.setLineDash([]);
+  g.beginPath(); g.arc(c.x, c.y, r * 0.96, 0, Math.PI * 2); g.stroke();
+  if (c.hit === BALL) {
+    const from = field.rb * view.scale + 3;
+    g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    g.lineWidth = 3;
+    g.beginPath(); g.moveTo(c.bx + c.nx * from, c.by + c.ny * from); g.lineTo(c.bx + c.nx * (from + r * 2.2), c.by + c.ny * (from + r * 2.2)); g.stroke();
+  }
+  g.restore();
+}
+
+// Ok: pulun kenarından vuruş yönüne, gücü kadar uzun.
 function arrow(x, y, angle, power, rival) {
   const r = field.rp * view.scale;
   const ux = Math.cos(angle);
   const uy = Math.sin(angle);
   const start = r + 6;
-  const len = r * 0.7 + power * r * 3.6;
+  const len = r * 0.7 + power * r * 2.3;
   const tip = start + len;
   const color = rival ? 'rgba(255, 205, 80, 0.95)' : powerColor(power);
   g.save();
-  // Yol tahmini (yalnızca yön; çarpışma hesabı yok)
-  g.setLineDash([4, 9]);
-  g.lineCap = 'round';
-  g.strokeStyle = 'rgba(240, 255, 255, 0.28)';
-  g.lineWidth = 2;
-  g.beginPath();
-  g.moveTo(x + ux * tip, y + uy * tip);
-  g.lineTo(x + ux * (tip + r * 4), y + uy * (tip + r * 4));
-  g.stroke();
-  g.setLineDash([]);
   // Gövde: dipte ince, uca doğru kalınlaşan
   const w0 = r * 0.16;
   const w1 = r * (0.3 + power * 0.18);
@@ -353,7 +573,11 @@ function drawAims() {
     g.fillStyle = 'rgba(240, 255, 255, 0.5)';
     g.beginPath(); g.arc(aim.sx, aim.sy, 5, 0, Math.PI * 2); g.fill();
     g.restore();
-    if (pull) arrow(x, y, pull.screenAngle, pull.power, false);
+    if (pull) {
+      drawPrediction(aim.body, pull.screenAngle);
+      const [ox, oy] = discOffset(aim.body);
+      arrow(x + ox, y + oy, pull.screenAngle, pull.power, false);
+    }
   }
   if (rivalAim && rivalAim.until > Date.now() && !busy() && match.state.turn !== match.me) {
     // Rakibin nişanı: dokunduğu pulda altın ok (açı sunucu koordinatında gelir)
@@ -409,6 +633,8 @@ function startReplay(shot) {
   replay = { shot, start: performance.now(), nextEvent: 0 };
   bodies = shot.start.map((b) => [...b]);
   aim = null;
+  trail = [];
+  soccerSounds.flick(shot.power);
 }
 
 function step() {
@@ -427,15 +653,18 @@ function step() {
     for (let i = 0; i < 11; i++) {
       bodies[i] = [frame[i * 2] + (next[i * 2] - frame[i * 2]) * t, frame[i * 2 + 1] + (next[i * 2 + 1] - frame[i * 2 + 1]) * t];
     }
-    ballSpin += Math.hypot(bodies[BALL][0] - prevBall[0], bodies[BALL][1] - prevBall[1]) / (field.rb * 1.4);
+    const [ax, ay] = toScreen(prevBall[0], prevBall[1]);
+    const [zx, zy] = toScreen(bodies[BALL][0], bodies[BALL][1]);
+    rollBall(zx - ax, zy - ay);
+    trail.push({ x: bodies[BALL][0], y: bodies[BALL][1], at: now });
     while (replay.nextEvent < shot.events.length && shot.events[replay.nextEvent][0] <= k) {
-      sound(shot.events[replay.nextEvent]);
+      impact(shot.events[replay.nextEvent], shot);
       replay.nextEvent++;
     }
     if (elapsed >= times[times.length - 1]) {
       replay = null;
       if (shot.goal !== null && shot.goal !== undefined) {
-        goalBanner = { scorer: shot.goal, own: shot.own_goal, until: now + GOAL_SHOW_MS };
+        goalBanner ??= { scorer: shot.goal, own: shot.own_goal, until: now + GOAL_SHOW_MS };
       } else {
         bodies = match.state.bodies.map((b) => [...b]);
         afterSettled();
@@ -461,13 +690,32 @@ function afterSettled() {
   else if (myTurn()) playTurn();
 }
 
-function sound(e) {
-  const [, kind, , power] = e;
-  if (kind === 'kick') billiardSounds.clack(power);
-  else if (kind === 'clack') billiardSounds.clack(power * 0.7);
-  else if (kind === 'wall') billiardSounds.cushion(power);
-  else if (kind === 'post') billiardSounds.clack(1);
-  else if (kind === 'goal') playSound('ui:good', { volume: 0.9 });
+// Çarpma anı: ses + görüntü + titreşim aynı karede
+function impact([frame, kind, body, power], shot) {
+  const now = performance.now();
+  const x = shot.frames[frame][body * 2];
+  const y = shot.frames[frame][body * 2 + 1];
+  if (kind === 'kick') {
+    soccerSounds.kick(power);
+    sparks.push({ x, y, at: now, power, kick: true });
+    if (power > 0.45 && !calm) shake = { at: now, power };
+    if (shot.seat === match.me) navigator.vibrate?.(Math.round(8 + power * 22));
+  } else if (kind === 'clack') {
+    soccerSounds.clack(power);
+    if (power > 0.15) sparks.push({ x, y, at: now, power: power * 0.6 });
+  } else if (kind === 'wall') soccerSounds.wall(power);
+  else if (kind === 'post') {
+    soccerSounds.post(power);
+    sparks.push({ x, y, at: now, power: Math.max(0.5, power) });
+  } else if (kind === 'goal') {
+    const [sx, sy] = toScreen(x, y);
+    netHit = { top: sy < view.ch / 2, x: sx, at: now, power };
+    goalBanner = { scorer: shot.goal, own: shot.own_goal, until: now + GOAL_SHOW_MS };
+    paintLayer();
+    soccerSounds.net(power);
+    playSound('ui:good', { volume: 0.9, delay: 0.12 });
+    navigator.vibrate?.([30, 40, 60]);
+  }
 }
 
 // ── HTML katı ────────────────────────────────────────────────────────────────
@@ -497,12 +745,15 @@ function statusText() {
 function paintLayer() {
   if (!rootEl || !match) return;
   const s = match.state;
+  // Sunucu skoru vuruşla birlikte gönderir; top ağa girmeden gösterilirse golü önceden söyler
+  const pending = replay && !goalBanner ? replay.shot.goal : null;
+  const score = s.score.map((n, seat) => (seat === pending ? n - 1 : n));
   const top = rootEl.querySelector('[data-sc="top"]');
   setHtml(top, `
     ${cornerTop({ height: 52, left: `<button class="kit-btn" data-action="back" aria-label="Geri">${icon('chevron-left', 22)}</button>` })}
     <div class="sc-board">
       ${seatHtml(match.me)}
-      <div class="sc-score"><b class="is-me">${s.score[match.me]}</b><span>:</span><b class="is-rival">${s.score[1 - match.me]}</b>
+      <div class="sc-score"><b class="is-me">${score[match.me]}</b><span>:</span><b class="is-rival">${score[1 - match.me]}</b>
         <small>${s.goals_to_win} gol kazanır · ${Math.min(s.shot_no + 1, s.max_turns)}/${s.max_turns}</small></div>
       ${seatHtml(1 - match.me)}
     </div>`);
@@ -598,6 +849,8 @@ function onUp() {
     return;
   }
   sent = true;
+  const back = field.rp * view.scale * 0.5 * shot.power;
+  launch = { body: drag.body, dx: -Math.cos(shot.screenAngle) * back, dy: -Math.sin(shot.screenAngle) * back, start: performance.now() };
   ctx?.send({ piece: drag.body - match.me * 5, angle: normal(shot.angle), power: Math.round(shot.power * 1000) / 1000 });
 }
 
@@ -619,7 +872,9 @@ function afterRender(container, m) {
   if (fresh) {
     matchId = m.match_id;
     seenShot = m.state.shot?.no ?? 0;
-    replay = goalBanner = settle = aim = null;
+    replay = goalBanner = settle = aim = launch = shake = netHit = null;
+    trail = [];
+    sparks = [];
     bodies = m.state.bodies.map((b) => [...b]);
     fit();
   }
@@ -643,7 +898,7 @@ function afterRender(container, m) {
 
 function attach(root, options) {
   ctx = options;
-  useSounds('billiards');
+  useSounds('soccer');
   useSounds('ui');
   rootEl = document.createElement('div');
   rootEl.className = 'sc-table';
@@ -663,14 +918,15 @@ function attach(root, options) {
   observer = new ResizeObserver(fit);
   observer.observe(rootEl.querySelector('.sc-pitch'));
   tickTimer = setInterval(paintClock, 100);
+  document.fonts?.ready.then(paintPitch);       // sahadaki yazı doğru yazı tipiyle çizilsin
   raf = requestAnimationFrame(draw);
   return () => {
     cancelAnimationFrame(raf);
     clearInterval(tickTimer);
     observer?.disconnect();
     rootEl?.remove();
-    rootEl = canvas = g = ctx = match = matchId = bodies = null;
-    replay = goalBanner = settle = aim = rivalAim = null;
+    rootEl = canvas = g = ctx = match = matchId = bodies = pitch = null;
+    replay = goalBanner = settle = aim = rivalAim = launch = shake = netHit = null;
     seenShot = null;
     sent = false;
     wasMyTurn = false;

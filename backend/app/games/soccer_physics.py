@@ -4,42 +4,45 @@ Parmak Futbolu fiziği (saf Python, sunucuda). Bir vuruşu baştan sona hesaplar
 NEDEN SUNUCUDA? Bilardodaki gibi: iki ekranda pulların ve topun AYNI yere gitmesi gerekir, hileci istemci
 "gol oldu" diyemesin. Sunucu hesaplar, kareleri iki ekrana gönderir; ekranlar yalnızca oynatır.
 
-SAHA: dik, 1000 × 1700 birim (telefon ekranını boydan boya doldursun diye uzun) (yaklaşık mm). Sol üst köşe (0, 0), x sağa, y aşağı. Kaleler üst ve alt kenarın
+SAHA: dik, 1000 × 1580 birim (telefon ekranını boydan boya doldursun diye uzun) (yaklaşık mm). Sol üst köşe (0, 0), x sağa, y aşağı. Kaleler üst ve alt kenarın
 ortasında, ağız genişliği GOAL_W. Alt kale 0. oyuncunun (o yukarı hücum eder), üst kale 1. oyuncunun.
 
 CİSİMLER: 0-4 birinci oyuncunun pulları, 5-9 ikincininki, 10 top. Pullar ağır ve büyük, top hafif ve küçük:
-pul topa çarpınca top hızlı fırlar. Sürtünme hem sabit hem hıza bağlı: hızlı cisim çabuk yavaşlar, yavaş olan
-kısa süre sürünür ve durur. Dönüş/falso yok: masa üstünde kayan pul gibi.
+pul topa çarpınca top hızlı fırlar. Yavaşlamanın büyük kısmı SABİT sürtünmedir (gerçek masadaki gibi): cisim hızını
+korur, sonra net durur; az bir kısmı hıza bağlıdır (hava direnci gibi). Dönüş/falso yok: masa üstünde kayan pul gibi.
 
-GOL: topun TAMAMI çizgiyi geçince (merkezi çizginin RB kadar ötesinde). Pullar kaleye giremez: onlar için
+GOL: topun TAMAMI çizgiyi geçince (merkezi çizginin RB kadar ötesinde). Top orada donmaz: ağa girip NET_SECONDS
+boyunca ağda söner, diğer pullar da bu sırada kaymaya devam eder. Pullar kaleye giremez: onlar için
 kale ağzı da duvardır. Kale direkleri küçük sabit dairelerdir, hem topa hem pullara çarpar.
 """
 import math
 
-W, H = 1000.0, 1700.0
+W, H = 1000.0, 1580.0
 RP = 68.0                  # pul yarıçapı (2026-12-17: büyütüldü, parmakla rahat tutulsun)
 RB = 40.0                  # top yarıçapı
 MP, MB = 2.2, 1.0          # kütleler
-GOAL_W = 380.0             # kale ağzı (büyük topla gol atılabilsin)
+GOAL_W = 520.0             # kale ağzı (2026-12-20: 380 küçük geliyordu)
+GOAL_DEPTH = 100.0         # ağın derinliği: top içine tamamen sığar
+NET_SECONDS = 0.6          # golden sonra topun ağda sönmesi için oynatılan süre
 GOAL_L, GOAL_R = (W - GOAL_W) / 2, (W + GOAL_W) / 2
 POST_R = 9.0
 POSTS = [(GOAL_L, 0.0), (GOAL_R, 0.0), (GOAL_L, H), (GOAL_R, H)]
 FPS = 30
 MAX_SECONDS = 10.0
-MIN_SPEED, MAX_SPEED = 300.0, 3600.0     # vuruş gücü 0 → 1
-POWER_CURVE = 1.5          # güç eğrisi: az çekişte ince ayar, sona doğru sertleşir
+MIN_SPEED, MAX_SPEED = 450.0, 3900.0     # vuruş gücü 0 → 1
+POWER_CURVE = 1.15         # güç eğrisi: gidilen yol zaten hızın karesiyle artar, eğri hafif yeter
 
-# Yavaşlama: sabit kısım (sürtünme) + hıza orantılı kısım. Hızlı cisim yumuşakça yavaşlar, sonunda süzülerek
-# durur (2026-12-16: eski ayar her şeyi 2 saniyede bitiriyordu, "fizik berbat" geri bildirimi).
-FRICTION = 150.0           # pul: sabit yavaşlama (birim/sn²)
-DRAG = 1.2                 # pul: hıza orantılı yavaşlama (1/sn)
-BALL_FRICTION = 110.0      # top daha hafif, daha uzun yuvarlanır
-BALL_DRAG = 0.95
+# Yavaşlama: sabit kısım (sürtünme) + hıza orantılı kısım. Sabit kısım baskın olmalı: hıza orantılı kısım baskınken
+# cisimler suda gibi başta aniden yavaşlıyor, sonda uzun uzun sürünüyordu (2026-12-20, "gerçekçi değil").
+FRICTION = 900.0           # pul: sabit yavaşlama (birim/sn²)
+DRAG = 0.45                # pul: hıza orantılı yavaşlama (1/sn)
+BALL_FRICTION = 480.0      # top yuvarlanır: daha uzun gider
+BALL_DRAG = 0.5
 STOP = 10.0                # bunun altındaki hız = durdu
 E_DISC = 0.8               # pul-pul çarpışması (bilye gibi sekmesin)
-E_BALL = 0.9               # pul-top çarpışması (top canlı fırlasın)
+E_BALL = 0.95              # pul-top çarpışması (top canlı fırlasın)
 E_WALL = 0.6               # pul kenara çarpınca
-E_WALL_BALL = 0.75         # top kenara çarpınca
+E_WALL_BALL = 0.72         # top kenara çarpınca
 BALL = 10
 
 
@@ -71,6 +74,7 @@ def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool 
     times: list[int] = []
     events: list[list] = []
     goal = None
+    goal_until = 0.0
     touched = False             # top bu vuruşta hareket etti mi
     t = 0.0
     next_frame = 0.0
@@ -100,7 +104,7 @@ def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool 
         if -vn > 60:
             event("wall", i, -vn / 2200)
 
-    while t < max_seconds and goal is None:
+    while t < max_seconds and (goal is None or t < goal_until):
         moving = [i for i in range(n) if vx[i] or vy[i]]
         if not moving:
             break
@@ -113,6 +117,8 @@ def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool 
         for i in moving:
             s = math.hypot(vx[i], vy[i])
             fr, dr = (BALL_FRICTION, BALL_DRAG) if i == BALL else (FRICTION, DRAG)
+            if i == BALL and goal:
+                fr, dr = 900.0, 7.0                    # ağ topu tutar
             ns = s - (fr + dr * s) * dt
             if ns <= STOP:
                 vx[i] = vy[i] = 0.0
@@ -163,6 +169,16 @@ def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool 
         for i in range(n):
             x, y = px[i], py[i]
             r = radius(i)
+            if i == BALL and goal:
+                # Ağın içinde: yanlar ve arka ağ topu yumuşakça durdurur, top sahaya geri dönmez
+                px[i] = min(max(x, GOAL_L + r), GOAL_R - r)
+                if px[i] != x:
+                    vx[i] *= -0.2
+                depth = GOAL_DEPTH - r
+                py[i] = min(max(y, -depth), -r) if goal == "top" else max(min(y, H + depth), H + r)
+                if py[i] != y:
+                    vy[i] = 0.0
+                continue
             if r < x < W - r and r < y < H - r:
                 continue                               # sahanın ortasında: bakacak bir şey yok
             for qx, qy in POSTS:
@@ -200,9 +216,9 @@ def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool 
                 elif py[i] > H + r:
                     goal = "bottom"
                 if goal:
-                    event("goal", i, 1.0)
-                    vx[i] = vy[i] = 0.0
-                    break
+                    event("goal", i, math.hypot(vx[i], vy[i]) / 2500)
+                    # Bot denemesinde (kayıtsız) ağdaki sönme hesaplanmaz
+                    goal_until = t + NET_SECONDS if record else t
                 continue
             if py[i] < r:
                 py[i] = r
