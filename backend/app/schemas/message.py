@@ -28,6 +28,13 @@ class MessageOut(BaseModel):
     call_status: Literal["ended", "missed", "declined"] | None = None
 
 
+class MessageSendResult(MessageOut):
+    """Gönderilen mesaj + ücreti (yalnızca gönderene döner; bkz. services/paid_message_service.py)."""
+    charged_coins: int = 0             # bu mesaj için kesilen coin
+    coin_balance: int | None = None    # kesinti olduysa yeni bakiye
+    free_messages_left: int = 0
+
+
 class ConversationSummary(BaseModel):
     """Mesajlar listesindeki tek satır."""
     id: int
@@ -35,6 +42,8 @@ class ConversationSummary(BaseModel):
     user: UserOut
     unread_count: int
     last_message: MessageOut | None
+    last_message_seen: bool = False   # son mesaj benden ve karşı taraf okudu
+    message_price: int = 0            # bana bir sonraki mesaj kaç coin (0 = ücretsiz)
 
 
 class ConversationDetail(BaseModel):
@@ -44,6 +53,12 @@ class ConversationDetail(BaseModel):
     user: UserOut
     unread_count: int
     messages: list[MessageOut]
+    # Görüldü: karşı taraf benim hangi mesajıma kadar okudu ve ne zaman (an bilinmiyorsa null).
+    peer_read_message_id: int | None = None
+    peer_read_at: datetime | None = None
+    # Yayıncıya ücretli mesaj; ücret yoksa ikisi de 0.
+    message_price: int = 0
+    free_messages_left: int = 0
 
 
 class ConversationOpenRequest(BaseModel):

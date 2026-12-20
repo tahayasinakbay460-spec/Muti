@@ -107,7 +107,9 @@ async def finalize(db: AsyncSession, event: Event) -> None:
         .execution_options(synchronize_session=False)
     )
     if claimed.rowcount != 1:
-        await db.rollback()   # başka bir istek bizden önce dağıttı
+        # Başka bir istek bizden önce dağıttı. rollback değil commit: rollback oturumdaki bütün etkinlikleri
+        # "bayat" sayar, listeyi çizen kod alanlarını okurken hata verirdi (değişen satır zaten yok).
+        await db.commit()
         return
     tiers = _tiers(event)
     items = await _items(db, [event])

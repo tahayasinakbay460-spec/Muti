@@ -69,6 +69,7 @@ class VipStatus(BaseModel):
     membership_price: int
     membership_days: int
     vanity_id: str | None = None
+    can_set_vanity_id: bool = False
     levels: list[VipLevelOut]
 
 

@@ -27,7 +27,7 @@ function hero(status) {
       <section class="vip-hero">
         <span class="vip-crest" style="--vip:${LEVEL_COLORS[0]}">VIP</span>
         <h2>${level ? `Üyeliğin bitti · seviyen VIP ${level}` : 'VIP ol, ayrıcalıkları aç'}</h2>
-        <p>${level ? 'Yenilersen kaldığın seviyeden devam edersin.' : 'Üyelikle VIP 1 başlarsın. Harcadıkça seviyen yükselir, yeni ayrıcalıklar açılır.'}</p>
+        <p>${level ? '30 gün coin yüklenmeyince üyelik biter. Yenilersen kaldığın seviyeden devam edersin.' : 'Üyelikle VIP 1 başlarsın. Harcadıkça seviyen yükselir, yeni ayrıcalıklar açılır.'}</p>
         <button class="btn btn-primary btn-block" data-action="buy"><span class="coin coin-sm"></span> ${formatCoins(status.membership_price)} · ${status.membership_days} gün</button>
       </section>`;
   }
@@ -35,10 +35,10 @@ function hero(status) {
     <section class="vip-hero is-member" style="--vip:${LEVEL_COLORS[status.level - 1]}">
       <span class="vip-crest">VIP ${status.level}</span>
       <h2>VIP ${status.level} üyesisin</h2>
-      <p>${status.expires_at ? `Üyelik ${daysLeft(status.expires_at)} gün sonra biter` : 'Süresiz üyelik'}</p>
+      <p>${status.expires_at ? `Üyelik ${daysLeft(status.expires_at)} gün sonra biter · coin yükledikçe yeniden ${status.membership_days} güne tamamlanır` : 'Süresiz üyelik'}</p>
       ${progress(status)}
       <div class="vip-actions">
-        ${status.daily_reward_available ? `<button class="btn btn-primary" data-action="daily">🎁 Günlük ${formatCoins(status.levels[status.level - 1].daily_coins)} coin</button>` : '<span class="muted">Bugünkü ödülünü aldın ✓</span>'}
+        ${status.daily_reward_available && status.levels[status.level - 1].daily_coins ? `<button class="btn btn-primary" data-action="daily">🎁 Günlük ${formatCoins(status.levels[status.level - 1].daily_coins)} coin</button>` : status.daily_reward_available ? '' : '<span class="muted">Bugünkü ödülünü aldın ✓</span>'}
         ${status.expires_at ? `<button class="btn btn-soft" data-action="buy">Uzat · ${formatCoins(status.membership_price)}</button>` : ''}
       </div>
     </section>`;
@@ -55,13 +55,13 @@ function ladder(status) {
           <small>${lv.points ? `${formatCoins(lv.points)} puan` : 'Üyelikle başlar'}</small>
           ${open ? '<i class="vip-level-state">✓</i>' : `<i class="vip-level-state">${icon('lock', 14)}</i>`}
         </header>
-        <ul>${lv.perks.map((p) => `<li>${esc(p)}</li>`).join('')}<li>Her gün ${formatCoins(lv.daily_coins)} coin</li></ul>
+        <ul>${lv.perks.map((p) => `<li>${esc(p)}</li>`).join('')}${lv.daily_coins ? `<li>Her gün ${formatCoins(lv.daily_coins)} coin</li>` : ''}</ul>
       </article>`;
   }).join('');
 }
 
 function vanityBlock(status) {
-  if (status.level < 7) return '';
+  if (!status.can_set_vanity_id) return '';
   return `
     <section class="section">
       <form class="vip-vanity" id="vanity-form">

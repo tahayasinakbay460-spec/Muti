@@ -105,7 +105,7 @@ export async function renderStore(root, { query }) {
         me = await api.getMe();
         await load();
       } catch (error) {
-        toast(error.code === 'insufficient_balance' ? 'Coin bakiyen yetersiz. Cüzdandan coin alabilirsin.' : error.message, 'error');
+        toast(error.code === 'insufficient_balance' ? 'Coin bakiyen yetersiz. Cüzdandan coin yükleyebilirsin.' : error.message, 'error');
         button.disabled = false;
       }
     });

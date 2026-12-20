@@ -1711,6 +1711,15 @@ small { font-size: 12px; color: var(--muted); }
 
 /* Alt yazma çubuğu: hepsi tek satırda (Anılar'daki .composer'dan ayrı sınıf; o sınıf ızgara düzenindedir) */
 .chat-composer { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--bg); }
+/* Yayıncıya mesaj ücreti: yazma alanının hemen üstünde ince şerit */
+.chat-price { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; font-size: 12.5px; color: #ffdf9c; background: rgba(255, 197, 61, 0.1); border-top: 1px solid var(--line); }
+.chat-price[hidden] { display: none; }
+.chat-price.is-empty { color: #ffb3bd; background: rgba(255, 79, 110, 0.12); }
+.chat-price a { font-weight: 800; color: var(--purple); }
+.chat-seen { align-self: flex-end; margin-top: -4px; font-size: 11px; color: var(--muted); }
+.ticks { margin-left: 5px; font-style: normal; letter-spacing: -3px; padding-right: 3px; opacity: 0.75; }
+.ticks.is-read { color: #8ff3ff; opacity: 1; }
+.conversation-body .ticks { margin-left: 0; }
 .chat-composer input { flex: 1; min-width: 0; height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); outline: none; font-size: 16px; }
 .chat-composer input:focus { border-color: var(--purple); }
 .chat-composer-btn { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); transition: transform 0.15s; }
@@ -1875,7 +1884,10 @@ small { font-size: 12px; color: var(--muted); }
 .photo-access-later { height: 40px; color: var(--muted); font-weight: 700; }
 
 /* ── Coin bayisi ─────────────────────────────────────────────────────────── */
-.dealer-badge { margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 10px; background: var(--grad); color: #fff; }
+.dealer-badge { flex: none; margin-left: 5px; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; line-height: 1.4; white-space: nowrap; background: linear-gradient(110deg, #ffe08a, #f2a92e); color: #3a2500; }
+.dealer-id-row { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; font-size: 13px; color: var(--muted); }
+.dealer-my-id { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--text); font-size: 12px; font-weight: 700; }
+.member-info .is-on { font-style: normal; color: #4be3a0; }
 .dealer-entry { display: flex; align-items: center; gap: 12px; margin: 12px var(--pad) 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
 .dealer-entry > span:first-child { font-size: 24px; }
 .dealer-entry > span:nth-child(2) { flex: 1; display: grid; }
@@ -3333,14 +3345,18 @@ html:has(.play-screen.is-portrait-own), html:has(.play-screen.is-portrait-own) b
 .pf-who h1 { display: flex; align-items: center; gap: 6px; max-width: 100%; font-family: var(--display); font-size: 20px; font-weight: 800; line-height: 1.3; }
 .pf-who h1 .uname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-who h1 .verified { display: inline-flex; color: var(--purple); }
-.pf-id { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; font-size: 13px; color: var(--muted); }
 .pf-bio { margin-top: 2px; font-size: 14px; line-height: 1.45; color: #e4eef2; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* VIP / seviye plakaları */
-.pf-plates { display: flex; flex-wrap: wrap; gap: 8px; }
-.pf-plate { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px 0 8px; border-radius: 10px; font-size: 13.5px; font-weight: 800; color: #c9f6fa; background: linear-gradient(110deg, #0d3640, #14616f); }
-.pf-plate img { width: 25px; height: 25px; }
+.pf-plates { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Yayıncı rozeti ile ID hep yan yana: satır dolarsa ikisi birlikte alta iner */
+.pf-plate-pair { display: inline-flex; gap: 6px; }
+.pf-plate { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px 0 6px; border-radius: 10px; font-size: 12.5px; white-space: nowrap; font-weight: 800; color: #c9f6fa; background: linear-gradient(110deg, #0d3640, #14616f); }
+.pf-plate img { width: 20px; height: 20px; }
 .pf-plate.is-vip { color: #ffdf9c; background: linear-gradient(110deg, #2c210c, #634a1a); }
+.pf-plate.is-dealer { padding-left: 9px; color: #3a2500; background: linear-gradient(110deg, #ffe08a, #f2a92e); }
+.pf-plate.pf-id { padding: 0 9px; font-variant-numeric: tabular-nums; color: var(--text); background: var(--panel-2); }
+.pf-plate.vanity-id { color: var(--gold); }
 .pf-plate.is-host { color: #ffd5e2; background: linear-gradient(110deg, #3d1428, #7a2a4d); }
 
 .pf-actions { display: flex; gap: 8px; }

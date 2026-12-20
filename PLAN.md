@@ -1,3 +1,56 @@
+# Plan: Etkinlikler → Coin satışı → Animasyonlar (2026-12-20, ONAY BEKLİYOR)
+
+**Sıra değişti (kullanıcı kararı):** önce ekonomi eksikleri (yapıldı, bkz. `GECMIS.md` 2026-12-20 (2)), animasyonlar en sona kaldı.
+
+Kullanıcı: "animasyonlar hiç hoşuma gitmiyor; sonra etkinlikler; hepsini çok güzelleştirmemiz gerekiyor; ardından coin paketleri, Apple Store'dan geçecek şekilde."
+
+## 1. Animasyonlar
+**Bugün:** 15 hediyeye LottieFiles'tan alınmış, birbirine uymayan düz (2D) çizimler. Her biri ayrı tarzda, çoğunda ses yok, ekranda ortada dönüp kayboluyor. Hediye panelinde emoji görünüyor.
+
+**Hedef:** hepsi aynı elden çıkmış, gerçek 3D, ışıklı, sesli.
+1. **Üretim:** kendi 3D sahnelerimiz (`tools/game-art` hattı, three.js). Her hediye kısa bir sahne: giriş → gösteri → çıkış. Telif derdi yok.
+2. **Biçim:** saydam video (renk + saydamlık yan yana tek MP4, WebGL ile birleştirilir). Canlı yayın uygulamalarının kullandığı yöntem; telefonda 3D hesap yapmaz, iPhone ve Android'de aynı görünür. Panelden yüklenebilen yeni biçim olur (Lottie ve SVGA da kalır). Tek ek araç: bilgisayara ffmpeg.
+3. **Üç kademe:** ucuz hediye (10-99) gönderenden alana uçan 3D ikon + kombo sayacı; orta (299-2.999) yarım ekran sahne; büyük (5.999+) tam ekran sahne, ses, ekran titremesi, odada duyuru şeridi.
+4. **Hediye paneli ikonları:** emoji yerine aynı 3D modellerin görselleri.
+5. **Giriş efektleri** (araba, roket, taç, ejderha) aynı hatla; mağazada gerçek önizleme.
+6. Ekran geçişleri ve küçük hareketler (kart, düğme, sekme, coin sayacı) ortak bir hareket diliyle.
+
+**Sıra:** önce 3 örnek (Gül, Spor Araba, Şato), kullanıcı beğenirse kalan 12 hediye ve giriş efektleri. Beğenmezse dışarıdan hazır 3D paket alınır; biçim ve oynatıcı yine işe yarar.
+
+## 2. Etkinlikler
+**Bugün:** sunucu tarafı iyi (5 tür, ödül, herkese açık hedef, otomatik dağıtım). Görünüm zayıf: emoji + düz liste.
+1. Etkinlik başına tema (renk, 3D afiş), canlı geri sayım, ilk üç için kürsü, "üsttekine X coin kaldı" satırı.
+2. Hedef: tek çubuk yerine basamaklı ödül yolu.
+3. Odada küçük etkinlik şeridi (sıram, kalan süre); bitince kazananlar ekranı.
+4. Panelde hazır şablonlar (Hafta sonu yarışı, Gül etkinliği, Yılbaşı...) ve afiş yükleme. İlk şablon: Yılbaşı.
+
+## 3. Coin satışı (App Store)
+**Bugün:** gerçek ödeme yok; canlıda paketler "Ücretsiz (beta)". Yalnızca web sitesi var, App Store'a girecek uygulama henüz yok.
+
+**Bizim yapacağımız:**
+1. Yeni coin ekranı: 3D coin yığınları, ilk alım bonusu, paket vurgusu. Fiyatı iPhone'da Apple verir (elle yazılan ₺ değil).
+2. `app/payments/` sözleşmesi: `apple`, `google`, `web`, `free` sağlayıcıları; `.env` ile seçilir. Her paketin mağaza ürün kimliği.
+3. Apple akışı: satın al → imzalı işlemi sunucuya gönder → sunucu doğrular → coin ekler. Aynı işlem numarası ikinci kez coin vermez. Apple'ın iade bildirimi gelince coin geri alınır. Hepsi `audit` kaydı ve testle.
+
+**Apple'ın kuralları (App Store Review Guidelines, 16 Ekim 2026 sürümü) ve bizde değişecekler:**
+| Kural | Bizde yapılacak |
+|---|---|
+| 3.1.1 dijital coin yalnızca Apple ödemesiyle | iPhone uygulamasında bayi listesi ve bayi paneli gizlenir |
+| 3.1.1 satın alınan coin'in süresi dolamaz | Süre koymuyoruz, böyle kalacak |
+| 3.1.1 rastgele ödülde olasılık, satın almadan önce gösterilir | Şanslı hediye, şans çarkı ve sandıkta oran tablosu |
+| 5.3.3 coin gerçek parayla oynanan kumarda kullanılamaz | Elması paraya çekme + şans oyunu aynı zincirde olmamalı; çekim açılmadan hukuki görüş |
+| 1.2 kullanıcı içeriği: filtre, şikâyet, engelleme, iletişim bilgisi | Şikâyet ve engelleme var; kelime/görsel filtresi ve iletişim bilgisi denetlenecek |
+| 1.2 rastgele/anonim sohbet uygulaması kaldırılabilir | Uygulama "rastgele eşleşme" diye tanıtılmayacak |
+| 4.2 paketlenmiş web sitesi kabul edilmez | Gerçek mobil uygulama gerekir |
+| 5.1.1(v) uygulama içinden hesap silme | Var |
+| 4.8 Google vb. ile giriş varsa gizlilik dostu ikinci seçenek | Eklersek Apple ile giriş de eklenecek |
+
+**Kullanıcının yapacağı:** Apple Developer hesabı, ücretli uygulama sözleşmesi + banka/vergi bilgisi, ürünlerin App Store Connect'te açılması. Derleme için Mac ya da bulut derleme.
+
+**Sınır:** Apple'ın onayı garanti edilemez; plan bilinen ret sebeplerini kapatır.
+
+---
+
 # Plan: Profil, Instagram havası (2026-12-14)
 
 Müşteri panel görünümünü beğenmedi. Profil sekmesi ve başkasının profili tek ekran, Instagram düzeni, turkuaz-siyah tema (yapıldı, canlıda; ayrıntı GECMIS.md). Kalan: telefonda bakılması.

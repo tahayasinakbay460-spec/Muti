@@ -139,3 +139,30 @@ def test_weekly_leaderboard_awards_once(client, monkeypatch):
     assert next(w for w in this_week if w["kind"] == "rich" and w["rank"] == 1)["user"]["id"] == rich_id
     items = client.get(f"{API}/users/{rich_id}/items", headers=rich).json()
     assert any(i["style"] == "frame-week-gold" for i in items)
+
+
+def test_two_people_open_a_just_ended_event_together(client):
+    """İkinci istek ödül dağıtmaz ama hata da vermez: elindeki etkinlikler okunabilir kalır."""
+    from datetime import timedelta
+
+    from sqlalchemy import delete
+
+    from app.core.database import SessionLocal, utcnow
+    from app.models import Event
+    from app.services import event_service
+
+    async def scenario():
+        async with SessionLocal() as first, SessionLocal() as second:
+            event = Event(title="Yarış", description="", metric="gift_sent", rewards=[],
+                          starts_at=utcnow() - timedelta(days=2), ends_at=utcnow() - timedelta(minutes=1))
+            first.add(event)
+            await first.commit()
+            same = await second.get(Event, event.id)
+            await event_service.finalize(first, event)
+            await event_service.finalize(second, same)
+            title = same.title
+            await second.execute(delete(Event).where(Event.id == event.id))
+            await second.commit()
+            return title
+
+    assert client.portal.call(scenario) == "Yarış"

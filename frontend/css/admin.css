@@ -111,6 +111,8 @@ textarea.input { height: 90px; padding: 10px 12px; resize: vertical; width: 100%
 .balances small { color: var(--muted); font-size: 11px; }
 .form-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .form-row .input { flex: 1; }
+.form-row .field { flex: 1; min-width: 180px; display: grid; gap: 6px; font-size: 12px; color: var(--muted); }
+.hint { margin-bottom: 12px; color: var(--muted); }
 
 /* Mesajlar: solda sohbet listesi, sağda konuşma */
 .inbox { display: grid; grid-template-columns: 340px 1fr; gap: 16px; height: calc(100vh - 120px); }

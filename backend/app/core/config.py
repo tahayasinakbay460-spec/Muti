@@ -153,6 +153,11 @@ class Settings(BaseSettings):
     voice_message_max_bytes: int = Field(default=1_000_000, ge=1000)
     # Fotoğraf: en büyük dosya (bayt). Uygulama yüklemeden önce küçültür; bu sınır kaba güvencedir.
     image_max_bytes: int = Field(default=5_000_000, ge=1000)
+    # Fotoğraf denetimi (çıplaklık/erotik; bkz. app/moderation). "local": kendi sunucumuzdaki model, "off": kapalı.
+    image_moderation: Literal["local", "off"] = "local"
+    # Uygunsuz olma olasılığı bunun üstündeyse yükleme reddedilir. Düşürmek daha çok yakalar ama normal
+    # fotoğrafları da reddetmeye başlar (denemede normal bir portre 0,72 aldı).
+    image_moderation_threshold: float = Field(default=0.9, gt=0, le=1)
     # Bir kişi bir saatte en fazla kaç fotoğraf yükleyebilir (diski doldurmaya çalışana karşı).
     image_uploads_per_hour: int = Field(default=60, ge=1)
     # Oda/yayın müziği (kullanıcının yüklediği şarkılar): dosya sınırı, saatlik yükleme ve kişi başı şarkı sayısı.

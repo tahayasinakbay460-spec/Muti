@@ -25,6 +25,10 @@ from app.schemas.store import StoreItemBrief
 from app.services import revenue_service, user_service
 
 
+# Yayıncının elmas kazandığı işlemler ("Gelir" sekmesindeki toplamlar)
+INCOME_TYPES = ("gift_received", "message_income", "call_income")
+
+
 async def change_balance(
     db: AsyncSession,
     *,
@@ -176,7 +180,7 @@ async def purchase(db: AsyncSession, user_id: int, package_id: int, idempotency_
     item = await db.get(StoreItem, package.item_id) if package.item_id else None
 
     # Döngüsel import olmasın diye burada: store_service de wallet_service'i kullanıyor.
-    from app.services import store_service
+    from app.services import store_service, vip_service
 
     try:
         balance = await change_balance(
@@ -186,6 +190,7 @@ async def purchase(db: AsyncSession, user_id: int, package_id: int, idempotency_
         )
         if item is not None:
             await store_service.grant_item(db, user_id, item, days=package.item_days)
+        await vip_service.extend_on_topup(db, user_id)
         await db.commit()
         audit("coins_purchased", package_id=package.id, coins=total, price_label=package.price_label)
     except IntegrityError:
@@ -247,11 +252,11 @@ async def exchange_diamonds(db: AsyncSession, user_id: int, diamonds: int, idemp
 
 async def income_summary(db: AsyncSession, user_id: int) -> IncomeSummary:
     """
-    Hediyelerden kazanılan elmasların özeti ve en çok destek olanlar.
+    Hediye, ücretli mesaj ve aramadan kazanılan elmasların özeti ve en çok destek olanlar.
     DEMO KISAYOLU: her istekte hareket defterinden toplanıyor; canlıda günlük özet tablosu
     ya da Redis sayaçları kullanılır.
     """
-    received = (Transaction.user_id == user_id) & (Transaction.type == "gift_received")
+    received = (Transaction.user_id == user_id) & Transaction.type.in_(INCOME_TYPES)
 
     now = utcnow()
     # "Bugün" kullanıcının saatine göre (DEMO: sabit Türkiye saati, bkz. config).

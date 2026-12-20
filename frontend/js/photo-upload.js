@@ -21,7 +21,7 @@ const KINDS = {
   moment: { maxSide: 1280, camera: 'environment', title: 'Fotoğraf ekle', hint: 'Anını bir fotoğrafla anlat' },
   room_cover: { maxSide: 1280, camera: 'environment', title: 'Oda kapağı', hint: 'Oda listesinde bu görünür' },
   // Odanın arka planı (VIP 4+; GIF VIP 6+). Dikey fotoğraf en iyi görünür.
-  room_background: { maxSide: 1280, camera: 'environment', title: 'Oda arka planı', hint: 'Dikey bir fotoğraf ya da GIF (VIP 6+)' },
+  room_background: { maxSide: 1280, camera: 'environment', title: 'Oda arka planı', hint: 'Dikey bir fotoğraf (yüksek VIP seviyesinde GIF de olur)' },
   // Sohbette alan yok (yalnızca 📷 tuşu): fotoğraf seçilip doğrudan mesaj olarak gönderilir
   chat: { maxSide: 1280, camera: 'environment', title: 'Fotoğraf gönder', hint: '' },
 };

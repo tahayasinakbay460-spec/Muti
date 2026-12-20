@@ -132,6 +132,12 @@ export function levelChip(level) {
   const tier = LEVEL_TIERS.find(([min]) => level >= min)[1];
   return `<span class="lv-chip ${tier}" title="Seviye ${level}">${level}</span>`;
 }
+// Resmi coin bayisi rozeti: sahte "bayi"lerden ayırmak için her yerde aynı (sunucu verir, kişi kendisi takamaz)
+export const dealerBadge = (user) => (user?.is_dealer ? '<span class="dealer-badge">🪙 Resmi bayi</span>' : '');
+
+// Gönderdiğim mesajın durumu: tek tik = iletildi, çift tik (turkuaz) = görüldü
+export const readTicks = (isRead) => `<i class="ticks ${isRead ? 'is-read' : ''}" title="${isRead ? 'Görüldü' : 'İletildi'}">${isRead ? '✓✓' : '✓'}</i>`;
+
 export function vipChip(level) {
   if (!level) return '';
   return `<span class="vip-chip vip-t${Math.min(level, 7)}" title="VIP ${level}">V${level}</span>`;

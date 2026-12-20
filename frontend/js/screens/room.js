@@ -7,7 +7,7 @@ import { mountRoomActivities } from './room-activities.js';
 import { createDrawGame } from './room-draw.js';
 import { openGiftSheet as openGiftPicker } from './gift-sheet.js';
 import { CATEGORY_LABELS } from '../config.js';
-import { esc, icon, avatarImg, framedAvatar, formatCoins, vipBadge, levelBadge, levelChip, vipChip, toast, openSheet, joinParts, goBack, userName } from '../ui.js';
+import { esc, icon, avatarImg, framedAvatar, formatCoins, vipBadge, levelBadge, levelChip, vipChip, dealerBadge, toast, openSheet, joinParts, goBack, userName } from '../ui.js';
 import { photoUploadField, uploadPhoto } from '../photo-upload.js';
 import { createMusicPlayer, openMusicSheet, onMusicChip } from '../music.js';
 import { openShareSheet } from '../share-sheet.js';
@@ -39,19 +39,19 @@ const CHAT_MUTE_OPTIONS = [
 
 // Oda ekranı ile app.js arasındaki bağlantı. Oda başka sayfaya geçince kapanmaz; gerçekten
 // çıkmak için exit çağrılır (app.js doldurur). getRoom arka plan düğmesine güncel odayı verir.
-// Hazır oda temaları (backend room_service.ROOM_THEMES ile aynı kimlikler). Hareketsizler VIP 2+, hareketliler VIP 3+.
-// Fotoğraf temaları herkese açık (vip: 0; Poly Haven CC0, assets/room-themes/CREDITS.md); teması olmayan oda Samanyolu'nu gösterir.
+// Hazır oda temaları (backend room_service.ROOM_THEMES ile aynı kimlikler). Kaçıncı VIP seviyesinde açıldıkları
+// panelden değişir (api.getVipPerks). Fotoğraf temaları herkese açık (perk yok; Poly Haven CC0, assets/room-themes/CREDITS.md); teması olmayan oda Samanyolu'nu gösterir.
 const ROOM_THEMES = [
-  { id: 'milkyway', name: 'Samanyolu', vip: 0, photo: true },
-  { id: 'sunset', name: 'Kızıl Gün Batımı', vip: 0, photo: true },
-  { id: 'dawn', name: 'Şafak', vip: 0, photo: true },
-  { id: 'sea', name: 'Deniz Kıyısı', vip: 0, photo: true },
-  { id: 'aurora', name: 'Kuzey Işıkları', vip: 2 },
-  { id: 'city', name: 'Gece Şehri', vip: 2 },
-  { id: 'beach', name: 'Gün Batımı Sahili', vip: 2 },
-  { id: 'galaxy', name: 'Galaksi', vip: 3, animated: true },
-  { id: 'neon', name: 'Neon Kulüp', vip: 3, animated: true },
-  { id: 'rain', name: 'Yağmurlu Gece', vip: 3, animated: true },
+  { id: 'milkyway', name: 'Samanyolu', perk: null, photo: true },
+  { id: 'sunset', name: 'Kızıl Gün Batımı', perk: null, photo: true },
+  { id: 'dawn', name: 'Şafak', perk: null, photo: true },
+  { id: 'sea', name: 'Deniz Kıyısı', perk: null, photo: true },
+  { id: 'aurora', name: 'Kuzey Işıkları', perk: 'room_theme_basic' },
+  { id: 'city', name: 'Gece Şehri', perk: 'room_theme_basic' },
+  { id: 'beach', name: 'Gün Batımı Sahili', perk: 'room_theme_basic' },
+  { id: 'galaxy', name: 'Galaksi', perk: 'room_theme_animated', animated: true },
+  { id: 'neon', name: 'Neon Kulüp', perk: 'room_theme_animated', animated: true },
+  { id: 'rain', name: 'Yağmurlu Gece', perk: 'room_theme_animated', animated: true },
 ];
 
 // Odanın arka planı: yüklenen görsel (VIP 4+) varsa o, yoksa seçilen tema, yoksa Samanyolu.
@@ -68,7 +68,10 @@ function backdropHtml(room) {
 export const roomSession = { exit: () => {}, getRoom: () => null };
 
 export async function renderRoom(root, { params }) {
-  let [room, me, gifts] = await Promise.all([api.getRoom(params[0]), api.getMe(), api.listGifts()]);
+  let [room, me, gifts, perkLevels] = await Promise.all([
+    api.getRoom(params[0]), api.getMe(), api.listGifts(), api.getVipPerks(),
+  ]);
+  const themeVip = (theme) => (theme.perk ? perkLevels[theme.perk] : 0);
   // Kameralı yayın odası bağlantısıyla gelindiyse tam ekran yayına geç
   if (room.kind === 'live') {
     location.replace(`#/live/${room.id}`);
@@ -440,8 +443,8 @@ export async function renderRoom(root, { params }) {
   }
 
   function onUserJoined({ user }) {
-    // VIP 3+: odaya girişte herkese duyurulur
-    if (user.vip_level >= 3) addSystemLine(`<span class="vip-join">👑 VIP ${user.vip_level} <b>${userName(user)}</b> odaya giriş yaptı!</span>`);
+    // Yeterli VIP seviyesindeki kişi odaya girişte herkese duyurulur
+    if (user.vip_level >= perkLevels.entry_announce) addSystemLine(`<span class="vip-join">👑 VIP ${user.vip_level} <b>${userName(user)}</b> odaya giriş yaptı!</span>`);
     else addSystemLine(`<b>${esc(user.display_name)}</b> odaya katıldı 👋`);
     const effect = user.entry_effect;
     if (!effect) return;
@@ -652,7 +655,7 @@ export async function renderRoom(root, { params }) {
       <div class="user-sheet">
         ${avatarImg(user, 'avatar-xl')}
         <h2>${esc(user.display_name)}</h2>
-        <div class="profile-badges">${ROLE_LABELS[role] ? `<span class="badge badge-role">${ROLE_LABELS[role]}</span>` : ''}${vipBadge(user.vip_level)}${levelBadge(user.level)}</div>
+        <div class="profile-badges">${ROLE_LABELS[role] ? `<span class="badge badge-role">${ROLE_LABELS[role]}</span>` : ''}${vipBadge(user.vip_level)}${levelBadge(user.level)}${dealerBadge(user)}</div>
         <p>${esc(user.bio)}</p>
         ${user.id === me.id ? '' : `
         <div class="user-sheet-actions">
@@ -843,17 +846,17 @@ export async function renderRoom(root, { params }) {
           <span>Oda teması <small>Fotoğraflar herkese açık, diğerleri VIP ile</small></span>
           <div class="theme-grid" data-picker="theme">
             ${ROOM_THEMES.map((t) => `
-              <button type="button" class="theme-option ${(room.theme || DEFAULT_THEME) === t.id ? 'is-active' : ''} ${me.vip_level < t.vip ? 'is-locked' : ''}" data-theme="${t.id}" data-vip="${t.vip}">
-                <span class="theme-swatch ${t.photo ? '' : `room-theme-${t.id}`}" ${t.photo ? `style="background-image:url(${themePhoto(t.id)})"` : ''}>${me.vip_level < t.vip ? `<b>${icon('lock', 12)} VIP ${t.vip}</b>` : ''}</span><small>${esc(t.name)}${t.animated ? ' ✨' : ''}</small>
+              <button type="button" class="theme-option ${(room.theme || DEFAULT_THEME) === t.id ? 'is-active' : ''} ${me.vip_level < themeVip(t) ? 'is-locked' : ''}" data-theme="${t.id}" data-vip="${themeVip(t)}">
+                <span class="theme-swatch ${t.photo ? '' : `room-theme-${t.id}`}" ${t.photo ? `style="background-image:url(${themePhoto(t.id)})"` : ''}>${me.vip_level < themeVip(t) ? `<b>${icon('lock', 12)} VIP ${themeVip(t)}</b>` : ''}</span><small>${esc(t.name)}${t.animated ? ' ✨' : ''}</small>
               </button>`).join('')}
           </div>
         </div>
         <div class="field">
-          <span>Kendi arka planın <small>${me.vip_level >= 4 ? 'Fotoğraf; GIF için VIP 6' : 'VIP 4 ile açılır'}</small></span>
-          ${me.vip_level >= 4
+          <span>Kendi arka planın <small>${me.vip_level >= perkLevels.room_background_upload ? `Fotoğraf; GIF için VIP ${perkLevels.gif_media}` : `VIP ${perkLevels.room_background_upload} ile açılır`}</small></span>
+          ${me.vip_level >= perkLevels.room_background_upload
             ? `${photoUploadField({ kind: 'room_background', url: room.background_url, shape: 'cover' })}
                ${room.background_url ? '<label class="switch-row"><span><small>Yüklenen arka planı kaldır</small></span><input type="checkbox" name="remove_background" /></label>' : ''}`
-            : `<a class="vip-lock-note" href="#/vip">${icon('lock', 14)} VIP 4 ol, odana kendi fotoğrafını koy</a>`}
+            : `<a class="vip-lock-note" href="#/vip">${icon('lock', 14)} VIP ${perkLevels.room_background_upload} ol, odana kendi fotoğrafını koy</a>`}
         </div>
         <div class="field">
           <span>Koltuk sayısı <small>Azaltınca fazladaki koltuklardakiler dinleyiciye iner</small></span>

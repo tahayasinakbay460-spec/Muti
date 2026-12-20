@@ -20,12 +20,13 @@ from app.models.room import ROOM_CATEGORIES, ROOM_KINDS, ROOM_MEMBER_ROLES, Room
 from app.models.social import INBOX_SECTIONS, REPORT_REASONS, REPORT_TARGET_TYPES, InboxSeen, Notification, Report, UserBlock
 from app.models.fun import RedPacket, RedPacketClaim
 from app.models.music import MusicTrack
+from app.models.setting import AppSetting
 from app.models.staff import StaffAction
 from app.models.store import STORE_DURATIONS, STORE_ITEM_KINDS, StoreItem, UserItem
 from app.models.user import Follow, RefreshToken, User
 
 __all__ = [
-    "Animation", "ANIMATION_DISPLAYS", "ANIMATION_FORMATS", "GameResult", "GameStat", "GAME_OUTCOMES", "START_RATING",
+    "AppSetting", "Animation", "ANIMATION_DISPLAYS", "ANIMATION_FORMATS", "GameResult", "GameStat", "GAME_OUTCOMES", "START_RATING",
     "Agency", "AgencyEarning", "AgencyMember", "AgencySettlement", "HostApplication", "HOST_APPLICATION_STATUSES",
     "MediaUpload", "MEDIA_KINDS", "MusicTrack", "RedPacket", "RedPacketClaim", "RoomMessage", "Call", "CALL_KINDS", "CALL_STATUSES", "MESSAGE_KINDS",
     "Couple", "DailyCheckIn", "Event", "EVENT_METRICS", "EVENT_USER_METRICS", "LeaderboardAward",

@@ -9,7 +9,9 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
-**2026-12-20 — Parmak Futbolu: kale büyüdü, vuruş hissi ve fizik yenilendi (commit'lenmedi).** Kullanıcı: "kale çok küçük, hissiyatı iyi değil, topa vuruyoruz ama gerçekçi değil; düzelt, sonra animasyonlara geçelim". Yapılan: kale 380 → 520 ve derin ağ (top ağa girip söner, ağ esner), sabit sürtünme ağırlıklı fizik, gerçekten yuvarlanan top, vuruşta tok ses + halka + kısa sarsıntı + titreşim, nişanda değme yeri ve topun çıkış yönü. Doğrulama: 288 backend + 61 frontend + 3 futbol tarayıcı testi, ekran görüntüleri; gerçek telefonda denenmedi, diğer oyunların tarayıcı testleri koşulmadı. **Sırada:** kullanıcının telefonda denemesi, sonra animasyonlar (kapsamı konuşulacak).
+**2026-12-20 (2) — Ekonomi eksikleri kapandı.** Yayıncıya ücretli mesaj (5 coin, ilk 3 ücretsiz), "Görüldü", erotik resim engeli, Coins Bank ve "Resmi bayi" rozeti, panelden VIP ayarları (moderatör dahil), coin yükleyince VIP'in 30 güne tamamlanması, ID rozetinin Yayıncı'nın yanına taşınması. **Sırada:** yayın → etkinlikler → Apple coin satışı → en son animasyonlar.
+
+**2026-12-20 — Parmak Futbolu: kale büyüdü, vuruş hissi ve fizik yenilendi (CANLIDA, commit `3da8480`).** Kullanıcı: "kale çok küçük, hissiyatı iyi değil, topa vuruyoruz ama gerçekçi değil; düzelt, sonra animasyonlara geçelim". Yapılan: kale 380 → 520 ve derin ağ (top ağa girip söner, ağ esner), sabit sürtünme ağırlıklı fizik, gerçekten yuvarlanan top, vuruşta tok ses + halka + kısa sarsıntı + titreşim, nişanda değme yeri ve topun çıkış yönü. Doğrulama: 288 backend + 61 frontend + 3 futbol tarayıcı testi, ekran görüntüleri; gerçek telefonda denenmedi; CI tarayıcı testleri yeşil. **Sırada:** `PLAN.md` (animasyonlar → etkinlikler → coin satışı) kullanıcı onayı bekliyor.
 
 **2026-12-17 — Parmak Futbolu: sapan oku geri geldi, pullar ve top büyüdü, saha tam ekran (commit `129b0d9`).** Kullanıcı: "oklu yapalım, oku alacak, gerecek, atacak; hissiyatı iyi olsun; topların boyutu artsın, masa tüm ekranı kaplasın; fizik güzel dursun". Yapılan: pula dokun → geri çek → pulun önünde ok (uzunluğu ve rengi güce göre turkuaz → sarı → kırmızı), pulun çevresinde güç halkası, parmağa uzanan lastik çizgi, ileriye kısa kesik yol çizgisi; tam güçte telefon bir kez titrer; pulun üstüne geri bırakmak vazgeçmek. Rakip nişanımı altın ok olarak görür. Saha 1000×1560 → 1000×1700 (telefonda boydan boya), pul yarıçapı 54 → 68, top 31 → 40, kale ağzı 320 → 380, en yüksek hız 3600; diziliş yeni ölçüye göre. Üst tabela küçüldü, durum yazısı sahanın altında hap. Doğrulama: futbol + maç testleri (19), 61 frontend, 3 futbol tarayıcı testi, ekran görüntüleri; 20 bot maçında 87 gol, 13 kendi kalesine, ortalama vuruş 1,8 sn. **Sırada:** kullanıcının telefonda denemesi; sonra animasyonlar.
 
@@ -242,6 +244,25 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 
 # Kayıtlar
 
+## 2026-12-20 (2) — Ücretli mesaj, görüldü, görsel denetimi, Coins Bank, VIP ayarları
+
+**Amaç:** Müşterinin eksik listesini animasyonlardan önce kapatmak. Kararlar: kazanan yalnızca onaylı yayıncı; mesaj 5 coin, ilk 3 ücretsiz; VIP ayrı satın alınır, seviye harcamayla artar.
+
+**Yapılanlar:**
+1. **Ücretli mesaj** (`paid_message_service`): yazı, ses ve fotoğraf aynı ücret; mesaj ve para tek transaction; tekrar denemede aynı anahtar, iki kez para kesilmez. Ücret panelde "Mesaj Ücreti" (finans, admin).
+2. **Görüldü:** çift tik ve saat, `message:read` olayıyla anında.
+3. **Erotik resim engeli** (`app/moderation/`): model kendi sunucumuzda çalışır, fotoğraf dışarı gitmez. Eşik 0.9. `.env` `IMAGE_MODERATION=local|off`.
+4. **VIP:** 30 gün; coin yüklemek (paket ya da bayi) aktif üyeliği 30 güne tamamlar. Fiyat, puan, günlük ödül, ayrıcalık seviyeleri panelde "VIP Ayarları" (moderatör, admin).
+5. **Coins Bank:** cüzdanda bayi listesi, "Resmi bayi" rozeti; "ödeme" ve "coin al" ibareleri kalktı.
+6. Profilde ID, Yayıncı rozetinin yanında. Oyunlarda mesaj, mikrofon ve hoparlör zaten vardı.
+7. **Eski hata:** süresi yeni biten etkinliği iki kişi aynı anda açınca biri 500 alıyordu; düzeltildi, testi eklendi.
+
+**Veritabanı:** migration `a172e630e04c`.
+
+**Doğrulama:** 304 backend (kapsam %95) + 61 frontend + 36 tarayıcı testi, ruff ve migration denetimi (yükselt, geri al, yükselt) temiz. İki gerçek oturumla ekran denemesi: ücretli mesaj, görüldü, cüzdan, panel; Dört Bağla, Tavla, Parmak Futbolu ve Bilardo'da ses/mesaj tuşları.
+
+**Açık kalanlar:** Modelin gerçek müstehcen fotoğraflardaki başarısı bizde ölçülmedi. Canlı kamera görüntüsü ve daha önce yüklenmiş fotoğraflar denetlenmiyor. Docker imajı (onnxruntime) yerelde denenmedi. Arama ücretleri değişmedi (aranan herkes kazanır). Panel ayarları bellekte tutulur (DEMO: tek süreç).
+
 ## 2026-12-20 — Parmak Futbolu: büyük kale, gerçekçi vuruş
 
 **Amaç:** Kullanıcı telefonda denedi: kale küçük, vuruş gerçekçi hissettirmiyor.
@@ -254,7 +275,7 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 
 **Doğrulama:** 288 backend + 61 frontend + 3 futbol tarayıcı testi, ruff temiz; ekran görüntülerine bakıldı.
 
-**Açık kalanlar:** gerçek telefonda his ve ses denenmedi; commit / push / canlı kullanıcı onayı bekliyor.
+**Açık kalanlar:** gerçek telefonda his ve ses denenmedi. Aynı gün canlıya alındı (commit `3da8480`).
 
 ---
 

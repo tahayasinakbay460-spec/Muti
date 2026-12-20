@@ -3,7 +3,7 @@
 """
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, BigIntPk, utcnow
@@ -36,6 +36,17 @@ class Conversation(Base):
     last_message_sender_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    # GÖRÜLDÜ: bu tarafın, KARŞI taraftan gelen mesajlardan okuduğu sonuncusu ve okuduğu an.
+    low_read_message_id: Mapped[int | None] = mapped_column(BigInteger)
+    low_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    high_read_message_id: Mapped[int | None] = mapped_column(BigInteger)
+    high_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # ÜCRETLİ MESAJ (bkz. services/paid_message_service.py): yayıncıya yazılan mesaj sayısı (ücretsiz hak
+    # buradan düşer) ve bu sohbette mesajlara ödenen toplam coin.
+    host_message_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    host_message_coins: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
@@ -51,7 +62,11 @@ MESSAGE_KINDS = ("text", "voice", "gift", "call", "image")
 class Message(Base):
     __tablename__ = "messages"
     # "Bu sohbetin son 50 mesajı" sorgusunu hızlandırır.
-    __table_args__ = (Index("ix_messages_conversation_id_id", "conversation_id", "id"),)
+    __table_args__ = (
+        Index("ix_messages_conversation_id_id", "conversation_id", "id"),
+        # Aynı istek iki kez gelirse (bağlantı koptu, uygulama tekrar denedi) ikinci mesaj yazılamaz.
+        Index("ix_messages_client_key", "conversation_id", "sender_id", "client_key", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(BigIntPk, primary_key=True)
     conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
@@ -66,6 +81,8 @@ class Message(Base):
     duration_seconds: Mapped[int | None] = mapped_column(Integer)
     gift_id: Mapped[int | None] = mapped_column(ForeignKey("gifts.id", ondelete="SET NULL"))
     quantity: Mapped[int | None] = mapped_column(Integer)
+    # Gönderenin isteği için ürettiği Idempotency-Key (yoksa boş).
+    client_key: Mapped[str | None] = mapped_column(String(64))
     call_id: Mapped[int | None] = mapped_column(ForeignKey("calls.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

@@ -85,7 +85,7 @@ class AgencyEarning(Base):
     id: Mapped[int] = mapped_column(BigIntPk, primary_key=True)
     agency_id: Mapped[int] = mapped_column(ForeignKey("agencies.id", ondelete="CASCADE"))
     host_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    source: Mapped[str] = mapped_column(String(16))            # gift | call
+    source: Mapped[str] = mapped_column(String(16))            # gift | call | message
     coins: Mapped[int] = mapped_column(BigInteger)             # hediyenin coin değeri
     host_diamonds: Mapped[int] = mapped_column(BigInteger)     # yayıncının aldığı elmas
     commission_percent: Mapped[int] = mapped_column(Integer)   # o anki ajans oranı

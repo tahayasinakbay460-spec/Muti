@@ -31,9 +31,12 @@ from app.core.errors import register_error_handlers
 from app.core.logs import RequestLogMiddleware, setup_logging
 from app import jobs, models  # noqa: F401  (tablolar SQLAlchemy'ye tanıtılsın diye import ediliyor)
 from app.demo import seed
+from app.moderation import image_moderator
 from app.realtime import room_socket, user_socket
 from app.realtime.state import room_state
-from app.services import admin_service, animation_service, auth_service, call_service, catalog_service
+from app.services import (
+    admin_service, animation_service, auth_service, call_service, catalog_service, settings_service,
+)
 from app.routers import (
     activities, admin, agency, auth, calls, content, conversations, dealers, diagnostics, economy, engagement, hosts,
     fun, games, media, moments, music, rooms, social, store, users,
@@ -78,8 +81,12 @@ async def lifespan(_app: FastAPI):
         await db.commit()
         await auth_service.ensure_admin_account(db)
         await admin_service.load_bans(db)
+        await settings_service.load(db)
     # Önceki çalışmadan açık kalmış aramalar (zamanlayıcıları bellekteydi, kayboldu).
     await call_service.close_stale_calls()
+
+    if image_moderator is not None:
+        await image_moderator.warm_up()
 
     logger.info(
         "Server started (environment=%s, demo_mode=%s, showcase_data=%s)",

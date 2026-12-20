@@ -18,7 +18,7 @@ from app.schemas.dealer import (
     DealerAdminDetail, DealerAdminOut, DealerPanel, DealerPublicOut, DealerSaleOut, DealerSaleResult,
     DealerStockOrderOut,
 )
-from app.services import notification_service, staff_service, user_service, wallet_service
+from app.services import notification_service, staff_service, user_service, vip_service, wallet_service
 
 RECENT_SALES = 30
 
@@ -125,6 +125,7 @@ async def sell(db: AsyncSession, dealer_id: int, buyer_id: int, coins: int, idem
             db, user_id=buyer.id, currency="coin", delta=coins, type="dealer_topup",
             label=f"Bayiden coin: {dealer_user.display_name}", counterparty_id=dealer_id,
         )
+        await vip_service.extend_on_topup(db, buyer.id)
         await db.commit()
     except IntegrityError:
         await db.rollback()

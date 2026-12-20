@@ -59,7 +59,7 @@ export async function renderDealer(root) {
           <label>Coin<input name="coins" type="number" inputmode="numeric" min="1" max="${Math.min(panel.stock, left)}" required placeholder="Ör. 1000" /></label>
           <button class="btn btn-primary btn-block" type="submit" ${panel.status === 'suspended' ? 'disabled' : ''}>Devam</button>
         </form>
-        <p class="demo-note">Ödemeyi aldıktan sonra gönder. Gönderilen coin geri alınamaz.</p>
+        <p class="demo-note">ID'yi ve miktarı kontrol et: gönderilen coin geri alınamaz.</p>
       </section>
 
       <section class="section">

@@ -13,6 +13,11 @@ bcrypt==4.1.3
 # LiveKit ses sağlayıcısının yönetim API'si çağrıları (ayrıca testlerde de kullanılır)
 httpx==0.28.1
 
+# Fotoğraf denetimi (app/moderation): onnxruntime modeli çalıştırır, pillow fotoğrafı açar, numpy sayı dizisi
+onnxruntime==1.32.0
+pillow==13.0.0
+numpy==2.5.5
+
 # Testler
 pytest==9.1.1
 # Test kapsamı ölçümü (CI'da %90 alt sınırı; ayar: .coveragerc)

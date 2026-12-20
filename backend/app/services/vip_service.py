@@ -2,11 +2,15 @@
 VIP 2.0: üyelik satın alınır, seviye VIP puanıyla yükselir.
 
 NASIL ÇALIŞIR? (kullanıcının gözünden)
-  1. VIP üyeliğini satın alırsın (30 gün, MEMBERSHIP_PRICE coin) → VIP 1 olursun.
+  1. VIP üyeliğini satın alırsın (varsayılan 30 gün, 3.000 coin) → VIP 1 olursun.
   2. VIP'ken harcadığın her coin (hediye, mağaza, çark, kırmızı zarf, ücretli arama) 1 VIP puanı
-     kazandırır. Puan biriktikçe seviye yükselir (VIP_LEVELS'daki eşikler). Puan hiç düşmez.
-  3. Her seviye yeni ayrıcalıklar açar (PERKS). Bir sonraki seviyeye kalan puan VIP ekranında görünür.
-  4. Üyelik biterse ayrıcalıklar durur; puan ve seviye saklanır, yenileyince kaldığın yerden devam.
+     kazandırır. Puan biriktikçe seviye yükselir (panelde belirlenen eşikler). Puan hiç düşmez.
+  3. Her seviye yeni ayrıcalıklar açar (PERK_LABELS). Bir sonraki seviyeye kalan puan VIP ekranında görünür.
+  4. Üyelik sürerken yaptığın her coin yüklemesi süreyi yeniden 30 güne tamamlar; 30 gün hiç yüklemezsen
+     üyelik biter (`extend_on_topup`).
+  5. Üyelik biterse ayrıcalıklar durur; puan ve seviye saklanır, yenileyince kaldığın yerden devam.
+
+Fiyat, süre, puan eşikleri, günlük ödüller ve ayrıcalıkların seviyesi panelden değişir (settings_service).
 
 Puanı yazan yer: wallet_service.change_balance (bakiyeyi değiştiren tek yer) → `add_points`.
 Seviyeyle gelen eşyalar (çerçeve, giriş efekti...) üyelik bitince biter; seviye atlayınca yenileri
@@ -27,65 +31,65 @@ from app.core.logs import audit
 from app.core.timefmt import as_utc, local_today
 from app.models import StoreItem, User
 from app.schemas.store import DailyRewardResult, StoreItemBrief, VipLevelOut, VipPurchaseResult, VipStatus
-from app.services import store_service, wallet_service
-
-VIP_DAYS = 30
-MEMBERSHIP_PRICE = 3_000
-
+from app.services import settings_service, store_service, wallet_service
 
 @dataclass(frozen=True)
-class VipLevel:
-    level: int
-    points: int                 # bu seviye için gereken toplam VIP puanı
-    daily_coins: int
-    item_styles: tuple[str, ...]   # seviyeyle gelen eşyalar (stil adıyla; bkz. catalog_service)
-    perks: tuple[str, ...]      # VIP ekranında gösterilen yeni ayrıcalıklar
+class LevelGift:
+    """Seviyeyle gelen eşyalar. Puan, günlük ödül ve ayrıcalık seviyeleri panelden değişir; bunlar koddadır."""
+    item_styles: tuple[str, ...]   # stil adıyla; bkz. catalog_service
+    labels: tuple[str, ...]        # VIP ekranında görünen adları
 
 
-# Seviyeler kod içinde sabit: değiştirmek iş kararıdır.
-VIP_LEVELS = [
-    VipLevel(1, 0, 30, ("name-sunset",), ("VIP rozeti", "Renkli isim", "Her gün 30 coin")),
-    VipLevel(2, 5_000, 60, ("entry-crown", "bubble-neon"), ("Taç giriş efekti", "Neon sohbet balonu", "Hazır oda temaları")),
-    VipLevel(3, 20_000, 120, (), ("Hareketli oda temaları", "Odaya girişte VIP duyurusu")),
-    VipLevel(4, 50_000, 200, ("frame-royal",), ("Kraliyet çerçevesi", "Kendi oda arka planını yükleme")),
-    VipLevel(5, 120_000, 300, (), ("Yöneticiler odadan atamaz (oda sahibi atabilir)", "Gizli profil ziyareti")),
-    VipLevel(6, 300_000, 500, ("entry-full-dragon",), ("Tam ekran ejderha girişi", "Hareketli (GIF) avatar ve oda arka planı")),
-    VipLevel(7, 800_000, 800, ("name-gold",), ("Altın isim", "Özel ID (ör. 888888)", "Yöneticiler susturamaz")),
+LEVEL_GIFTS = [
+    LevelGift(("name-sunset",), ("VIP rozeti", "Renkli isim")),
+    LevelGift(("entry-crown", "bubble-neon"), ("Taç giriş efekti", "Neon sohbet balonu")),
+    LevelGift((), ()),
+    LevelGift(("frame-royal",), ("Kraliyet çerçevesi",)),
+    LevelGift((), ()),
+    LevelGift(("entry-full-dragon",), ("Tam ekran ejderha girişi",)),
+    LevelGift(("name-gold",), ("Altın isim",)),
 ]
-MAX_LEVEL = len(VIP_LEVELS)
+MAX_LEVEL = len(LEVEL_GIFTS)
 
-# Ayrıcalık → gereken VIP seviyesi. Yetki kontrolleri her zaman sunucuda bunu kullanır.
-PERKS = {
-    "room_theme_basic": 2,
-    "room_theme_animated": 3,
-    "entry_announce": 3,
-    "room_background_upload": 4,
-    "anti_kick": 5,
-    "hidden_visit": 5,
-    "gif_media": 6,
-    "vanity_id": 7,
-    "anti_mute": 7,
+# Ayrıcalıkların VIP ekranındaki ve paneldeki adları. Hangi seviyede açıldıkları: settings_service.vip().perks.
+# Yetki kontrolleri her zaman sunucuda, `has_perk` / `require_perk` ile.
+PERK_LABELS = {
+    "room_theme_basic": "Hazır oda temaları",
+    "room_theme_animated": "Hareketli oda temaları",
+    "entry_announce": "Odaya girişte VIP duyurusu",
+    "room_background_upload": "Kendi oda arka planını yükleme",
+    "anti_kick": "Yöneticiler odadan atamaz (oda sahibi atabilir)",
+    "hidden_visit": "Gizli profil ziyareti",
+    "gif_media": "Hareketli (GIF) avatar ve oda arka planı",
+    "vanity_id": "Özel ID (ör. 888888)",
+    "anti_mute": "Yöneticiler susturamaz",
 }
 
 # Bu türlerdeki coin harcaması VIP puanı kazandırır (coin satın alma, iade, ödül kazandırmaz).
-POINT_TYPES = {"gift_sent", "store_purchase", "wheel_spin", "red_packet_sent", "call_charge", "vip_purchase"}
+POINT_TYPES = {"gift_sent", "store_purchase", "wheel_spin", "red_packet_sent", "call_charge", "message_charge",
+               "vip_purchase"}
 
 
 def level_for(points: int) -> int:
-    return max(lv.level for lv in VIP_LEVELS if points >= lv.points)
+    return max(number for number, lv in enumerate(settings_service.vip().levels, start=1) if points >= lv.points)
 
 
 def level_item_styles(level: int) -> list[str]:
     """Bu seviyeye kadar (dahil) verilen eşyaların stilleri, küçük seviyeden büyüğe."""
-    return [style for lv in VIP_LEVELS if lv.level <= level for style in lv.item_styles]
+    return [style for gift in LEVEL_GIFTS[:level] for style in gift.item_styles]
+
+
+def perk_level(perk: str) -> int:
+    """Bu ayrıcalık kaçıncı VIP seviyesinde açılıyor? (panelden değişebilir)"""
+    return settings_service.vip().perks[perk]
 
 
 def has_perk(user: User, perk: str) -> bool:
-    return user.active_vip_level() >= PERKS[perk]
+    return user.active_vip_level() >= perk_level(perk)
 
 
 def require_perk(user: User, perk: str, what: str) -> None:
-    need = PERKS[perk]
+    need = perk_level(perk)
     if user.active_vip_level() < need:
         raise ForbiddenError(f"{what} VIP {need} ve üstüne özel.", code="vip_level_required")
 
@@ -113,8 +117,8 @@ async def add_points(db: AsyncSession, user_id: int, coins: int) -> None:
         audit("vip_level_up", vip_level=new_level, vip_points=points)
 
 
-async def sync_items(db: AsyncSession, user: User) -> None:
-    """Seviyeye kadar olan bütün eşyaları üyelik bitişine kadar verir (her türden en yükseği takılı)."""
+async def sync_items(db: AsyncSession, user: User, *, equip: bool = True) -> None:
+    """Seviyeye kadar olan bütün eşyaları üyelik bitişine kadar verir (`equip`: her türden en yükseği takılır)."""
     level = user.active_vip_level()
     if not level or user.vip_expires_at is None:
         return
@@ -122,7 +126,28 @@ async def sync_items(db: AsyncSession, user: User) -> None:
     items = {item.style: item for item in await db.scalars(select(StoreItem).where(StoreItem.style.in_(styles)))}
     for style in styles:   # sıra küçükten büyüğe: aynı türde en yüksek seviyenin eşyası en son takılır
         if style in items:
-            await store_service.grant_item(db, user.id, items[style], until=as_utc(user.vip_expires_at))
+            await store_service.grant_item(db, user.id, items[style], until=as_utc(user.vip_expires_at), equip=equip)
+
+
+async def extend_on_topup(db: AsyncSession, user_id: int) -> None:
+    """
+    Coin yüklenince (paket ya da bayi) süren üyelik bugünden itibaren yeniden `membership_days` güne tamamlanır;
+    yani düzenli yükleyen VIP'i hiç kaybetmez, bu süre boyunca hiç yüklemeyenin üyeliği biter.
+    Daha uzun kalan süre kısalmaz. Üyeliği olmayana üyelik vermez: VIP ayrıca satın alınır.
+    commit YAPMAZ: yüklemeyle aynı transaction'da kalıcı olur.
+    """
+    now = utcnow()
+    until = now + timedelta(days=settings_service.vip().membership_days)
+    changed = await db.execute(
+        update(User).where(User.id == user_id, User.vip_level > 0, User.vip_expires_at > now, User.vip_expires_at < until)
+        .values(vip_expires_at=until).execution_options(synchronize_session=False)
+    )
+    if changed.rowcount != 1:
+        return
+    user = await db.get(User, user_id, populate_existing=True)
+    # Takılı eşyaya dokunma: kişi başka çerçeve taktıysa coin yüklemek onu değiştirmesin, yalnızca süre uzasın.
+    await sync_items(db, user, equip=False)
+    audit("vip_extended_by_topup", user_id=user_id, expires_at=until.isoformat())
 
 
 async def get_status(db: AsyncSession, user: User) -> VipStatus:
@@ -130,35 +155,38 @@ async def get_status(db: AsyncSession, user: User) -> VipStatus:
         await sync_items(db, user)
         await db.commit()
         await db.refresh(user)
-    styles = {style for lv in VIP_LEVELS for style in lv.item_styles}
+    config = settings_service.vip()
+    styles = set(level_item_styles(MAX_LEVEL))
     items = {item.style: item for item in await db.scalars(select(StoreItem).where(StoreItem.style.in_(styles)))}
     level = user.active_vip_level()
     shown = level or user.vip_level   # süresi bitmiş üyelikte de kaldığı seviye görünsün
-    next_level = VIP_LEVELS[shown] if 0 < shown < MAX_LEVEL else (VIP_LEVELS[0] if shown == 0 else None)
+    next_level = config.levels[shown] if 0 < shown < MAX_LEVEL else None
     return VipStatus(
         level=level,
         saved_level=user.vip_level,
         points=user.vip_points,
-        next_level_points=next_level.points if next_level and shown else None,
+        next_level_points=next_level.points if next_level else None,
         is_member=bool(level),
         expires_at=as_utc(user.vip_expires_at) if level and user.vip_expires_at else None,
         daily_reward_available=bool(level) and user.vip_daily_claimed_on != local_today(),
-        membership_price=MEMBERSHIP_PRICE,
-        membership_days=VIP_DAYS,
+        membership_price=config.membership_price,
+        membership_days=config.membership_days,
         vanity_id=user.vanity_id,
+        can_set_vanity_id=has_perk(user, "vanity_id"),
         levels=[
             VipLevelOut(
-                level=lv.level, points=lv.points, daily_coins=lv.daily_coins, perks=list(lv.perks),
-                items=[StoreItemBrief.model_validate(items[s]) for s in lv.item_styles if s in items],
+                level=number, points=lv.points, daily_coins=lv.daily_coins,
+                perks=[*gift.labels, *(label for perk, label in PERK_LABELS.items() if config.perks[perk] == number)],
+                items=[StoreItemBrief.model_validate(items[s]) for s in gift.item_styles if s in items],
             )
-            for lv in VIP_LEVELS
+            for number, (lv, gift) in enumerate(zip(config.levels, LEVEL_GIFTS), start=1)
         ],
     )
 
 
 async def purchase(db: AsyncSession, user: User, idempotency_key: str | None) -> VipPurchaseResult:
     """
-    VIP üyeliği alır ya da uzatır (30 gün, kalan sürenin üstüne eklenir). İlk kez alan VIP 1 olur;
+    VIP üyeliği alır ya da uzatır (panelde belirlenen gün kadar, kalan sürenin üstüne eklenir). İlk kez alan VIP 1 olur;
     daha önce üye olmuş olan saklı seviyesinden devam eder.
     """
     async def result() -> VipPurchaseResult:
@@ -170,20 +198,22 @@ async def purchase(db: AsyncSession, user: User, idempotency_key: str | None) ->
     if user.active_vip_level() and user.vip_expires_at is None:
         raise ConflictError("Süresiz VIP üyeliğin var.", code="vip_permanent")
 
+    config = settings_service.vip()
+    price, days = config.membership_price, config.membership_days
     now = utcnow()
     start = as_utc(user.vip_expires_at) if user.active_vip_level() else now
-    expires_at = max(start, now) + timedelta(days=VIP_DAYS)
+    expires_at = max(start, now) + timedelta(days=days)
     try:
         await wallet_service.change_balance(
-            db, user_id=user.id, currency="coin", delta=-MEMBERSHIP_PRICE, type="vip_purchase",
-            label=f"VIP üyelik ({VIP_DAYS} gün)", idempotency_key=idempotency_key,
+            db, user_id=user.id, currency="coin", delta=-price, type="vip_purchase",
+            label=f"VIP üyelik ({days} gün)", idempotency_key=idempotency_key,
         )
         await db.refresh(user)
         user.vip_level = max(user.vip_level, level_for(user.vip_points))
         user.vip_expires_at = expires_at
         await sync_items(db, user)
         await db.commit()
-        audit("vip_purchase", vip_level=user.vip_level, price=MEMBERSHIP_PRICE, expires_at=expires_at.isoformat())
+        audit("vip_purchase", vip_level=user.vip_level, price=price, expires_at=expires_at.isoformat())
     except IntegrityError:
         await db.rollback()
         if await wallet_service.find_by_idempotency_key(db, user.id, idempotency_key):
@@ -214,7 +244,10 @@ async def claim_daily_reward(db: AsyncSession, user: User) -> DailyRewardResult:
         await db.rollback()
         raise ConflictError("Bugünkü ödülünü zaten aldın.", code="daily_reward_claimed")
 
-    coins = VIP_LEVELS[min(level, MAX_LEVEL) - 1].daily_coins
+    coins = settings_service.vip().levels[min(level, MAX_LEVEL) - 1].daily_coins
+    if coins == 0:   # panelde bu seviyenin ödülü kapatılmış
+        await db.commit()
+        return DailyRewardResult(coins=0, coin_balance=user.coin_balance)
     try:
         balance = await wallet_service.change_balance(
             db, user_id=user.id, currency="coin", delta=coins, type="vip_daily", label=f"VIP {level} günlük ödül",

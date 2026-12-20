@@ -46,14 +46,14 @@ export async function startOutgoingCall(peer, kind) {
   sheet.el.querySelector('[data-call-confirm]').addEventListener('click', async () => {
     sheet.close();
     if (me.coin_balance < price) {
-      toast('Coin bakiyen yetersiz. Cüzdandan coin alabilirsin.', 'error');
+      toast('Coin bakiyen yetersiz. Cüzdandan coin yükleyebilirsin.', 'error');
       return;
     }
     try {
       const call = await api.startCall(peer.id, kind);
       openLayer(call);
     } catch (error) {
-      toast(error.code === 'insufficient_balance' ? 'Coin bakiyen yetersiz. Cüzdandan coin alabilirsin.' : error.message, 'error');
+      toast(error.code === 'insufficient_balance' ? 'Coin bakiyen yetersiz. Cüzdandan coin yükleyebilirsin.' : error.message, 'error');
     }
   });
 }

@@ -11,7 +11,7 @@ from app.core.deps import CurrentUserId, DbSession
 from app.core.uploads import read_limited_body
 from app.schemas.message import (
     ConversationDetail, ConversationGiftRequest, ConversationGiftResult, ConversationOpenRequest,
-    ConversationOpenResult, ConversationSummary, MessageOut, MessageSendRequest, UnreadCount,
+    ConversationOpenResult, ConversationSummary, MessageSendRequest, MessageSendResult, UnreadCount,
 )
 from app.services import message_service
 
@@ -57,12 +57,16 @@ async def mark_read(conversation_id: int, user_id: CurrentUserId, db: DbSession)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/{conversation_id}/messages", response_model=MessageOut, status_code=status.HTTP_201_CREATED)
-async def send_message(conversation_id: int, data: MessageSendRequest, user_id: CurrentUserId, db: DbSession):
-    return await message_service.send_message(db, user_id, conversation_id, data.text)
+@router.post("/{conversation_id}/messages", response_model=MessageSendResult, status_code=status.HTTP_201_CREATED)
+async def send_message(
+    conversation_id: int, data: MessageSendRequest, user_id: CurrentUserId, db: DbSession,
+    idempotency_key: IdempotencyKey = None,
+):
+    """Yazı gönderir. Alıcı onaylı yayıncıysa ücretsiz hak bitince mesaj başı coin kesilir."""
+    return await message_service.send_message(db, user_id, conversation_id, data.text, idempotency_key)
 
 
-@router.post("/{conversation_id}/voice", response_model=MessageOut, status_code=status.HTTP_201_CREATED)
+@router.post("/{conversation_id}/voice", response_model=MessageSendResult, status_code=status.HTTP_201_CREATED)
 async def send_voice(
     conversation_id: int,
     request: Request,
@@ -70,23 +74,25 @@ async def send_voice(
     db: DbSession,
     duration: Annotated[int, Query(ge=1, le=600)],
     content_type: Annotated[str, Header()] = "",
+    idempotency_key: IdempotencyKey = None,
 ):
     """
     Sesli mesaj gönderir. Gövde ses dosyasının kendisidir (form değil), türü `Content-Type`
     başlığında (audio/webm, audio/ogg, audio/mp4), süresi `duration` (saniye) parametresinde.
     """
     data = await read_limited_body(request, settings.voice_message_max_bytes, "Ses kaydı çok büyük.", "audio_too_large")
-    return await message_service.send_voice(db, user_id, conversation_id, content_type, data, duration)
+    return await message_service.send_voice(db, user_id, conversation_id, content_type, data, duration, idempotency_key)
 
 
-@router.post("/{conversation_id}/image", response_model=MessageOut, status_code=status.HTTP_201_CREATED)
+@router.post("/{conversation_id}/image", response_model=MessageSendResult, status_code=status.HTTP_201_CREATED)
 async def send_image(
     conversation_id: int, request: Request, user_id: CurrentUserId, db: DbSession,
     content_type: Annotated[str, Header()] = "",
+    idempotency_key: IdempotencyKey = None,
 ):
     """Sohbette fotoğraf gönderir. Gövde dosyanın kendisidir; fotoğraf herkese açık adresten verilmez."""
     data = await read_limited_body(request, settings.image_max_bytes, "Fotoğraf çok büyük.", "image_too_large")
-    return await message_service.send_image(db, user_id, conversation_id, content_type, data)
+    return await message_service.send_image(db, user_id, conversation_id, content_type, data, idempotency_key)
 
 
 @router.get("/{conversation_id}/messages/{message_id}/media")

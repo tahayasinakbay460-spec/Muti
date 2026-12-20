@@ -12,14 +12,13 @@ GÜVENLİK KURALLARI
   4. Gizlilik: sohbet fotoğrafları herkese açık adresten verilmez; yalnızca sohbetin iki üyesine.
   5. Sıklık: bir saatte en fazla IMAGE_UPLOADS_PER_HOUR yükleme (diski doldurma girişimine karşı).
   6. Misafir hesaplar fotoğraf yükleyemez (kimliği belirsiz hesaplardan uygunsuz içerik).
-
-DEMO KISAYOLU: Fotoğraflar otomatik içerik denetiminden (çıplaklık vb.) geçmiyor; şikâyet ve panel
-ile yakalanıyor. Kameralı yayından önce otomatik denetim hizmeti eklenmeli.
+  7. İçerik: erotik/çıplak fotoğraf kaydedilmeden reddedilir (app/moderation; model yanılabilir, şikâyet
+     ve panel yolu durur). Kameralı yayının görüntüsü denetlenmez.
 """
 import re
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -27,6 +26,7 @@ from app.core.database import utcnow
 from app.core.errors import AppError, ForbiddenError, NotFoundError
 from app.core.logs import audit
 from app.models import MediaUpload, User
+from app.moderation import UnreadableImageError, image_moderator
 from app.schemas.media import MediaOut
 from app.services import vip_service
 from app.services.media_storage import media_storage
@@ -51,6 +51,19 @@ def sniff_image(data: bytes) -> str | None:
     if data[:6] in (b"GIF87a", b"GIF89a"):
         return "gif"
     return None
+
+
+async def _reject_explicit(user_id: int, kind: str, data: bytes) -> None:
+    """Erotik/çıplak fotoğrafı diske hiç yazmadan reddeder."""
+    if image_moderator is None:
+        return
+    try:
+        score = await image_moderator.score(data)
+    except UnreadableImageError:
+        raise AppError("Fotoğraf açılamadı. Başka bir fotoğraf dene.", code="invalid_image_file") from None
+    if score >= settings.image_moderation_threshold:
+        audit("image_rejected", user_id=user_id, kind=kind, score=round(score, 3))
+        raise AppError("Bu fotoğraf topluluk kurallarına uygun değil (çıplaklık/erotik içerik).", code="image_not_allowed")
 
 
 async def store_image(db: AsyncSession, user: User, kind: str, content_type: str, data: bytes) -> MediaUpload:
@@ -78,6 +91,8 @@ async def store_image(db: AsyncSession, user: User, kind: str, content_type: str
     )
     if recent >= settings.image_uploads_per_hour:
         raise AppError("Çok fazla fotoğraf yükledin, biraz sonra tekrar dene.", code="too_many_uploads")
+
+    await _reject_explicit(user.id, kind, data)
 
     # Uzantıyı başlıktan değil gerçek içerikten alıyoruz: tarayıcı dosyayı hep doğru türle sunar.
     key = await media_storage.save("images", actual, data)
@@ -144,6 +159,13 @@ async def forget_public_uploads(db: AsyncSession, user_id: int) -> list[str]:
     for row in rows:
         await db.delete(row)
     return [row.key for row in rows]
+
+
+async def discard(db: AsyncSession, key: str) -> None:
+    """Yüklemeyi geri alır: fotoğrafın ait olacağı mesaj yazılamadıysa sahipsiz dosya kalmasın."""
+    await db.execute(delete(MediaUpload).where(MediaUpload.key == key))
+    await db.commit()
+    await media_storage.delete(key)
 
 
 async def delete_files(keys: list[str]) -> None:

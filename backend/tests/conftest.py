@@ -28,6 +28,8 @@ os.environ["ENVIRONMENT"] = "development"
 os.environ["DEMO_MODE"] = "true"
 # Geliştiricinin kendi .env ayarı (ör. VOICE_PROVIDER=agora) testleri değiştirmesin
 os.environ["VOICE_PROVIDER"] = "mesh"
+# Testlerdeki "fotoğraflar" yalnızca dosya imzasıdır, açılamaz. Denetim ayrı testte (test_moderation.py) denenir.
+os.environ["IMAGE_MODERATION"] = "off"
 # Testler saniyede onlarca kez giriş yapar; hız sınırı ayrı testte (test_launch.py) denenir.
 os.environ["AUTH_ATTEMPTS_PER_MINUTE"] = "100000"
 

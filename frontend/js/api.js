@@ -241,6 +241,7 @@ export const api = {
   equipStoreItem: (itemId, equipped) => request(`/store/items/${itemId}/equip`, { method: 'PUT', body: { equipped } }),
   listUserItems: (userId) => request(`/users/${userId}/items`),
   getVip: () => request('/vip'),
+  getVipPerks: () => request('/vip/perks'),   // { ayrıcalık: gereken VIP seviyesi } (panelden değişir)
   // VIP 2.0: tek üyelik (30 gün); seviye VIP puanıyla yükselir
   purchaseVip: () => request('/vip/purchase', { method: 'POST', headers: idempotencyHeader() }),
   setVanityId: (vanityId) => request('/vip/vanity-id', { method: 'PUT', body: { vanity_id: vanityId } }),
@@ -345,6 +346,10 @@ export const api = {
   adminRooms: () => request('/admin/rooms'),
   adminCloseRoom: (id) => request(`/admin/rooms/${id}`, { method: 'DELETE' }),
   adminStopCamera: (id) => request(`/admin/rooms/${id}/camera`, { method: 'DELETE' }),
+  adminVipSettings: () => request('/admin/settings/vip'),
+  adminSaveVipSettings: (settings) => request('/admin/settings/vip', { method: 'PUT', body: settings }),
+  adminMessageSettings: () => request('/admin/settings/messages'),
+  adminSaveMessageSettings: (settings) => request('/admin/settings/messages', { method: 'PUT', body: settings }),
   adminRevenueRates: () => request('/admin/economy/rates'),
   adminDealers: () => request('/admin/dealers'),
   adminDealer: (userId) => request(`/admin/dealers/${userId}`),
@@ -375,16 +380,17 @@ export const api = {
   listConversations: () => request('/conversations'),
   getConversation: (id) => request(`/conversations/${id}`),
   openConversationWith: async (userId) => (await request('/conversations', { method: 'POST', body: { user_id: userId } })).id,
-  sendMessage: (id, text) => request(`/conversations/${id}/messages`, { method: 'POST', body: { text } }),
+  // Yayıncıya mesaj ücretlidir: aynı mesaj yeniden denenirse (aynı anahtar) ikinci kez yazılmaz ve ücret kesilmez
+  sendMessage: (id, text, key = newIdempotencyKey()) => request(`/conversations/${id}/messages`, { method: 'POST', body: { text }, headers: { 'Idempotency-Key': key } }),
   markConversationRead: (id) => request(`/conversations/${id}/read`, { method: 'POST' }),
   // Sesli mesaj: gövde kaydın kendisi (Blob), süre saniye
   sendVoiceMessage: (id, blob, seconds) => request(`/conversations/${id}/voice?duration=${seconds}`, {
-    method: 'POST', rawBody: blob, headers: { 'Content-Type': blob.type || 'audio/webm' },
+    method: 'POST', rawBody: blob, headers: { 'Content-Type': blob.type || 'audio/webm', ...idempotencyHeader() },
   }),
   // Sesli mesaj dosyası token ister; <audio> etiketi başlık gönderemediği için dosya burada çekilir
   getMessageMedia: (mediaUrl) => request(mediaUrl, { asBlob: true }),
   sendConversationImage: (id, blob) => request(`/conversations/${id}/image`, {
-    method: 'POST', rawBody: blob, headers: { 'Content-Type': blob.type || 'image/jpeg' },
+    method: 'POST', rawBody: blob, headers: { 'Content-Type': blob.type || 'image/jpeg', ...idempotencyHeader() },
   }),
   // Fotoğraf yükleme (profil, kapak, anı, oda kapağı). Cevaptaki url ilgili forma yazılır.
   // kind: 'avatar' | 'cover' | 'moment' | 'room_cover'

@@ -3,7 +3,7 @@
 // altında sohbet listesi. Birebir sohbet ekranında sağ üstteki üç nokta: profili gör, engelle, şikâyet et.
 // İkisi de kişiye özel kanaldaki `message:new` olayını dinler: yeni mesaj sayfa yenilemeden görünür.
 import { api } from '../api.js';
-import { esc, icon, avatarImg, formatCount, timeAgo, openSheet, toast, vipChip, levelChip } from '../ui.js';
+import { esc, icon, avatarImg, formatCount, timeAgo, openSheet, toast, vipChip, levelChip, dealerBadge, readTicks } from '../ui.js';
 import { onInbox, getUnreadNotificationCount } from '../inbox.js';
 import { openReportSheet } from './report.js';
 
@@ -54,8 +54,8 @@ export async function renderMessages(root) {
       <a class="conversation-link" href="#/chat/${c.id}" aria-label="${esc(c.user.display_name)} ile sohbet"></a>
       <span class="conversation-avatar">${avatarImg(c.user, 'avatar-md')}${c.user.is_online ? '<span class="online-dot"></span>' : ''}</span>
       <span class="conversation-body">
-        <b><span class="conversation-name">${esc(c.user.display_name)}</span>${vipChip(c.user.vip_level)}${levelChip(c.user.level)}</b>
-        <small>${c.last_message ? `${c.last_message.from_me ? 'Sen: ' : ''}${esc(c.last_message.text)}` : 'Sohbeti başlat'}</small>
+        <b><span class="conversation-name">${esc(c.user.display_name)}</span>${vipChip(c.user.vip_level)}${levelChip(c.user.level)}${dealerBadge(c.user)}</b>
+        <small>${c.last_message ? `${c.last_message.from_me ? `${readTicks(c.last_message_seen)} ` : ''}${esc(c.last_message.text)}` : 'Sohbeti başlat'}</small>
       </span>
       <span class="conversation-meta">
         <small>${esc(c.last_message?.time || '')}</small>
@@ -128,7 +128,8 @@ export async function renderMessages(root) {
   });
 
   // Yeni mesaj gelince listeyi sunucudan tazele (sıra, son mesaj ve okunmamış sayısı değişir)
-  return onInbox('message:new', () => load());
+  const stops = [onInbox('message:new', () => load()), onInbox('message:read', () => load())];
+  return () => stops.forEach((stop) => stop());
 }
 
 // Üç nokta menüsü (sohbet listesinde ve sohbet ekranında aynı): profili gör, engelle / engeli kaldır, şikâyet et

@@ -27,10 +27,12 @@ from app.schemas.dealer import (
 )
 from app.schemas.economy import RevenueRates
 from app.schemas.engagement import AdminEventOut, EventWrite
+from app.schemas.settings import MessageSettings, PerkOption, VipSettings, VipSettingsOut
 from app.schemas.host import HostApplicationAdminOut, HostReviewRequest, HostRevokeRequest
 from app.routers.economy import IdempotencyKey
 from app.services import (
-    admin_service, agency_service, animation_service, dealer_service, event_service, host_service, revenue_service, staff_service,
+    admin_service, agency_service, animation_service, dealer_service, event_service, host_service, revenue_service, settings_service,
+    staff_service, vip_service,
 )
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -116,6 +118,37 @@ async def adjust_balance(
 async def grant_vip(user_id: int, data: GrantVipRequest, staff: Staff("users.vip", recent_auth=True), db: DbSession):
     """Ücretsiz VIP verir (üyelik eşyalarıyla); para hareketi yok."""
     return await admin_service.grant_vip(db, staff.user.id, user_id, data.level, data.days)
+
+
+# ── Ayarlar: VIP ve ücretli mesaj ─────────────────────────────────────────────
+
+def _vip_settings_out() -> VipSettingsOut:
+    return VipSettingsOut(settings=settings_service.vip(),
+                          perk_options=[PerkOption(id=perk, label=label) for perk, label in vip_service.PERK_LABELS.items()])
+
+
+@router.get("/settings/vip", response_model=VipSettingsOut)
+async def get_vip_settings(_staff: Staff("vip.manage")):
+    return _vip_settings_out()
+
+
+@router.put("/settings/vip", response_model=VipSettingsOut)
+async def update_vip_settings(data: VipSettings, staff: Staff("vip.manage", recent_auth=True), db: DbSession):
+    """Hemen geçerli olur. Var olan üyelerin kazandığı seviye düşmez; puan eşiği yalnızca sonraki yükselişleri etkiler."""
+    await settings_service.save(db, staff.user.id, "vip", data)
+    return _vip_settings_out()
+
+
+@router.get("/settings/messages", response_model=MessageSettings)
+async def get_message_settings(_staff: Staff("messages.pricing")):
+    return settings_service.messages()
+
+
+@router.put("/settings/messages", response_model=MessageSettings)
+async def update_message_settings(data: MessageSettings, staff: Staff("messages.pricing", recent_auth=True), db: DbSession):
+    """Yayıncıya mesaj ücreti (0 = ücretsiz) ve ilk kaç mesajın ücretsiz olduğu."""
+    await settings_service.save(db, staff.user.id, "messages", data)
+    return settings_service.messages()
 
 
 # ── Odalar ve mesajlar ────────────────────────────────────────────────────────

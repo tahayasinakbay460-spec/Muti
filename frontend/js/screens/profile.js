@@ -152,7 +152,6 @@ export async function renderProfile(root, { params, query = {} }) {
 
           <div class="pf-who">
             <h1>${userName(user)}${user.is_verified ? `<span class="verified">${icon('verified', 17)}</span>` : ''}</h1>
-            <button class="pf-id ${user.vanity_id ? 'vanity-id' : ''}" data-action="copy-id">ID: ${esc(String(user.vanity_id || user.id))} ${icon('copy', 13)}</button>
             ${user.bio ? `<p class="pf-bio">${esc(user.bio)}</p>` : ''}
           </div>
 
@@ -161,7 +160,8 @@ export async function renderProfile(root, { params, query = {} }) {
               ? `<a class="pf-plate is-vip" href="#/vip"><img src="assets/icons3d/crown.webp" alt="" />VIP ${user.vip_level}</a>`
               : user.is_me ? '<a class="pf-plate is-vip" href="#/vip"><img src="assets/icons3d/crown.webp" alt="" />VIP ol</a>' : ''}
             <span class="pf-plate"><img src="assets/icons3d/medal.webp" alt="" />Lv.${user.level}</span>
-            ${user.is_host ? '<span class="pf-plate is-host"><img src="assets/icons3d/mic.webp" alt="" />Yayıncı</span>' : ''}
+            ${user.is_dealer ? '<span class="pf-plate is-dealer">🪙 Resmi bayi</span>' : ''}
+            <span class="pf-plate-pair">${user.is_host ? '<span class="pf-plate is-host"><img src="assets/icons3d/mic.webp" alt="" />Yayıncı</span>' : ''}<button class="pf-plate pf-id ${user.vanity_id ? 'vanity-id' : ''}" data-action="copy-id">ID ${esc(String(user.vanity_id || user.id))} ${icon('copy', 13)}</button></span>
           </div>
 
           <div class="pf-actions">

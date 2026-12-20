@@ -54,7 +54,7 @@ export function openGiftSheet({ gifts, balance, receivers, preselectedReceiverId
         if (result.lucky_win) toast(`🍀 x${result.lucky_multiplier} yakaladın! +${formatCoins(result.lucky_win)} coin`, 'success');
         if (result.closeSheet) sheet.close();
       } catch (error) {
-        toast(error.code === 'insufficient_balance' ? 'Coin bakiyen yetersiz. Cüzdandan coin alabilirsin.' : error.message, 'error');
+        toast(error.code === 'insufficient_balance' ? 'Coin bakiyen yetersiz. Cüzdandan coin yükleyebilirsin.' : error.message, 'error');
       } finally {
         isSending = false;
       }

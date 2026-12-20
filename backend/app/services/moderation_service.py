@@ -59,7 +59,7 @@ async def _vip_protected(db: AsyncSession, room: Room, actor_id: int, target_id:
         return
     target = await user_service.get_user(db, target_id)
     if vip_service.has_perk(target, perk):
-        raise ForbiddenError(f"Bu kişi VIP {vip_service.PERKS[perk]}+ üye: onu yalnızca oda sahibi {what}.",
+        raise ForbiddenError(f"Bu kişi VIP {vip_service.perk_level(perk)}+ üye: onu yalnızca oda sahibi {what}.",
                              code="vip_protected")
 
 

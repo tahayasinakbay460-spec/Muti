@@ -29,7 +29,7 @@ export function openShareSheet({ kind, room }) {
       <li>
         ${avatarImg(c.user, 'avatar-sm')}
         <span>${esc(c.user.display_name)}</span>
-        <button class="btn btn-sm btn-primary" data-send="${c.id}">Gönder</button>
+        <button class="btn btn-sm btn-primary" data-send="${c.id}">Gönder${c.message_price ? ` · 🪙 ${c.message_price}` : ''}</button>
       </li>`).join('') : '<li class="muted">Henüz sohbetin yok. Linki kopyalayıp gönderebilirsin.</li>';
   }).catch(() => { list.innerHTML = '<li class="muted">Sohbetler yüklenemedi.</li>'; });
 

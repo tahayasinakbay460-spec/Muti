@@ -18,7 +18,7 @@ payı yoktur.
 Ajansın payı hediye anında `agency_earnings` tablosuna yazılır (bakiye değişmez); ay sonunda
 panelden toplu ödenir (agency_service.settle_month).
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from sqlalchemy import select
@@ -28,7 +28,7 @@ from app.core.config import settings
 from app.models import Agency, AgencyEarning, AgencyMember
 from app.schemas.economy import RevenueRates
 
-IncomeSource = Literal["gift", "lucky_gift", "call"]
+IncomeSource = Literal["gift", "lucky_gift", "call", "message"]
 
 
 @dataclass(frozen=True)
@@ -56,7 +56,7 @@ async def active_agency_of(db: AsyncSession, host_id: int) -> Agency | None:
 def _host_percent(source: IncomeSource, in_agency: bool) -> int:
     if source == "lucky_gift":
         return settings.lucky_gift_receiver_share_percent
-    if source == "call":
+    if source in ("call", "message"):   # ücretli mesaj aramayla aynı oranda paylaşılır
         return settings.call_agency_host_share_percent if in_agency else settings.call_receiver_share_percent
     return settings.agency_host_share_percent if in_agency else settings.gift_receiver_share_percent
 
@@ -78,6 +78,15 @@ async def split_income(db: AsyncSession, host_id: int, coins: int, source: Incom
     )
 
 
+def difference(after: IncomeSplit, before: IncomeSplit) -> IncomeSplit:
+    """
+    Toplam üzerinden hesaplanan iki payın farkı = yalnızca son ödemenin payı. Küçük tutarlarda (5 coinlik
+    mesaj) her seferinde aşağı yuvarlayıp yayıncıya eksik ödememek için (bkz. paid_message_service).
+    """
+    return replace(after, host_diamonds=after.host_diamonds - before.host_diamonds,
+                   agency_diamonds=after.agency_diamonds - before.agency_diamonds)
+
+
 def record_agency_share(db: AsyncSession, split: IncomeSplit, host_id: int, coins: int, source: IncomeSource) -> None:
     """
     Ajansın payını kayda geçirir. commit YAPMAZ: hediyeyle aynı transaction'da kalıcı olur
@@ -86,7 +95,7 @@ def record_agency_share(db: AsyncSession, split: IncomeSplit, host_id: int, coin
     if split.agency_id is None or split.agency_diamonds <= 0:
         return
     db.add(AgencyEarning(
-        agency_id=split.agency_id, host_id=host_id, source="call" if source == "call" else "gift", coins=coins,
+        agency_id=split.agency_id, host_id=host_id, source=source if source in ("call", "message") else "gift", coins=coins,
         host_diamonds=split.host_diamonds, commission_percent=split.agency_percent,
         commission_diamonds=split.agency_diamonds,
     ))

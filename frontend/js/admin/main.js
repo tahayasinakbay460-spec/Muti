@@ -26,6 +26,8 @@ const PAGES = [
   { id: 'revenue', label: 'Gelir Oranları', icon: '📐', perm: 'finance.view' },
   { id: 'dealers', label: 'Coin Bayileri', icon: '🪙', perm: 'dealers.manage' },
   { id: 'hosts', label: 'Yayıncı Başvuruları', icon: '🎙️', perm: 'hosts.review' },
+  { id: 'vip', label: 'VIP Ayarları', icon: '👑', perm: 'vip.manage' },
+  { id: 'messagePricing', label: 'Mesaj Ücreti', icon: '💌', perm: 'messages.pricing' },
   { id: 'broadcast', label: 'Duyuru', icon: '📢', perm: 'broadcast.send' },
   { id: 'staff', label: 'Ekip', icon: '🛡️', perm: 'staff.manage' },
   { id: 'activity', label: 'İşlem Kaydı', icon: '📜', perm: 'staff.audit' },
@@ -46,7 +48,7 @@ const STAFF_ACTION_LABELS = {
   animation_created: 'Animasyon yüklendi', animation_updated: 'Animasyon düzenlendi',
   animation_file_replaced: 'Animasyon dosyası değişti', animation_sound_set: 'Animasyona ses eklendi',
   animation_sound_removed: 'Animasyon sesi kaldırıldı', animation_deleted: 'Animasyon silindi',
-  entry_effect_updated: 'Giriş efekti animasyonu değişti',
+  settings_updated: 'Ayar değiştirildi', entry_effect_updated: 'Giriş efekti animasyonu değişti',
 };
 
 // Para defterindeki işlem türlerinin Türkçe adları
@@ -56,6 +58,7 @@ const TX_LABELS = {
   chest_reward: 'Hazine sandığı', daily_checkin: 'Günlük giriş', task_reward: 'Görev ödülü', family_create: 'Aile kurma',
   cp_proposal: 'CP teklifi', cp_refund: 'CP iadesi', event_reward: 'Etkinlik ödülü', admin_adjustment: 'Yönetici düzeltmesi',
   reward: 'Ödül', call_charge: 'Arama ücreti', call_income: 'Arama geliri', agency_commission: 'Ajans komisyonu',
+  message_charge: 'Yayıncıya mesaj', message_income: 'Mesaj geliri',
   dealer_stock: 'Bayi stoğu', dealer_sale: 'Bayi satışı', dealer_topup: 'Bayiden coin',
 };
 const REASON_LABELS = Object.fromEntries(REASONS.map((r) => [r.id, r.label]));
@@ -325,7 +328,7 @@ async function openUserDrawer(userId) {
       </form>` : ''}
       ${can('users.vip') ? `<form class="card" id="vip-form"><h2>VIP ver <small>ücretsiz, eşyalarıyla</small></h2>
         <div class="form-row">
-          <select class="input" name="level"><option value="1">VIP 1 · Gümüş</option><option value="2">VIP 2 · Altın</option><option value="3">VIP 3 · Elmas</option></select>
+          <select class="input" name="level">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}">VIP ${n}</option>`).join('')}</select>
           <input class="input" name="days" type="number" min="1" max="365" value="30" />
           <button class="btn btn-primary">Ver</button>
         </div>
@@ -1009,8 +1012,8 @@ async function revenuePage(main) {
           ${row('Ajans yayıncısı', r.agency_host_percent, sample)}
           ${row('Ajans yayıncısı (en yüksek komisyon)', r.agency_host_percent, r.agency_commission_max_percent)}
           ${row('Şanslı hediye', r.lucky_gift_host_percent, 0)}
-          ${row('Ücretli arama (bağımsız)', r.call_host_percent, 0)}
-          ${row('Ücretli arama (ajans)', r.call_agency_host_percent, sample)}
+          ${row('Ücretli arama ve mesaj (bağımsız)', r.call_host_percent, 0)}
+          ${row('Ücretli arama ve mesaj (ajans)', r.call_agency_host_percent, sample)}
         </tbody>
       </table>
     </div>
@@ -1020,6 +1023,87 @@ async function revenuePage(main) {
       <p>Arama: sesli ${r.call_voice_price_per_minute} coin/dk · görüntülü ${r.call_video_price_per_minute} coin/dk · 1 elmas = ${r.diamond_to_coin_rate} coin · elmas çekimi ${r.withdrawals_enabled ? 'açık' : 'kapalı'}</p>
       <p style="color:var(--muted)">Oranlar sunucu ayarında (.env): GIFT_RECEIVER_SHARE_PERCENT, AGENCY_HOST_SHARE_PERCENT, AGENCY_COMMISSION_MAX_PERCENT, COIN_PRICE_PER_1000_KURUS, DEALER_DISCOUNT_PERCENT. Değişiklik sunucu yeniden başlayınca geçerli olur. Uygulamaya PLATFORM_MIN_SHARE_PERCENT'ten az pay bırakan ayarla sunucu açılmaz.</p>
     </div>`;
+}
+
+// ─── VIP ayarları ve mesaj ücreti ─────────────────────────────────────────────
+async function vipSettingsPage(main) {
+  let data = await api.adminVipSettings();
+
+  function render() {
+    const s = data.settings;
+    const levelOptions = (selected) => s.levels.map((_, i) => `<option value="${i + 1}" ${i + 1 === selected ? 'selected' : ''}>VIP ${i + 1}</option>`).join('');
+    main.innerHTML = `
+      <form id="vip-settings">
+        <div class="card"><h2>Üyelik</h2>
+          <p class="hint">Üyelik süresi dolmadan coin yükleyenin (paket ya da bayi) süresi yeniden bu gün sayısına tamamlanır; yüklemeyenin VIP'i düşer, seviyesi saklanır.</p>
+          <div class="form-row">
+            <label class="field">Fiyat (coin)<input class="input" name="membership_price" type="number" min="1" value="${s.membership_price}" required /></label>
+            <label class="field">Süre (gün)<input class="input" name="membership_days" type="number" min="1" max="365" value="${s.membership_days}" required /></label>
+          </div>
+        </div>
+        <div class="card table-wrap" style="margin-top:16px"><h2>Seviyeler</h2>
+          <p class="hint">VIP'ken harcanan her coin 1 puandır. Üyelerin kazandığı seviye, puan eşiği değişince düşmez.</p>
+          <table><thead><tr><th>Seviye</th><th>Gereken puan</th><th>Günlük ödül (coin)</th></tr></thead>
+          <tbody>${s.levels.map((level, i) => `
+            <tr><td><span class="tag tag-gold">VIP ${i + 1}</span></td>
+              <td><input class="input" name="points" type="number" min="0" value="${level.points}" ${i === 0 ? 'readonly title="Üyelik alan herkes VIP 1 başlar"' : ''} required /></td>
+              <td><input class="input" name="daily_coins" type="number" min="0" max="10000" value="${level.daily_coins}" required /></td></tr>`).join('')}</tbody></table>
+        </div>
+        <div class="card table-wrap" style="margin-top:16px"><h2>Ayrıcalıklar</h2>
+          <p class="hint">Her ayrıcalık seçilen seviyede açılır, üst seviyelerde de geçerlidir.</p>
+          <table><tbody>${data.perk_options.map((perk) => `
+            <tr><td>${esc(perk.label)}</td><td><select class="input" data-perk="${perk.id}">${levelOptions(s.perks[perk.id])}</select></td></tr>`).join('')}</tbody></table>
+        </div>
+        <div class="form-row" style="margin-top:16px"><button class="btn btn-primary">Kaydet</button></div>
+      </form>`;
+    main.querySelector('#vip-settings').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.target;
+      const numbers = (name) => [...form.querySelectorAll(`[name="${name}"]`)].map((input) => Number(input.value));
+      const points = numbers('points');
+      if (points.some((value, i) => i && value <= points[i - 1])) {
+        toast('Her seviyenin puanı bir öncekinden büyük olmalı.', 'error');
+        return;
+      }
+      const daily = numbers('daily_coins');
+      try {
+        data = await api.adminSaveVipSettings({
+          membership_price: numbers('membership_price')[0],
+          membership_days: numbers('membership_days')[0],
+          levels: points.map((value, i) => ({ points: value, daily_coins: daily[i] })),
+          perks: Object.fromEntries([...form.querySelectorAll('[data-perk]')].map((select) => [select.dataset.perk, Number(select.value)])),
+        });
+        toast('VIP ayarları kaydedildi, hemen geçerli.', 'success');
+        render();
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+    });
+  }
+  render();
+}
+
+async function messagePricingPage(main) {
+  const s = await api.adminMessageSettings();
+  main.innerHTML = `
+    <form class="card" id="message-settings"><h2>Yayıncıya mesaj ücreti</h2>
+      <p class="hint">Onaylı yayıncıya yazan kişi öder; yazı, sesli mesaj ve fotoğraf aynı ücret. Yayıncının cevabı ve normal kullanıcıların birbirine yazması ücretsizdir. Yayıncının payı: Gelir Oranları sayfası.</p>
+      <div class="form-row">
+        <label class="field">Mesaj başı coin (0 = ücretsiz)<input class="input" name="price" type="number" min="0" max="10000" value="${s.price}" required /></label>
+        <label class="field">Her yayıncıya ilk kaç mesaj ücretsiz<input class="input" name="free_messages" type="number" min="0" max="100" value="${s.free_messages}" required /></label>
+        <button class="btn btn-primary">Kaydet</button>
+      </div>
+    </form>`;
+  main.querySelector('#message-settings').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const f = event.target.elements;
+    try {
+      await api.adminSaveMessageSettings({ price: Number(f.price.value), free_messages: Number(f.free_messages.value) });
+      toast('Mesaj ücreti kaydedildi, hemen geçerli.', 'success');
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  });
 }
 
 // ─── Coin bayileri ────────────────────────────────────────────────────────────
@@ -1143,6 +1227,7 @@ const RENDERERS = {
   overview: overviewPage, finance: financePage, transactions: transactionsPage, users: usersPage, messages: messagesPage,
   rooms: roomsPage, reports: reportsPage, catalog: catalogPage, events: eventsPage, agencies: agenciesPage, broadcast: broadcastPage,
   settlements: settlementsPage, hosts: hostsPage, revenue: revenuePage, dealers: dealersPage,
+  vip: vipSettingsPage, messagePricing: messagePricingPage,
   staff: staffPage, activity: activityPage,
   animations: (main) => animationsPage(main, { toast, confirmTap }),
 };

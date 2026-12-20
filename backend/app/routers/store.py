@@ -14,7 +14,7 @@ from app.schemas.store import (
     DailyRewardResult, EquipRequest, OwnedItemOut, StoreItemOut, StorePurchaseRequest, StorePurchaseResult,
     VanityIdRequest, VipPurchaseResult, VipStatus,
 )
-from app.services import store_service, user_service, vip_service
+from app.services import settings_service, store_service, user_service, vip_service
 
 router = APIRouter(tags=["store"])
 
@@ -51,6 +51,12 @@ async def list_user_items(target_id: int, _user_id: CurrentUserId, db: DbSession
 @router.get("/vip", response_model=VipStatus)
 async def get_vip_status(user: CurrentUser, db: DbSession):
     return await vip_service.get_status(db, user)
+
+
+@router.get("/vip/perks", response_model=dict[str, int])
+async def get_vip_perks(_user_id: CurrentUserId):
+    """Hangi ayrıcalık kaçıncı VIP seviyesinde açılıyor. Ekranlar kilit yazısını buradan çizer ("VIP 4 ile açılır")."""
+    return settings_service.vip().perks
 
 
 @router.post("/vip/purchase", response_model=VipPurchaseResult)

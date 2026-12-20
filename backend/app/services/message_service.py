@@ -5,6 +5,8 @@ Mesaj REST ile gönderilir (POST). Kaydedildikten sonra karşı tarafa kişiye �
 WebSocket'ten (/ws/me) `message:new` olayı itilir; böylece sohbet açıksa mesaj anında
 görünür, değilse bildirim çıkar. Uygulama kapalıyken bildirim (push notification)
 mobil aşamanın işi.
+
+Onaylı yayıncıya yazmak ücretlidir: kurallar paid_message_service.py'de, kesinti mesajla aynı transaction'da.
 """
 from datetime import datetime
 
@@ -17,14 +19,15 @@ from app.core.database import SessionLocal, utcnow
 from app.core.errors import AppError, NotFoundError
 from app.core.logs import audit
 from app.core.timefmt import as_utc, clock_label
-from app.models import Call, Conversation, Gift, Message, RoomMessage
+from app.models import Call, Conversation, Gift, Message, RoomMessage, User
 from app.realtime import events
 from app.realtime.hub import user_hub
 from app.schemas.economy import GiftOut, GiftSendRequest
 from app.schemas.message import (
     ConversationDetail, ConversationGiftRequest, ConversationGiftResult, ConversationSummary, MessageOut,
+    MessageSendResult,
 )
-from app.services import engagement_service, gift_service, media_service, user_service, wallet_service
+from app.services import engagement_service, gift_service, media_service, paid_message_service, user_service, wallet_service
 from app.services.media_storage import media_storage
 
 # Sesli mesajda kabul edilen ses biçimleri → dosya uzantısı. Tarayıcılar MediaRecorder ile
@@ -92,10 +95,32 @@ async def _get_conversation(db: AsyncSession, me: int, conversation_id: int) -> 
     return conversation
 
 
-async def _reset_my_unread(db: AsyncSession, conversation: Conversation, me: int) -> None:
-    unread_column = "unread_low" if conversation.user_low_id == me else "unread_high"
-    await db.execute(update(Conversation).where(Conversation.id == conversation.id).values({unread_column: 0}))
+async def _mark_read(db: AsyncSession, conversation: Conversation, me: int) -> None:
+    """
+    Okunmamış sayacımı sıfırlar ve "şu mesaja kadar okudum" bilgisini yazar; karşı taraf "Görüldü"yü anında görür.
+    Neden yalnızca saat değil de mesaj id'si? Ben sohbeti açarken yolda olan bir mesaj, henüz görmediğim halde
+    saate bakılırsa "görüldü" sayılabilirdi.
+    """
+    side = "low" if conversation.user_low_id == me else "high"
+    read_id, read_at = f"{side}_read_message_id", f"{side}_read_at"
+    last_id = await db.scalar(select(func.max(Message.id)).where(
+        Message.conversation_id == conversation.id, Message.sender_id != me))
+    now = utcnow()
+    await db.execute(update(Conversation).where(Conversation.id == conversation.id).values({f"unread_{side}": 0}))
+    is_new = False
+    if last_id is not None:
+        # Yalnızca yeni bir şey okunduysa: sohbeti ikinci kez açmak "Görüldü 14:05" saatini değiştirmesin.
+        result = await db.execute(
+            update(Conversation)
+            .where(Conversation.id == conversation.id, func.coalesce(getattr(Conversation, read_id), 0) < last_id)
+            .values({read_id: last_id, read_at: now})
+        )
+        is_new = result.rowcount == 1
     await db.commit()
+    if is_new:
+        await user_hub.publish(_other_user_id(conversation, me), events.MESSAGE_READ, {
+            "conversation_id": conversation.id, "message_id": last_id, "read_at": now.isoformat(),
+        })
 
 
 # ── İşlemler ──────────────────────────────────────────────────────────────────
@@ -110,6 +135,11 @@ async def list_conversations(db: AsyncSession, me: int, limit: int = 50) -> list
         .limit(limit)
     ))
     users = await user_service.load_users_out(db, {_other_user_id(c, me) for c in conversations}, me)
+    my_user = await user_service.get_user(db, me)
+
+    def next_price(c: Conversation) -> int:
+        price, free_left = paid_message_service.terms(c, my_user, users[_other_user_id(c, me)].is_host)
+        return 0 if free_left else price
 
     return [
         ConversationSummary(
@@ -121,6 +151,9 @@ async def list_conversations(db: AsyncSession, me: int, limit: int = 50) -> list
                 _message_out(c.last_message_sender_id, c.last_message_text, c.last_message_at, me)
                 if c.last_message_at else None
             ),
+            # Karşı tarafın okunmamış sayısı yalnızca benim mesajlarımı sayar: sıfırsa hepsini okumuş.
+            last_message_seen=c.last_message_sender_id == me and _my_unread(c, _other_user_id(c, me)) == 0,
+            message_price=next_price(c),
         )
         for c in conversations if _other_user_id(c, me) in users
     ]
@@ -145,16 +178,23 @@ async def get_conversation(
     messages = list(await db.scalars(statement))[::-1]
 
     # Sohbeti açtım → benim tarafımdaki okunmamış sayacı sıfırla.
-    await _reset_my_unread(db, conversation, me)
+    await _mark_read(db, conversation, me)
 
     other_id = _other_user_id(conversation, me)
+    other_is_low = conversation.user_low_id == other_id
+    peer_read_at = conversation.low_read_at if other_is_low else conversation.high_read_at
     other = await user_service.present_user(db, await user_service.get_user(db, other_id), me)
+    price, free_left = paid_message_service.terms(conversation, await user_service.get_user(db, me), other.is_host)
     return ConversationDetail(
         id=conversation.id,
         user_id=other_id,
         user=other,
         unread_count=0,
         messages=await _present_many(db, messages, me),
+        peer_read_message_id=conversation.low_read_message_id if other_is_low else conversation.high_read_message_id,
+        peer_read_at=as_utc(peer_read_at) if peer_read_at else None,
+        message_price=price,
+        free_messages_left=free_left,
     )
 
 
@@ -183,15 +223,24 @@ async def open_conversation(db: AsyncSession, me: int, other_id: int) -> int:
     return conversation.id
 
 
-async def _store_message(db: AsyncSession, conversation: Conversation, me: int, *, preview: str, **fields) -> Message:
+async def _store_message(
+    db: AsyncSession, conversation: Conversation, me: int, *, preview: str,
+    paid: tuple[User, User] | None = None, **fields,
+) -> tuple[Message, paid_message_service.Charge | None]:
     """
     Her türden mesajın ortak yolu: satırı yazar, sohbet satırındaki "son mesaj" kopyasını ve karşı
     tarafın okunmamış sayacını günceller, commit eder, sonra iki tarafa `message:new` yayınlar.
     `preview`: sohbet listesinde görünen kısa yazı (yazılı mesajda metnin kendisi).
+    `paid`: (gönderen, yayıncı) verilirse mesaj ücretlidir; kesinti de bu transaction'ın içindedir.
     """
     now = utcnow()
+    number = await paid_message_service.count(db, conversation.id) if paid else 0
     message = Message(conversation_id=conversation.id, sender_id=me, created_at=now, **fields)
     db.add(message)
+    charge = None
+    if paid:
+        await db.flush()   # mesajın id'si ücret kaydında kullanılıyor
+        charge = await paid_message_service.charge(db, conversation.id, message.id, number, *paid)
 
     # Sayaç "şu anki değere +1" şeklinde, veritabanında artıyor (aynı anda iki mesajda kayıp olmaz).
     other_unread = Conversation.unread_high if conversation.user_low_id == me else Conversation.unread_low
@@ -215,21 +264,66 @@ async def _store_message(db: AsyncSession, conversation: Conversation, me: int, 
             "sender": sender.model_dump(mode="json"),
             "message": presented.model_dump(mode="json"),
         })
-    return message
+    if charge and charge.coins:
+        audit("paid_message", conversation_id=conversation.id, message_id=message.id, coins=charge.coins)
+    return message, charge
 
 
-async def send_message(db: AsyncSession, me: int, conversation_id: int, text: str) -> MessageOut:
+async def _find_sent(db: AsyncSession, me: int, conversation_id: int, client_key: str | None) -> MessageSendResult | None:
+    """Bu istek daha önce işlendiyse o mesajı döner (ikinci kez yazılmaz, ikinci kez ücret kesilmez)."""
+    if client_key is None:
+        return None
+    message = await db.scalar(select(Message).where(
+        Message.conversation_id == conversation_id, Message.sender_id == me, Message.client_key == client_key))
+    if message is None:
+        return None
+    return MessageSendResult(**(await _present_many(db, [message], me))[0].model_dump())
+
+
+async def _send(
+    db: AsyncSession, me: int, conversation: Conversation, client_key: str | None, *, preview: str, **fields,
+) -> MessageSendResult:
+    """Kişinin yazdığı mesajın (yazı, ses, fotoğraf) ortak yolu: gerekiyorsa ücret, tekrar eden istek kontrolü."""
+    conversation_id = conversation.id
+    sender = await user_service.get_user(db, me)
+    receiver = await user_service.get_user(db, _other_user_id(conversation, me))
+    paid = (sender, receiver) if paid_message_service.applies(sender, receiver.is_host) else None
+    try:
+        message, charge = await _store_message(
+            db, conversation, me, preview=preview, paid=paid, client_key=client_key, **fields)
+    except IntegrityError:
+        # Aynı anahtarla iki istek aynı anda geldi, diğeri önce yazdı: bizimki (ücretiyle) geri alınır.
+        await db.rollback()
+        sent = await _find_sent(db, me, conversation_id, client_key)
+        if sent is None:
+            raise
+        return sent
+    except Exception:
+        await db.rollback()   # yetersiz bakiye dahil: mesaj da sayaç da yazılmamış olur
+        raise
+    result = MessageSendResult(**(await _present_many(db, [message], me))[0].model_dump())
+    if charge:
+        result.charged_coins, result.coin_balance, result.free_messages_left = (
+            charge.coins, charge.coin_balance, charge.free_left)
+    return result
+
+
+async def send_message(
+    db: AsyncSession, me: int, conversation_id: int, text: str, client_key: str | None = None,
+) -> MessageSendResult:
     conversation = await _get_conversation(db, me, conversation_id)
     await user_service.require_not_blocked(db, me, _other_user_id(conversation, me))
-    message = await _store_message(db, conversation, me, preview=text, text=text, kind="text")
-    return (await _present_many(db, [message], me))[0]
+    if sent := await _find_sent(db, me, conversation_id, client_key):
+        return sent
+    return await _send(db, me, conversation, client_key, preview=text, text=text, kind="text")
 
 
 # ── Sesli mesaj ───────────────────────────────────────────────────────────────
 
 async def send_voice(
     db: AsyncSession, me: int, conversation_id: int, content_type: str, data: bytes, duration_seconds: int,
-) -> MessageOut:
+    client_key: str | None = None,
+) -> MessageSendResult:
     """
     Sesli mesaj: ses dosyası diske, mesaj satırı veritabanına yazılır.
     Sınırlar sunucuda: tür, boyut, süre. (Süreyi istemci söyler, üst sınırı biz koyarız.
@@ -237,6 +331,8 @@ async def send_voice(
     """
     conversation = await _get_conversation(db, me, conversation_id)
     await user_service.require_not_blocked(db, me, _other_user_id(conversation, me))
+    if sent := await _find_sent(db, me, conversation_id, client_key):
+        return sent
     extension = VOICE_CONTENT_TYPES.get(content_type.split(";")[0].strip().lower())
     if extension is None:
         raise AppError("Bu ses biçimi desteklenmiyor.", code="unsupported_audio")
@@ -249,28 +345,34 @@ async def send_voice(
 
     key = await media_storage.save("voice", extension, data)
     try:
-        message = await _store_message(
-            db, conversation, me, preview="🎤 Sesli mesaj", text="🎤 Sesli mesaj", kind="voice",
+        return await _send(
+            db, me, conversation, client_key, preview="🎤 Sesli mesaj", text="🎤 Sesli mesaj", kind="voice",
             media_path=key, duration_seconds=duration_seconds,
         )
     except Exception:
         # Mesaj yazılamadıysa sahipsiz dosya diskte kalmasın.
-        await db.rollback()
         await media_storage.delete(key)
         raise
-    return (await _present_many(db, [message], me))[0]
 
 
-async def send_image(db: AsyncSession, me: int, conversation_id: int, content_type: str, data: bytes) -> MessageOut:
+async def send_image(
+    db: AsyncSession, me: int, conversation_id: int, content_type: str, data: bytes, client_key: str | None = None,
+) -> MessageSendResult:
     """Sohbette fotoğraf. Doğrulama ve saklama media_service'te (tür, boyut, sihirli bayt, sıklık)."""
     conversation = await _get_conversation(db, me, conversation_id)
     await user_service.require_not_blocked(db, me, _other_user_id(conversation, me))
+    if sent := await _find_sent(db, me, conversation_id, client_key):
+        return sent
     user = await user_service.get_user(db, me)
     upload = await media_service.store_image(db, user, "chat", content_type, data)
-    message = await _store_message(
-        db, conversation, me, preview="📷 Fotoğraf", text="📷 Fotoğraf", kind="image", media_path=upload.key,
-    )
-    return (await _present_many(db, [message], me))[0]
+    upload_key = upload.key
+    try:
+        return await _send(
+            db, me, conversation, client_key, preview="📷 Fotoğraf", text="📷 Fotoğraf", kind="image", media_path=upload_key,
+        )
+    except Exception:
+        await media_service.discard(db, upload_key)
+        raise
 
 
 async def voice_file(db: AsyncSession, me: int, conversation_id: int, message_id: int) -> tuple[str, str]:
@@ -304,7 +406,7 @@ async def send_gift(
     message_out = None
     if not is_replay:
         preview = f"🎁 {result.gift.name} x{result.quantity}"
-        message = await _store_message(
+        message, _ = await _store_message(
             db, conversation, me, preview=preview, text=preview,
             kind="gift", gift_id=result.gift.id, quantity=result.quantity,
         )
@@ -347,7 +449,7 @@ async def add_call_message(db: AsyncSession, call: Call) -> None:
 async def mark_read(db: AsyncSession, me: int, conversation_id: int) -> None:
     """Sohbet ekranı açıkken gelen mesajı okundu say (sayaç sıfırlanır)."""
     conversation = await _get_conversation(db, me, conversation_id)
-    await _reset_my_unread(db, conversation, me)
+    await _mark_read(db, conversation, me)
 
 
 async def total_unread(db: AsyncSession, me: int) -> int:

@@ -1,29 +1,31 @@
 // Cüzdan: "Coin" sekmesi (bakiye, paketler, geçmiş) ve "Gelir" sekmesi (hediyelerden kazanılan elmaslar)
 import { api } from '../api.js';
-import { esc, icon, avatarImg, formatCoins, toast } from '../ui.js';
+import { esc, icon, avatarImg, formatCoins, toast, dealerBadge } from '../ui.js';
 import { flagEmoji } from '../countries.js';
 
 const TX_ICONS = {
   gift_sent: 'gift', gift_received: 'gift', exchange: 'flame', lucky_win: 'flame', chest_reward: 'gift',
   vip_purchase: 'crown', vip_daily: 'crown', store_purchase: 'crown', dealer_topup: 'wallet',
+  message_charge: 'chat', message_income: 'chat', call_charge: 'phone', call_income: 'phone',
 };
 
-// Resmi bayiler: kullanıcı bayiye mesaj atar, ödemeyi bayiyle yapar, bayi coin'i ID'sine gönderir
-function dealerSection(dealers) {
+// Coins Bank: resmi bayiler. Kullanıcı bayiye yazar, bayi coin'i ID'sine gönderir. Burada satış/ödeme dili
+// kullanılmaz (müşteri kararı, 2026-12-20); kimin resmi olduğu rozetten anlaşılır.
+function dealerSection(dealers, myId) {
   if (!dealers.length) return '';
   return `
     <section class="section">
-      <div class="section-head"><h2>Bayiden coin al</h2></div>
-      <p class="demo-note">Resmi bayilerimize yaz, ödemeyi onlarla yap; coin birkaç dakikada hesabına gelir.
-        <b>Yalnızca bu listedeki bayilere ödeme yap.</b> Kendini bayi diye tanıtan başka hesaplar dolandırıcıdır.</p>
+      <div class="section-head"><h2>🏦 Coins Bank</h2></div>
+      <p class="demo-note">Coin için resmi bayilerimize yazabilirsin. <b>Yalnızca “Resmi bayi” rozeti olanlara güven;</b> rozeti Muti verir.</p>
+      <p class="dealer-id-row">Bayiye ileteceğin numara <button class="dealer-my-id" data-copy-my-id="${myId}">ID ${myId} ${icon('copy', 12)}</button></p>
       ${dealers.map((d) => `
         <div class="member-row">
           ${avatarImg(d.user, 'avatar-md')}
           <span class="member-info">
-            <b>${d.user.country ? `${flagEmoji(d.user.country)} ` : ''}${esc(d.user.display_name)} <span class="dealer-badge">Resmi bayi</span></b>
-            <small>${esc(d.note || `ID ${d.user.id}`)}</small>
+            <b>${d.user.country ? `${flagEmoji(d.user.country)} ` : ''}${esc(d.user.display_name)} ${dealerBadge(d.user)}</b>
+            <small>${d.user.is_online ? '<i class="is-on">Çevrimiçi</i> · ' : ''}ID ${d.user.id}${d.note ? ` · ${esc(d.note)}` : ''}</small>
           </span>
-          <button class="btn btn-sm btn-primary" data-dealer-chat="${d.user.id}">Yaz</button>
+          <button class="btn btn-sm btn-primary" data-dealer-chat="${d.user.id}">Mesaj</button>
         </div>`).join('')}
     </section>`;
 }
@@ -99,7 +101,7 @@ export async function renderWallet(root, { query }) {
         ${icon('chevron-right', 18)}
       </a>` : ''}
 
-      ${dealerSection(dealers)}
+      ${dealerSection(dealers, me.id)}
 
       ${bundles.length ? `
       <section class="section">
@@ -139,7 +141,7 @@ export async function renderWallet(root, { query }) {
       <section class="balance-card balance-card-diamond">
         <small>Elmas bakiyen</small>
         <div class="balance-amount"><span class="diamond-lg">💎</span><b id="diamond-balance">${formatCoins(income.diamond_balance)}</b></div>
-        <p>Sana gönderilen her hediyenin değerinin <b>%${income.share_percent}</b>'i elmas olarak hesabına geçer${income.agency_name ? ` (${esc(income.agency_name)} ajansı)` : ''}.</p>
+        <p>Sana gönderilen her hediyenin değerinin <b>%${income.share_percent}</b>'i elmas olarak hesabına geçer; ücretli mesaj ve aramalardan da pay alırsın${income.agency_name ? ` (${esc(income.agency_name)} ajansı)` : ''}.</p>
       </section>
       ${income.agency_name ? '' : `<p class="demo-note" id="agency-hint"></p>`}
 
@@ -213,6 +215,12 @@ export async function renderWallet(root, { query }) {
     const tabButton = event.target.closest('[data-wallet-tab]');
     if (tabButton && tabButton.dataset.walletTab !== tab) return showTab(tabButton.dataset.walletTab);
 
+    const myId = event.target.closest('[data-copy-my-id]')?.dataset.copyMyId;
+    if (myId) {
+      // Pano izni yoksa (http'de bazı tarayıcılar) numara zaten ekranda yazıyor
+      navigator.clipboard?.writeText(myId).then(() => toast('ID kopyalandı', 'success')).catch(() => {});
+      return;
+    }
     const dealerChat = event.target.closest('[data-dealer-chat]');
     if (dealerChat) {
       dealerChat.disabled = true;

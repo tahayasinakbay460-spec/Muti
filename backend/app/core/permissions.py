@@ -21,6 +21,8 @@ PERMISSIONS: dict[str, str] = {
     "users.ban": "Kullanıcı banlama / banı kaldırma",
     "users.balance": "Bakiye düzeltme",
     "users.vip": "Ücretsiz VIP verme",
+    "vip.manage": "VIP ayarları: fiyat, süre, seviye puanları, günlük ödül, ayrıcalıkların seviyesi",
+    "messages.pricing": "Yayıncıya mesaj ücreti ve ücretsiz mesaj sayısı",
     "reports.manage": "Şikâyetleri karara bağlama",
     "rooms.manage": "Odaları görme ve kapatma",
     "messages.read": "Özel mesaj ve oda sohbeti okuma",
@@ -38,14 +40,16 @@ PERMISSIONS: dict[str, str] = {
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     # Her şey
     "admin": frozenset(PERMISSIONS),
-    # Topluluk güvenliği: şikâyet, ban, oda kapatma. Paraya dokunamaz.
+    # Topluluk güvenliği: şikâyet, ban, oda kapatma. Ayrıca VIP ayarları ve VIP verme (müşteri kararı,
+    # 2026-12-20). Bakiyelere ve finans sayfalarına dokunamaz.
     "moderator": frozenset({
         "dashboard.view", "users.view", "users.ban", "reports.manage", "rooms.manage", "messages.read",
-        "hosts.review",
+        "hosts.review", "users.vip", "vip.manage",
     }),
     # Para tarafı: gelir raporları, para hareketleri, bakiye düzeltme. Kimseyi banlayamaz.
     "finance": frozenset({
         "dashboard.view", "finance.view", "users.view", "users.balance", "agencies.settle", "dealers.manage",
+        "messages.pricing",
     }),
 }
 

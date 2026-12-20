@@ -89,6 +89,7 @@ class Transaction(Base):
     # purchase | gift_sent | gift_received | reward | exchange | store_purchase | vip_purchase
     # | vip_daily | lucky_win | chest_reward | call_charge (arayanın dakika ücreti)
     # | call_income (arananın elmas payı) | agency_commission (ajansın ay sonu komisyonu)
+    # | message_charge (yayıncıya ücretli mesaj) | message_income (yayıncının mesaj payı)
     # | dealer_stock (bayiye toptan stok, dealer_coin) | dealer_sale (bayinin sattığı, dealer_coin)
     # | dealer_topup (kullanıcının bayiden aldığı coin)
     type: Mapped[str] = mapped_column(String(32))

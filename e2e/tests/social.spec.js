@@ -76,3 +76,19 @@ test('Mesajlar: arama, dört kısayol; Anılar: paylaş tuşu', async ({ page })
   await page.goto('/#/moments');
   await expect(page.locator('.fab-compose')).toBeVisible();
 });
+
+test('Mesaj görüldü: karşı taraf sohbeti açınca çift tik ve "Görüldü" yazısı çıkar', async ({ page, request }) => {
+  const other = await newGuest(request);
+  await page.goto(`/#/profile/${other.user.id}`);
+  await page.locator('[data-action="message"]').click();
+  await page.locator('#composer input[name="text"]').fill('Selam!');
+  await page.locator('#composer .chat-composer-send').click();
+  await expect(page.locator('.bubble.is-mine .ticks')).toHaveText('✓');
+  await expect(page.locator('#chat-price')).toBeHidden();      // yayıncı olmayana yazmak ücretsiz
+
+  const chatId = page.url().split('/chat/')[1];
+  const opened = await request.get(`/api/v1/conversations/${chatId}`, { headers: { Authorization: `Bearer ${other.access_token}` } });
+  expect(opened.ok()).toBeTruthy();
+  await expect(page.locator('.bubble.is-mine .ticks')).toHaveText('✓✓');
+  await expect(page.locator('.chat-seen')).toContainText('Görüldü');
+});

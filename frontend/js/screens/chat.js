@@ -2,13 +2,15 @@
 //   Üst: geri · kişi · 📞 sesli arama · 🎥 görüntülü arama · ⋯
 //   Orta: mesajlar. Her balonun altında saat; araya gün değişince ya da uzun boşlukta tarih çizgisi girer
 //         ("Bugün 17:22", "Dün 09:10", "07.11 17:22"). Türler: yazı, sesli mesaj, hediye, arama izi.
+//   Gönderdiğim balonlarda tik: ✓ iletildi, ✓✓ görüldü; son mesajımın altında "Görüldü 14:05".
+//   Karşıdaki onaylı yayıncıysa yazma alanının üstünde mesaj ücreti / kalan ücretsiz mesaj görünür.
 //   Alt: [🎁] [ Bir şey söyle… ] [🎤 / ➤] — kutu boşken mikrofon, yazınca gönder tuşu (WhatsApp gibi).
 import { findAppLink } from '../share-link.js';
-import { api } from '../api.js';
+import { api, newIdempotencyKey } from '../api.js';
 import { startOutgoingCall } from '../call.js';
 import { onInbox, setOpenConversation, refreshUnread } from '../inbox.js';
 import { clock, duration, needsSeparator, separatorLabel } from '../chat-format.js';
-import { esc, icon, avatarImg, toast, openPhotoViewer } from '../ui.js';
+import { esc, icon, avatarImg, toast, openPhotoViewer, dealerBadge, readTicks, formatCoins } from '../ui.js';
 import { choosePhoto } from '../photo-upload.js';
 import { openGiftSheet } from './gift-sheet.js';
 
@@ -50,7 +52,7 @@ function messageHtml(m) {
   return `
     <div class="bubble bubble-${m.kind} ${m.from_me ? 'is-mine' : ''}" ${m.id ? `data-id="${m.id}"` : ''}>
       ${bubbleBody(m)}
-      <small class="bubble-time">${time}</small>
+      <small class="bubble-time">${time}${m.from_me ? readTicks(false) : ''}</small>
     </div>`;
 }
 
@@ -72,13 +74,14 @@ export async function renderChat(root, { params, query = {} }) {
         <a class="icon-btn" href="#/messages" data-back aria-label="Geri">${icon('chevron-left', 22)}</a>
         <a class="chat-peer" href="#/profile/${user.id}">
           ${avatarImg(user, 'avatar-sm')}
-          <span><b>${esc(user.display_name)}</b><small>${user.is_online ? 'Çevrimiçi' : 'Çevrimdışı'}</small></span>
+          <span><b>${esc(user.display_name)}${dealerBadge(user)}</b><small>${user.is_online ? 'Çevrimiçi' : 'Çevrimdışı'}</small></span>
         </a>
         <button class="icon-btn icon-btn-plain" data-action="call-voice" aria-label="Sesli ara">${icon('phone', 21)}</button>
         <button class="icon-btn icon-btn-plain" data-action="call-video" aria-label="Görüntülü ara">${icon('video', 22)}</button>
         <button class="icon-btn icon-btn-plain" data-action="chat-menu" aria-label="Seçenekler">${icon('more', 20)}</button>
       </header>
       <div class="chat-thread" id="thread">${conversation.messages.map(withSeparator).join('') || '<p class="chat-empty">İlk mesajı sen yaz 👋</p>'}</div>
+      <div class="chat-price" id="chat-price" hidden></div>
       <form class="chat-composer" id="composer">
         <button type="button" class="chat-composer-btn chat-composer-gift" data-action="gift" aria-label="Hediye gönder">🎁</button>
         <button type="button" class="chat-composer-btn chat-composer-photo" data-action="photo" aria-label="Fotoğraf gönder">${icon('image', 19)}</button>
@@ -121,10 +124,54 @@ export async function renderChat(root, { params, query = {} }) {
   }
   loadPhotos();
 
+  // ── Görüldü ──
+  // Karşı tarafın okuduğu son mesajıma kadar çift tik; en sondaki mesajım okunduysa altında "Görüldü 14:05".
+  const read = { id: conversation.peer_read_message_id || 0, at: conversation.peer_read_at };
+  function paintRead() {
+    thread.querySelector('.chat-seen')?.remove();
+    const mine = [...thread.querySelectorAll('.bubble.is-mine[data-id]')];
+    mine.forEach((bubble) => {
+      if (Number(bubble.dataset.id) > read.id) return;
+      const ticks = bubble.querySelector('.ticks:not(.is-read)');
+      if (ticks) ticks.outerHTML = readTicks(true);
+    });
+    const last = mine.at(-1);
+    if (!last || last !== thread.lastElementChild || Number(last.dataset.id) > read.id) return;
+    const at = read.at && new Date(read.at);
+    const when = at ? ` ${at.toDateString() === new Date().toDateString() ? clock(at) : separatorLabel(at)}` : '';
+    last.insertAdjacentHTML('afterend', `<div class="chat-seen">Görüldü${when}</div>`);
+  }
+  paintRead();
+
+  // ── Yayıncıya ücretli mesaj ──
+  const priceEl = root.querySelector('#chat-price');
+  const pricing = { price: conversation.message_price, freeLeft: conversation.free_messages_left };
+  function paintPrice(isBroke = false) {
+    priceEl.hidden = !pricing.price;
+    priceEl.classList.toggle('is-empty', isBroke);
+    if (isBroke) priceEl.innerHTML = `Coin bakiyen yetersiz · mesaj ${formatCoins(pricing.price)} coin <a href="#/wallet">Coin yükle</a>`;
+    else if (pricing.freeLeft) priceEl.innerHTML = `Yayıncıya <b>${pricing.freeLeft}</b> ücretsiz mesajın kaldı, sonra mesaj başı ${formatCoins(pricing.price)} coin`;
+    else priceEl.innerHTML = `<span class="coin coin-sm"></span> Yayıncıya mesaj ${formatCoins(pricing.price)} coin`;
+  }
+  paintPrice();
+
+  // Gönderilen mesajın cevabı: baloncuk + kalan ücretsiz hak
+  function onSent(message) {
+    pricing.freeLeft = message.free_messages_left;
+    paintPrice();
+    appendMessage(message);
+  }
+  function onSendError(error) {
+    if (error.code === 'insufficient_balance') paintPrice(true);
+    toast(error.code === 'insufficient_balance' ? 'Coin bakiyen yetersiz.' : error.message, 'error');
+  }
+
   const appendMessage = (message) => {
     if (message.id && thread.querySelector(`[data-id="${message.id}"]`)) return;
     thread.querySelector('.chat-empty')?.remove();
+    thread.querySelector('.chat-seen')?.remove();
     thread.insertAdjacentHTML('beforeend', withSeparator(message));
+    paintRead();
     scrollDown();
     if (message.kind === 'image') loadPhotos().then(scrollDown);
   };
@@ -146,9 +193,9 @@ export async function renderChat(root, { params, query = {} }) {
       const blob = await choosePhoto('chat');
       if (!blob) return;
       if (button) button.disabled = true;
-      appendMessage(await api.sendConversationImage(conversation.id, blob));
+      onSent(await api.sendConversationImage(conversation.id, blob));
     } catch (error) {
-      toast(error.message, 'error');
+      onSendError(error);
     } finally {
       if (button) button.disabled = false;
     }
@@ -168,19 +215,32 @@ export async function renderChat(root, { params, query = {} }) {
     if (!message.from_me) api.markConversationRead(conversation.id).catch(() => {});
   });
 
+  const stopReadListening = onInbox('message:read', ({ conversation_id: conversationId, message_id: messageId, read_at: at }) => {
+    if (conversationId !== conversation.id) return;
+    Object.assign(read, { id: messageId, at });
+    paintRead();
+    scrollDown();
+  });
+
+  // Gönderilemeyen yazı aynı haliyle yeniden denenirse aynı anahtar kullanılır: ilk istek aslında sunucuya
+  // ulaşmışsa mesaj iki kez gitmez, ücret iki kez kesilmez.
+  let failed = null;   // { text, key }
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const text = input.value.trim();
     if (!text) return;
     input.value = '';
     syncButtons();
+    const key = failed?.text === text ? failed.key : newIdempotencyKey();
     try {
       // Karşı tarafın cevabı kişiye özel kanaldan (`message:new`) gelir
-      appendMessage(await api.sendMessage(conversation.id, text));
+      onSent(await api.sendMessage(conversation.id, text, key));
+      failed = null;
     } catch (error) {
+      failed = { text, key };
       input.value = text;
       syncButtons();
-      toast(error.message, 'error');
+      onSendError(error);
     }
   });
 
@@ -257,9 +317,9 @@ export async function renderChat(root, { params, query = {} }) {
     if (seconds < 1) { toast('Kayıt çok kısa.'); return; }
     const blob = new Blob(chunks, { type: (recorder.mimeType || 'audio/webm').split(';')[0] });
     try {
-      appendMessage(await api.sendVoiceMessage(conversation.id, blob, seconds));
+      onSent(await api.sendVoiceMessage(conversation.id, blob, seconds));
     } catch (error) {
-      toast(error.message, 'error');
+      onSendError(error);
     }
   }
 
@@ -311,6 +371,7 @@ export async function renderChat(root, { params, query = {} }) {
 
   return () => {
     stopListening();
+    stopReadListening();
     setOpenConversation(null);
     stopRecording(true);
     playing?.audio.pause();

@@ -37,6 +37,7 @@ class UserOut(BaseModel):
     next_level_experience: int  # bir sonraki seviye için gereken toplam deneyim
     is_verified: bool
     is_host: bool = False     # onaylı yayıncı (rozet; ajansa katılabilir)
+    is_dealer: bool = False   # resmi coin bayisi ("Resmi bayi" rozeti)
     is_guest: bool
     is_online: bool
     # ── Takılı kozmetikler (mağaza / VIP) ─────────────────────────────────────
