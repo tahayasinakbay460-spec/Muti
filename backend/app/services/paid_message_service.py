@@ -8,7 +8,7 @@ KURAL
     Yazı, sesli mesaj ve fotoğraf aynı ücret. Hediye ve arama kendi ücretini öder, burada sayılmaz.
   - Yayıncının kendi yazdıkları (cevaplar dahil) ve personelin yazdıkları ücretsizdir.
 
-KÜSURAT: 5 coinin %50'si 2,5 eder; elmas tamsayıdır. Her mesajda aşağı yuvarlasak yayıncı %50 yerine %40
+KÜSURAT: Fiyat 5 coin ise %50'si 2,5 eder; elmas tamsayıdır. Her mesajda aşağı yuvarlasak yayıncı %50 yerine %40
 alır, %10'luk ajans hiç almazdı. Bunun yerine sohbette BUGÜNE KADAR ödenen toplamın payını hesaplayıp
 öncekinden farkını veriyoruz: yayıncı sırayla 2, 3, 2, 3 ... alır, toplam tam %50 olur.
 

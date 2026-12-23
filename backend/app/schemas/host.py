@@ -12,6 +12,8 @@ from app.schemas.user import UserOut
 class HostApplyRequest(BaseModel):
     birth_date: date
     intro: str = Field(min_length=10, max_length=300)
+    # Ajans kodu (= ajans numarası); boş bırakan bağımsız yayıncı olur.
+    agency_code: int | None = Field(default=None, ge=1, le=2_147_483_647)
     # Kullanıcı "18 yaşından büyüğüm ve yayıncı kurallarını kabul ediyorum" kutusunu işaretlemeli.
     accept_rules: Literal[True]
 
@@ -44,6 +46,7 @@ class HostApplicationAdminOut(HostApplicationOut):
     user: UserOut
     birth_date: date
     age: int
+    agency_name: str | None = None     # başvuruda yazdığı ajans
 
 
 class HostReviewRequest(BaseModel):

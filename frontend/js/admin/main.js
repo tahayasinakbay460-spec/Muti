@@ -799,7 +799,7 @@ async function hostsPage(main) {
             <tr>
               <td>${userCell(a.user)}</td>
               <td class="num">${a.age}</td>
-              <td style="max-width:360px">${esc(a.intro)}${a.review_note ? `<br><small>Not: ${esc(a.review_note)}</small>` : ''}</td>
+              <td style="max-width:360px">${esc(a.intro)}${a.agency_name ? `<br><small>🏢 Ajans: ${esc(a.agency_name)}</small>` : ''}${a.review_note ? `<br><small>Not: ${esc(a.review_note)}</small>` : ''}</td>
               <td><small>${dateTime(a.created_at)}</small></td>
               <td>${a.status === 'pending' ? `
                 <div class="form-row">

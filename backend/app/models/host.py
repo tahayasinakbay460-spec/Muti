@@ -29,6 +29,8 @@ class HostApplication(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     birth_date: Mapped[date] = mapped_column(Date)
     intro: Mapped[str] = mapped_column(String(300))
+    # Başvuruda yazılan ajans kodu: onaylanınca kişi doğrudan bu ajansın yayıncısı olur.
+    agency_id: Mapped[int | None] = mapped_column(ForeignKey("agencies.id", ondelete="SET NULL"))
     status: Mapped[str] = mapped_column(String(12), default="pending", index=True)
     review_note: Mapped[str | None] = mapped_column(String(300))
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

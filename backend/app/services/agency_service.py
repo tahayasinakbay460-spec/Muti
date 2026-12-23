@@ -7,7 +7,8 @@ Diğer sesli sohbet uygulamalarındaki (Yalla, Sugo, Bigo...) kalıp: yayıncı 
 ay içinde topladığı elmasa göre bir seviyeye (maaş tablosu) girer, her seviyenin ay sonu bonusu
 vardır; ajans da yayıncılarının kazancından komisyon alır. Bir yayıncı aynı anda tek ajansa bağlıdır.
 
-Kazançlar para defterinden (transactions, gift_received) hesaplanır: ayrı sayaç yok.
+Kazançlar para defterinden (hediye, ücretli mesaj ve arama geliri) hesaplanır: ayrı sayaç yok.
+Başvuruda ajans kodu yazan yayıncı, onaylanınca doğrudan ajansa bağlanır (bkz. host_service).
 
 YAYINCI ŞARTI: Ajansa yalnızca onaylı yayıncılar (User.is_host, bkz. host_service) katılabilir.
 
@@ -54,7 +55,7 @@ async def _month_diamonds(db: AsyncSession, user_ids: list[int]) -> dict[int, in
         return {}
     rows = await db.execute(
         select(Transaction.user_id, func.sum(Transaction.amount))
-        .where(Transaction.user_id.in_(user_ids), Transaction.type == "gift_received",
+        .where(Transaction.user_id.in_(user_ids), Transaction.type.in_(wallet_service.INCOME_TYPES),
                Transaction.created_at >= period_start("month"))
         .group_by(Transaction.user_id)
     )

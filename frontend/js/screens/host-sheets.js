@@ -16,7 +16,7 @@ export function openHostApplySheet(onDone) {
   maxDate.setFullYear(maxDate.getFullYear() - 18);
   const sheet = openSheet(`
     <h2 class="sheet-title">🎙️ Yayıncı ol</h2>
-    <p class="sheet-note">Başvurun ekibimiz tarafından incelenir. Onaylanınca profilinde yayıncı rozeti çıkar, ajanslara katılabilirsin; kameralı canlı yayın ve kazanç çekimi de yayıncılara açılacak.</p>
+    <p class="sheet-note">Başvurun ekibimiz tarafından incelenir. Onaylanınca profilinde yayıncı rozeti çıkar; sana gelen mesaj ve aramalardan kazanırsın, canlı yayın açabilir, ajanslara katılabilirsin.</p>
     <form id="host-form">
       <label class="field">
         <span>Doğum tarihin</span>
@@ -25,6 +25,10 @@ export function openHostApplySheet(onDone) {
       <label class="field">
         <span>Kendini tanıt (ne yayını yapacaksın?)</span>
         <textarea name="intro" minlength="10" maxlength="300" rows="3" placeholder="Örn. Akşamları müzik odası açıp şarkı söylüyorum." required></textarea>
+      </label>
+      <label class="field">
+        <span>Ajans kodu (isteğe bağlı)</span>
+        <input name="agency_code" type="text" inputmode="numeric" pattern="[0-9]{1,9}" title="Yalnızca rakam" placeholder="Ajansın sana verdiği kod" />
       </label>
       <div class="host-rules">
         <b>Yayıncı kuralları</b>
@@ -42,6 +46,7 @@ export function openHostApplySheet(onDone) {
       const status = await api.applyHost({
         birth_date: form.elements.birth_date.value,
         intro: form.elements.intro.value.trim(),
+        agency_code: Number(form.elements.agency_code.value) || null,
         accept_rules: form.elements.accept_rules.checked,
       });
       sheet.close();

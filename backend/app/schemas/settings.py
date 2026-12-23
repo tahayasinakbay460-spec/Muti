@@ -62,5 +62,5 @@ class VipSettingsOut(BaseModel):
 
 class MessageSettings(BaseModel):
     """Onaylı yayıncıya yazmanın ücreti (bkz. services/paid_message_service.py)."""
-    price: int = Field(default=5, ge=0, le=10_000)           # mesaj başı coin; 0 = ücretsiz
-    free_messages: int = Field(default=3, ge=0, le=100)      # her yayıncıya ilk kaç mesaj ücretsiz
+    price: int = Field(default=2, ge=0, le=10_000)           # mesaj başı coin; 0 = ücretsiz
+    free_messages: int = Field(default=5, ge=0, le=100)      # her yayıncıya ilk kaç mesaj ücretsiz

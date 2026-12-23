@@ -14,7 +14,11 @@ from tests.test_social import register
 
 @pytest.fixture(autouse=True)
 def default_settings():
-    """Ayarlar bellekte: bir testin değişikliği ötekine sızmasın."""
+    """
+    Ayarlar bellekte: bir testin değişikliği ötekine sızmasın. Fiyat 5 coin: yarısı küsuratlı olduğu için
+    paylaşım hatalarını yakalar (varsayılan 2 coinde küsurat yok).
+    """
+    settings_service._current["messages"] = MessageSettings(price=5, free_messages=3)
     yield
     settings_service._current.update(vip=VipSettings(), messages=MessageSettings())
 

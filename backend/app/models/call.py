@@ -1,7 +1,7 @@
 """
 Birebir sesli / görüntülü arama kaydı: calls.
 
-Arama ücretlidir: ARAYAN dakika başı coin öder, ARANAN payını elmas olarak kazanır
+Arama ücretlidir: ARAYAN dakika başı coin öder, ARANAN onaylı yayıncıysa payını elmas olarak kazanır
 (fiyatlar .env: CALL_VOICE_PRICE_PER_MINUTE, CALL_VIDEO_PRICE_PER_MINUTE). Para hareketlerinin
 kendisi her zaman `transactions` defterindedir; buradaki `billed_minutes` ve `coins_spent`
 yalnızca ekranda göstermek için hazır tutulan özetlerdir.

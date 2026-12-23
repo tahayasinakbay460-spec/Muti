@@ -6,6 +6,8 @@ KURALLAR
   - 18 yaşından küçük başvuramaz: yaşı doğum tarihinden SUNUCU hesaplar.
   - Aynı anda tek bekleyen başvuru. Reddedilen kişi REAPPLY_DAYS gün sonra yeniden başvurabilir
     (panel aynı kişinin yüzlerce başvurusuyla dolmasın).
+  - Başvuruda ajans kodu yazan kişi, onaylanınca doğrudan o ajansın yayıncısı olur (ayrıca ajansa
+    başvurması gerekmez). Kodu kendisi yazdığı için rızası var; ajans sahibi isterse çıkarabilir.
   - Onay ve ret yalnızca `hosts.review` yetkili personelde; her karar personel işlem kaydına ve
     audit kaydına yazılır, kişiye bildirim gider.
   - Yayıncılık geri alınınca kişi ajansından da çıkar (ajans yalnızca yayıncılar içindir).
@@ -19,7 +21,7 @@ from app.core.database import utcnow
 from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.core.logs import audit
 from app.core.timefmt import as_utc, local_today
-from app.models import AgencyMember, HostApplication, User
+from app.models import Agency, AgencyMember, HostApplication, User
 from app.schemas.host import HostApplicationAdminOut, HostApplicationOut, HostApplyRequest, HostStatus
 from app.services import notification_service, staff_service, user_service
 
@@ -78,10 +80,32 @@ async def apply(db: AsyncSession, user: User, data: HostApplyRequest) -> HostSta
     current = await status(db, user)
     if not current.can_apply:
         raise ConflictError("Bekleyen bir başvurun var ya da yeniden başvuru süresi dolmadı.", code="cannot_apply_now")
-    db.add(HostApplication(user_id=user.id, birth_date=data.birth_date, intro=data.intro))
+    if data.agency_code is not None:
+        agency = await db.get(Agency, data.agency_code)
+        if agency is None:
+            raise NotFoundError("Bu kodla bir ajans yok. Kodu kontrol et ya da boş bırak.")
+        if await _owns_agency(db, user.id):
+            raise ConflictError("Ajans sahibisin, başka ajansa bağlanamazsın. Kodu boş bırak.", code="owner_cannot_apply")
+    db.add(HostApplication(user_id=user.id, birth_date=data.birth_date, intro=data.intro, agency_id=data.agency_code))
     await db.commit()
-    audit("host_applied", age=age)
+    audit("host_applied", age=age, agency_id=data.agency_code)
     return await status(db, user)
+
+
+async def _owns_agency(db: AsyncSession, user_id: int) -> bool:
+    return bool(await db.scalar(select(Agency.id).where(Agency.owner_id == user_id)))
+
+
+async def _join_agency(db: AsyncSession, application: HostApplication) -> Agency | None:
+    """Onaylanan kişiyi başvurusunda yazdığı ajansa bağlar. commit YAPMAZ: onayla birlikte kalıcı olur."""
+    if application.agency_id is None:
+        return None
+    agency = await db.get(Agency, application.agency_id)
+    # Başvurudan sonra kendi ajansı kurulmuş ya da bir ajansa girmiş olabilir: o zaman dokunma.
+    if agency is None or await _owns_agency(db, application.user_id) or await db.get(AgencyMember, application.user_id):
+        return None
+    db.add(AgencyMember(user_id=application.user_id, agency_id=agency.id, status="active", joined_at=utcnow()))
+    return agency
 
 
 # ── Panel ─────────────────────────────────────────────────────────────────────
@@ -92,10 +116,13 @@ async def list_applications(db: AsyncSession, status_filter: str = "pending") ->
         .order_by(HostApplication.id.desc() if status_filter != "pending" else HostApplication.id).limit(100)
     ))
     users = await user_service.load_users_out(db, {row.user_id for row in rows}, viewer_id=None)
+    agency_names = dict((await db.execute(
+        select(Agency.id, Agency.name).where(Agency.id.in_({row.agency_id for row in rows if row.agency_id}))
+    )).all())
     today = local_today()
     return [
         HostApplicationAdminOut(**_out(row).model_dump(), user=users[row.user_id], birth_date=row.birth_date,
-                                age=age_on(row.birth_date, today))
+                                age=age_on(row.birth_date, today), agency_name=agency_names.get(row.agency_id))
         for row in rows if row.user_id in users
     ]
 
@@ -114,20 +141,31 @@ async def review(db: AsyncSession, staff_id: int, application_id: int, approve: 
     if not changed.rowcount:
         await db.rollback()
         raise ConflictError("Bu başvuru zaten karara bağlanmış.", code="already_reviewed")
+    agency = None
     if approve:
         await db.execute(update(User).where(User.id == application.user_id).values(is_host=True, host_since=now))
+        agency = await _join_agency(db, application)
     await db.commit()
 
     decision = "host_approved" if approve else "host_rejected"
     audit(decision, application_id=application_id, target_id=application.user_id)
     await staff_service.record(db, staff_id, decision, "user", application.user_id, note.strip())
-    text = ("🎙️ Yayıncı başvurun onaylandı! Artık ajanslara katılabilirsin." if approve
+    joined = f" {agency.name} ajansının yayıncısısın." if agency else ""
+    text = (f"🎙️ Yayıncı başvurun onaylandı! Sana gelen mesaj ve aramalardan kazanırsın.{joined}" if approve
             else f"Yayıncı başvurun reddedildi.{f' Sebep: {note.strip()}' if note.strip() else ''}")
     await notification_service.notify(db, application.user_id, decision, text)
+    if agency is not None:
+        audit("agency_joined_by_code", agency_id=agency.id, target_id=application.user_id)
+        await notification_service.notify(
+            db, agency.owner_id, "agency_application", "🏢 Ajans kodunla yeni bir yayıncı katıldı.",
+            actor_id=application.user_id, data={"agency_id": agency.id, "user_id": application.user_id},
+        )
+        await db.refresh(agency)
     await db.refresh(application)
     users = await user_service.load_users_out(db, {application.user_id}, viewer_id=None)
     return HostApplicationAdminOut(**_out(application).model_dump(), user=users[application.user_id],
-                                   birth_date=application.birth_date, age=age_on(application.birth_date, local_today()))
+                                   birth_date=application.birth_date, age=age_on(application.birth_date, local_today()),
+                                   agency_name=agency.name if agency else None)
 
 
 async def revoke(db: AsyncSession, staff_id: int, user_id: int, note: str) -> None:

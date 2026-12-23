@@ -74,6 +74,33 @@ def test_only_hosts_join_agencies_and_revoke_removes_membership(client):
     assert client.get(f"{API}/agencies/me", headers=host).json()["role"] is None
 
 
+def test_agency_code_in_application_joins_agency_on_approval(client):
+    owner, host, fan = (register(client, name) for name in ("kod_sahibi", "kod_yayinci", "kod_hayran"))
+    admin, moderator = staff_headers(client, "admin"), staff_headers(client, "moderator")
+    agency = client.post(f"{API}/admin/agencies", headers=admin,
+                         json={"name": "Kodlu Ajans", "owner_id": me(client, owner)["id"]}).json()
+    body = {"birth_date": adult_birth_date(), "intro": "Akşamları sohbet ediyorum.", "accept_rules": True}
+    assert client.post(f"{API}/hosts/apply", headers=host, json={**body, "agency_code": 999_999}).status_code == 404
+    assert client.post(f"{API}/hosts/apply", headers=owner, json={**body, "agency_code": agency["id"]}).status_code == 409
+    assert client.post(f"{API}/hosts/apply", headers=host, json={**body, "agency_code": agency["id"]}).status_code == 200
+    assert client.get(f"{API}/agencies/me", headers=host).json()["role"] is None     # onaydan önce bağlı değil
+
+    host_id = me(client, host)["id"]
+    application = next(a for a in client.get(f"{API}/admin/host-applications", headers=moderator).json()
+                       if a["user"]["id"] == host_id)
+    assert application["agency_name"] == "Kodlu Ajans"
+    reviewed = client.post(f"{API}/admin/host-applications/{application['id']}/review", headers=moderator, json={"approve": True})
+    assert reviewed.status_code == 200 and reviewed.json()["agency_name"] == "Kodlu Ajans"
+    assert client.get(f"{API}/agencies/me", headers=host).json()["role"] == "member"
+
+    # Ücretli mesaj kazancı ajansın aylık hedefine sayılır: 5 ücretsiz + 5 x 2 coin, ajans yayıncısına %60
+    chat = client.post(f"{API}/conversations", headers=fan, json={"user_id": host_id}).json()["id"]
+    for _ in range(10):
+        assert client.post(f"{API}/conversations/{chat}/messages", headers=fan, json={"text": "selam"}).status_code < 300
+    mine = client.get(f"{API}/agencies/me", headers=host).json()
+    assert mine["my_month_diamonds"] == me(client, host)["diamond_balance"] == 6
+
+
 # ── Ajans ay sonu komisyonu ───────────────────────────────────────────────────
 
 def test_agency_month_settlement_pays_once(client):

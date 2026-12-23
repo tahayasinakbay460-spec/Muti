@@ -12,7 +12,9 @@ AKIŞ
   4. Biri kapatır (`/end`) → `call:ended`; sohbete arama izi düşer ("📞 Sesli arama · 3 dk").
 
 PARA
-  - Arayan öder (`call_charge`), aranan payını elmas olarak kazanır (`call_income`); oranlar .env.
+  - Arayan öder (`call_charge`). Aranan YALNIZCA onaylı yayıncıysa payını elmas olarak kazanır
+    (`call_income`, oranlar .env); değilse ücret uygulamada kalır. Yoksa kimse başvurmadan, 18 yaş ve
+    panel onayından geçmeden para kazanırdı (mesajdaki kuralla aynı, bkz. paid_message_service).
   - Her dakika tek transaction: arayandan düş + arananın elmasını ekle; ya ikisi ya hiçbiri.
   - Dakika başına sabit idempotency anahtarı (`call:<id>:<dakika>`): aynı dakika iki kez kesilemez.
   - Fiyat aramanın başındaki fiyattır (`Call.price_per_minute`); arada .env değişse de etkilenmez.
@@ -31,7 +33,7 @@ from app.core.config import settings
 from app.core.database import SessionLocal, utcnow
 from app.core.errors import AppError, ConflictError, InsufficientBalanceError, NotFoundError
 from app.core.logs import audit
-from app.models import Call
+from app.models import Call, User
 from app.realtime import events
 from app.realtime.hub import user_hub
 from app.schemas.call import CallOut, CallStartRequest
@@ -209,9 +211,10 @@ async def _charge_minute(db: AsyncSession, call: Call) -> bool:
     minute = call.billed_minutes + 1
     price = call.price_per_minute
     if price > 0:
-        # Aranan ajans yayıncısıysa payı daha yüksek, ajans da komisyon hak eder (bkz. revenue_service).
-        split = await revenue_service.split_income(db, callee_id, price, "call")
-        income = split.host_diamonds
+        # Yalnızca onaylı yayıncı kazanır; ajans yayıncısının payı daha yüksektir (bkz. revenue_service).
+        is_host = await db.scalar(select(User.is_host).where(User.id == callee_id))
+        split = await revenue_service.split_income(db, callee_id, price, "call") if is_host else None
+        income = split.host_diamonds if split else 0
         key = f"call:{call_id}:{minute}"
 
         async def debit() -> int:
@@ -237,7 +240,8 @@ async def _charge_minute(db: AsyncSession, call: Call) -> bool:
             else:
                 await credit()
                 balance = await debit()
-            revenue_service.record_agency_share(db, split, callee_id, price, "call")
+            if split:
+                revenue_service.record_agency_share(db, split, callee_id, price, "call")
         except InsufficientBalanceError:
             await db.rollback()
             return False

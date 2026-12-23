@@ -37,8 +37,8 @@ function tierTable(tiers, currentIndex, monthDiamonds) {
 // Ajans sistemi nasıl işler: Bigo, Yalla gibi uygulamalardaki ortak akış üç adımda
 function howItWorks() {
   const steps = [
-    { emoji: '🤝', title: 'Ajansa bağlan', text: 'Bir ajans seni davet eder ya da sen ajans numarasıyla başvurursun.' },
-    { emoji: '🎯', title: 'Aylık hedefini tuttur', text: 'Ajans sana aylık elmas hedefi koyar; odanda aldığın her hediye hedefe sayılır.' },
+    { emoji: '🤝', title: 'Ajansa bağlan', text: 'Bir ajans seni davet eder ya da sen ajans koduyla başvurursun.' },
+    { emoji: '🎯', title: 'Aylık hedefini tuttur', text: 'Ajans sana aylık elmas hedefi koyar; aldığın hediye, mesaj ve arama kazancı hedefe sayılır.' },
     { emoji: '💰', title: 'Seviye bonusu kazan', text: 'Ay sonunda topladığın elmasa göre seviyen belirlenir. Ajansın komisyonunu uygulama öder; senin kazancından kesilmez.' },
   ];
   return `
@@ -76,7 +76,7 @@ function ownerView(d, tiers) {
     <section class="agency-hero">
       <span class="family-badge family-badge-lg">🏢</span>
       <h2>${esc(d.agency.name)}</h2>
-      <p>Ajans no ${d.agency.id} · yayıncılar bu numarayla başvurur</p>
+      <p>Ajans kodun <b>${d.agency.id}</b> · yayıncı olurken bu kodu yazan sana bağlanır</p>
       <div class="family-stats">
         <span><b>${d.agency.member_count}</b><small>Yayıncı</small></span>
         <span><b>💎 ${formatCoins(d.month_diamonds)}</b><small>Bu ay kazanç</small></span>
@@ -175,7 +175,7 @@ function noneView(state, agencies, isHost) {
       <section class="section">
         <div class="section-head"><h2>Ajanslar</h2></div>
         <form class="activity-form" id="agency-search">
-          <input name="query" placeholder="Ajans adı ya da numarası" maxlength="40" />
+          <input name="query" placeholder="Ajans adı ya da kodu" maxlength="40" />
           <button class="btn btn-sm btn-soft" type="submit">${icon('search', 16)}</button>
         </form>
         <div id="agency-list">${agencyList(agencies)}</div>
@@ -186,7 +186,7 @@ function agencyList(agencies) {
   return agencies.map((a) => `
     <div class="agency-member">
       ${avatarImg(a.owner, 'avatar-md')}
-      <span class="member-info"><b>${esc(a.name)}</b><small>No ${a.id} · ${a.member_count} yayıncı · %${a.commission_percent} komisyon</small></span>
+      <span class="member-info"><b>${esc(a.name)}</b><small>Kod ${a.id} · ${a.member_count} yayıncı · %${a.commission_percent} komisyon</small></span>
       <button class="btn btn-sm btn-primary" data-apply="${a.id}">Başvur</button>
     </div>`).join('') || '<p class="member-empty">Ajans bulunamadı.</p>';
 }

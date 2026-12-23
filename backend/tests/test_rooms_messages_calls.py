@@ -1,10 +1,14 @@
 """
 Odalar (ülke, canlı, son girilenler), sohbet mesaj türleri (sesli mesaj, hediye) ve ücretli birebir arama testleri.
 """
+import pytest
+
 from app.core.config import settings
 from app.services import call_service
 from tests.conftest import API, auth_headers
+from tests.test_admin import make_host
 from tests.test_api import me, new_guest, receive_until, wait_until_registered
+from tests.test_social import register
 
 
 def token_of(headers: dict) -> str:
@@ -190,8 +194,11 @@ def test_call_declined_and_missed(client, guest, monkeypatch):
         assert client.get(f"{API}/calls/{call['id']}", headers=new_guest(client)).status_code == 404
 
 
-def test_call_ends_when_caller_runs_out_of_coins(client, guest, monkeypatch):
-    caller, callee = guest, new_guest(client)
+@pytest.mark.parametrize("callee_is_host", [True, False])
+def test_call_ends_when_coins_run_out_and_only_hosts_earn(client, guest, monkeypatch, callee_is_host):
+    caller, callee = guest, register(client, f"aranan_{int(callee_is_host)}")
+    if callee_is_host:
+        make_host(client, callee)
     callee_id = me(client, callee)["id"]
     balance = coins(client, caller)
     price = balance // 2 - 10           # iki dakika yeter, üçüncüsü yetmez
@@ -211,5 +218,6 @@ def test_call_ends_when_caller_runs_out_of_coins(client, guest, monkeypatch):
         assert ended["reason"] == "insufficient_balance" and ended["billed_minutes"] == 2
 
     assert coins(client, caller) == balance - 2 * price
-    share = price * settings.call_receiver_share_percent // 100
+    # Arayan her durumda öder; onaylı yayıncı olmayan kazanmaz.
+    share = price * settings.call_receiver_share_percent // 100 if callee_is_host else 0
     assert me(client, callee)["diamond_balance"] == diamonds_before + 2 * share
