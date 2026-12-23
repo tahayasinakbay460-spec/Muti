@@ -6,8 +6,9 @@
 // Herkes kendini ALTTA görür: 1. oyuncuya saha 180° çevrilerek çizilir (koordinatlar sunucuda değişmez).
 // Vuruş (sapan): kendi pulunu parmakla tut, geriye çek; pulun önünde ok çıkar (yönü + gücü), bırakınca gider.
 // Parmağı pulun üstüne geri getirip bırakmak vazgeçmektir.
-import { esc, avatarImg, icon } from '../ui.js';
+import { esc, avatarImg, icon, toast } from '../ui.js';
 import { playSound, playTick, playTurn, soccerSounds, useSounds, unlock } from './sound.js';
+import { miniPitch, openFormationSheet, savedFormation } from './soccer-formation.js';
 import { BUBBLE_MS, LOW_SECONDS, bottomBar, clockHtml, cornerTop, kitClick, paintClocks, setHtml } from './table-kit.js';
 
 const BALL = 10;
@@ -124,6 +125,7 @@ function draw() {
   drawAims();
   drawBall();
   drawPosts();
+  drawShutters();
   drawSparks();
   g.restore();
   if (goalBanner) drawGoalBanner();
@@ -246,6 +248,23 @@ function drawPosts() {
     g.fillStyle = '#ffffff';
     g.beginPath(); g.arc(sx, sy, Math.max(3, 11 * s), 0, Math.PI * 2); g.fill();
   }
+}
+
+// Santra vuruşunda kaleler kapalı: kale ağzında ışıklı bant (top ondan seker)
+function drawShutters() {
+  if (goalBanner || match.state.result || !(replay ? replay.shot.kickoff : match.state.kickoff)) return;
+  const s = view.scale;
+  const x0 = view.ox + ((field.w - field.goal_w) / 2) * s;
+  g.save();
+  g.lineCap = 'round';
+  g.strokeStyle = '#ffd35c';
+  g.shadowColor = 'rgba(255, 211, 92, 0.9)';
+  g.shadowBlur = 10;
+  g.lineWidth = Math.max(4, 14 * s);
+  for (const y of [view.oy, view.oy + field.h * s]) {
+    g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + field.goal_w * s, y); g.stroke();
+  }
+  g.restore();
 }
 
 function roundRect(x, y, w, h, r) {
@@ -739,6 +758,7 @@ function statusText() {
   if (match.status !== 'playing' || s.result) return '';
   if (busy()) return '';
   if (s.message && s.timeout) return esc(s.message);
+  if (s.kickoff && myTurn()) return '<b>Sıra sende:</b> santra, bu vuruşta kaleler kapalı';
   return myTurn() ? '<b>Sıra sende:</b> pulu geri çek, nişan al, bırak' : `<b>${esc(match.players[s.turn].display_name)}</b> nişan alıyor…`;
 }
 
@@ -857,8 +877,31 @@ function onUp() {
 function onClick(e) {
   unlock();
   if (!match) return;
-  kitClick(e, { match, ctx, repaint: paintLayer });
+  kitClick(e, {
+    match, ctx, repaint: paintLayer,
+    items: match.status === 'playing' ? [{ label: 'Dizilişim', desc: 'Değişiklik bir sonraki santrada geçerli olur', run: changeFormation }] : [],
+  });
 }
+
+// Maç içinde diziliş: sunucu saklar, sonraki golden sonra pullar yeni yerlerine dizilir
+function changeFormation() {
+  openFormationSheet({
+    note: 'Yeni dizilişin bir sonraki santrada geçerli olur; rakibin o zamana kadar görmez. Süren işlemeye devam eder.',
+    onSave: (formation) => {
+      if (match?.status !== 'playing') return;
+      ctx?.send({ formation });
+      toast('Dizilişin bir sonraki santrada geçerli olacak');
+    },
+  });
+}
+
+// Giriş ekranındaki "Dizilişim" tuşu
+const lobbyOptions = [{
+  name: 'formation', label: 'Dizilişim',
+  desc: () => savedFormation().name,
+  art: () => miniPitch(savedFormation().spots),
+  open: (done) => openFormationSheet({ onSave: () => { done(); toast('Dizilişin kaydedildi'); } }),
+}];
 
 // ── play.js arayüzü ─────────────────────────────────────────────────────────
 function afterRender(container, m) {
@@ -967,5 +1010,7 @@ export const soccerView = {
   afterRender, attach, onError, onAim, onChat, onVoice: () => paintLayer(), statusText: () => '', resultExtra, resultReady,
   ownPlayers: true, fullscreen: true, icon: '⚽',
   hint: 'Sıra sende iken kendi pullarından birine dokun ve parmağını geriye çek: pulun önünde ok çıkar. Ne kadar çok çekersen ok o kadar uzar, vuruş o kadar sert olur. Bırakınca pul okun yönünde gider; vazgeçmek için parmağını pulun üstüne geri getirip bırak. Topu rakip kaleye sok; 3 gol atan kazanır.',
+  lobbyOptions,
+  setup: () => savedFormation().spots,
   lobby: { human: 'Gerçek bir rakiple maç yap', bot: 'Botla hemen başla' },
 };

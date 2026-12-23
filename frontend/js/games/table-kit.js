@@ -130,14 +130,17 @@ export function cornerTop({ height = 52, left = '', right = settingsButton() } =
     </div>`;
 }
 
+// `items`: oyunun kendi satırları [{ label, desc, run }] (futbolda Dizilişim)
 // Ayarlar paneli: oyun sesi, gerçek rakibi şikâyet et, oyundan çık (= pes et; tek çıkış yolu burası)
-export function openTableSettings({ match, ctx, repaint }) {
+export function openTableSettings({ match, ctx, repaint, items = [] }) {
   const rivals = match.players.filter((p, seat) => seat !== match.me && !p.is_bot);
   const html = () => `
     <h2 class="sheet-title">Ayarlar</h2>
     <div class="bg-settings-list">
       <button class="bg-setting" data-set="sound" role="switch" aria-checked="${soundOn()}">
         <span><b>Oyun sesi</b><small>Oyun, sıra ve süre sesleri</small></span><i class="${soundOn() ? 'is-on' : ''}"></i></button>
+      ${items.map((it, i) => `<button class="bg-setting is-action" data-set="item" data-index="${i}">
+        <span><b>${esc(it.label)}</b><small>${esc(it.desc)}</small></span><em>›</em></button>`).join('')}
       ${rivals.map((p) => `<button class="bg-setting is-action" data-set="report" data-id="${p.id}">
         <span><b>Şikâyet et: ${esc(p.display_name)}</b><small>Kurallara ya da sohbet adabına uymuyorsa bildir</small></span><em>›</em></button>`).join('')}
       ${match.status === 'playing' ? `<button class="bg-setting is-danger" data-set="leave">
@@ -149,6 +152,11 @@ export function openTableSettings({ match, ctx, repaint }) {
     if (!btn) return;
     unlock();
     const what = btn.dataset.set;
+    if (what === 'item') {
+      sheet.close();
+      items[Number(btn.dataset.index)]?.run();
+      return;
+    }
     if (what === 'report') {
       const p = rivals.find((r) => String(r.id) === btn.dataset.id);
       sheet.close();
@@ -168,10 +176,10 @@ export function openTableSettings({ match, ctx, repaint }) {
 }
 
 // Ortak tuşlar: ses aç/kapa, sohbet, (bota karşı) mikrofon uyarısı. İşlendiyse true döner.
-export function kitClick(event, { match, ctx, repaint }) {
+export function kitClick(event, { match, ctx, repaint, items }) {
   unlock();
   if (event.target.closest('[data-kit-settings]')) {
-    openTableSettings({ match, ctx, repaint });
+    openTableSettings({ match, ctx, repaint, items });
     return true;
   }
   if (event.target.closest('[data-kit-sound]')) {

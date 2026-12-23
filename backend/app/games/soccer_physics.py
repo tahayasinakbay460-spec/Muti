@@ -60,10 +60,11 @@ def shot_speed(power: float) -> float:
 
 
 def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool = True,
-             max_seconds: float = MAX_SECONDS) -> dict:
+             max_seconds: float = MAX_SECONDS, closed: bool = False) -> dict:
     """
     `bodies`: 11 öğe [x, y]. `piece`: vurulan pul (0-9). Dönüş: son yerler, kareler + zamanları (ms),
     olaylar (ses için), gol (None | "top" = üst kaleye | "bottom" = alt kaleye), saniye.
+    `closed`: kaleler kapalı (santra vuruşu), top kale ağzından da duvar gibi seker.
     """
     n = len(bodies)
     px = [b[0] for b in bodies]
@@ -208,7 +209,7 @@ def simulate(bodies: list, piece: int, speed: float, angle: float, record: bool 
                 elif px[i] > GOAL_R - r:
                     px[i] = GOAL_R - r
                     wall(i, -1.0, 0.0)
-            in_mouth = i == BALL and GOAL_L < px[i] < GOAL_R
+            in_mouth = i == BALL and not closed and GOAL_L < px[i] < GOAL_R
             if in_mouth:
                 # Top kale ağzında: çizgiyi tamamen geçerse gol; kalenin içinde yan ağlar duvardır
                 if py[i] < -r:

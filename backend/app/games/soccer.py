@@ -6,6 +6,10 @@ pul topa ya da diğer pullara çarpar. Topu rakibin kalesine sokan gol atar.
 
 KURALLAR:
 - Sırayla tek vuruş; vuruş bitince (her şey durunca) sıra rakibe geçer.
+- Herkes kendi dizilişini seçer (`soccer_formations.py`: hazır düzenler ya da kendi kurduğu). Maç içinde değiştirilen
+  diziliş bir sonraki santrada geçerli olur; rakip o ana kadar görmez.
+- Santra vuruşunda (maç başı ve her golden sonra) iki kale de KAPALIDIR, top çizgiden seker. Neden: santrada her şeyin yeri
+  sabit olduğundan hangi diziliş olursa olsun ezberlenince her seferinde gol olan bir açı bulunuyor (2026-12-23 ölçümü).
 - Gol olunca pullar ve top başlangıç yerine döner, golü yiyen başlar.
 - GOALS_TO_WIN gole ulaşan kazanır. Kendi kalesine giren top rakibe gol yazar.
 - Maç en fazla MAX_TURNS vuruş sürer; bitince çok gol atan kazanır, eşitse berabere.
@@ -20,6 +24,7 @@ import math
 import random
 
 from app.games.base import GameEngine, InvalidMove, Outcome
+from app.games.soccer_formations import PRESETS, clean_formation, place
 from app.games.soccer_physics import (
     BALL, GOAL_DEPTH, GOAL_L, GOAL_R, GOAL_W, H, RB, RP, W, shot_speed, simulate,
 )
@@ -29,15 +34,10 @@ MAX_TURNS = 40
 AIM_SECONDS = 0.9                     # rakibin nişanı ekranda bu kadar gösterilir
 BOT_NOISE = {"easy": 4.0, "normal": 1.8, "hard": 0.7}     # bot nişan sapması (derece)
 
-# Alt yarıdaki (0. oyuncunun) dizilişi: kaleci, iki defans, iki orta saha
-FORMATION = [(W / 2, H - 130), (W * 0.26, H - 380), (W * 0.74, H - 380), (W * 0.34, H - 650), (W * 0.66, H - 650)]
 
-
-def kickoff() -> list:
-    """Başlangıç: iki takım kendi yarısında, top ortada. 1. oyuncunun pulları ayna simetrisi."""
-    bottom = [[x, y] for x, y in FORMATION]
-    top = [[W - x, H - y] for x, y in FORMATION]
-    return [*bottom, *top, [W / 2, H / 2]]
+def kickoff(formations: list) -> list:
+    """Santra: iki takım kendi dizilişiyle kendi yarısında, top ortada."""
+    return [*place(formations[0], 0), *place(formations[1], 1), [W / 2, H / 2]]
 
 
 class Soccer(GameEngine):
@@ -48,11 +48,20 @@ class Soccer(GameEngine):
     shares_aim = True
 
     def new_state(self, rng: random.Random) -> dict:
+        # Diziliş göndermeyen (bot) için hazır düzenlerden rastgele biri; oyuncununki `prepare` ile gelir
+        formations = [[list(spot) for spot in rng.choice(list(PRESETS.values()))] for _ in range(2)]
         return {
-            "bodies": kickoff(), "turn": rng.randrange(2), "score": [0, 0], "shot": None, "shot_no": 0,
+            "formations": formations, "bodies": kickoff(formations), "kickoff": True, "turn": rng.randrange(2), "score": [0, 0], "shot": None, "shot_no": 0,
             "turn_no": 0, "idle": [0, 0], "result": None, "bot_level": "normal", "message": None,
             "timeout": None,
         }
+
+    def prepare(self, state: dict, seat: int, setup) -> None:
+        try:
+            state["formations"][seat] = clean_formation(setup)
+        except InvalidMove:
+            return                          # bozuk diziliş maçı engellemesin: hazır düzenle başlar
+        state["bodies"] = kickoff(state["formations"])
 
     def to_move(self, state: dict) -> list[int]:
         return [] if state["result"] else [state["turn"]]
@@ -61,6 +70,10 @@ class Soccer(GameEngine):
     def apply(self, state: dict, seat: int, move, rng: random.Random | None = None) -> Outcome:
         if state["result"]:
             raise InvalidMove("finished", "Oyun bitti.")
+        if isinstance(move, dict) and "formation" in move:
+            # Diziliş değişikliği vuruş değildir: sıra beklemez, sonraki santrada uygulanır
+            state["formations"][seat] = clean_formation(move["formation"])
+            return Outcome()
         if seat != state["turn"]:
             raise InvalidMove("not_your_turn", "Sıra sende değil.")
         if not isinstance(move, dict):
@@ -76,7 +89,9 @@ class Soccer(GameEngine):
         power = min(1.0, max(0.05, power))
         body = seat * 5 + piece
         start = [list(b) for b in state["bodies"]]
-        sim = simulate(start, body, shot_speed(power), angle)
+        opening = state["kickoff"]
+        sim = simulate(start, body, shot_speed(power), angle, closed=opening)
+        state["kickoff"] = False
         state["shot_no"] += 1
         state["turn_no"] += 1
         state["timeout"] = None
@@ -91,10 +106,11 @@ class Soccer(GameEngine):
         own_goal = scorer is not None and scorer != seat
         state["shot"] = {"no": state["shot_no"], "seat": seat, "body": body, "start": start, "frames": sim["frames"],
                          "times": sim["times"], "events": sim["events"], "angle": round(angle, 5), "power": round(power, 3),
-                         "goal": scorer, "own_goal": own_goal, "seconds": sim["seconds"], "auto": bool(move.get("auto"))}
+                         "goal": scorer, "own_goal": own_goal, "seconds": sim["seconds"], "auto": bool(move.get("auto")), "kickoff": opening}
         if scorer is not None:
             state["score"][scorer] += 1
-            state["bodies"] = kickoff()
+            state["bodies"] = kickoff(state["formations"])
+            state["kickoff"] = True
             state["turn"] = 1 - scorer             # golü yiyen başlar
             if state["score"][scorer] >= GOALS_TO_WIN:
                 return self._finish(state, scorer, "goals")
@@ -175,7 +191,7 @@ class Soccer(GameEngine):
             score = math.inf
             for side in (-1.6, 0, 1.6):
                 sim = simulate([list(b) for b in bodies], seat * 5 + k, shot_speed(power), angle + side * spread,
-                               record=False, max_seconds=5)
+                               record=False, max_seconds=5, closed=state["kickoff"])
                 bx, by = sim["bodies"][BALL]
                 mine = (sim["goal"] == "top") == (seat == 0)
                 value = (10000 if mine else -10000) if sim["goal"] else 0
@@ -188,6 +204,7 @@ class Soccer(GameEngine):
 
     def view(self, state: dict, seat: int | None) -> dict:
         view = dict(state)
+        del view["formations"]              # rakibin yeni dizilişi santraya kadar gizli
         view["field"] = {"w": W, "h": H, "rp": RP, "rb": RB, "goal_w": GOAL_W, "goal_depth": GOAL_DEPTH}
         view["goals_to_win"] = GOALS_TO_WIN
         view["max_turns"] = MAX_TURNS

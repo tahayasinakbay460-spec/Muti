@@ -9,6 +9,17 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
+**2026-12-23 — Parmak Futbolu: 7 hazır diziliş + kendi dizilişini kurma, santrada kaleler kapalı.** Yalnızca yerelde, commit yok. Yerel veritabanı güncellendi (aşağıdaki 1. maddenin ilk adımı tamam). **Sırada:** kullanıcının denemesi → commit/push/canlı onayı.
+
+**KALDIĞIMIZ YER (2026-12-20 akşamı, oturum kapandı).** (3) numaralı iş (Amar düzeni) bitti ve test edildi ama **yalnızca bu bilgisayarda: commit yok, push yok, canlıda değil.** Canlıdaki sürüm `a685dc8` (ekonomi eksikleri). Yeni oturumda sırayla:
+1. **Yayına alma (kullanıcıya soruldu, henüz onay vermedi):** yerel `backend/app.db` yedekle + `alembic upgrade head` (`e926d7bef916`; yapılmadan yerelde yayıncı başvurusu hata verir) → commit (yeni migration dosyası `20261220_e926d7bef916_...py` git'e eklenmeli; kökteki örnek resimler, `.claude/`, `app.db-shm/-wal` eklenmez) → push → CI yeşil → canlı yedek + güncelleme → canlı panelde kayıtlı mesaj ayarı varsa yeni 2 coin / 5 ücretsiz kendiliğinden geçmez, panelden değiştirilir.
+2. **Para çekme (öneri, onaylanmadı):** yalnızca onaylı yayıncı çeker; ajanslıya ödeme toplu olarak ajansa, bağımsız yayıncı bize talep açar (alt sınırı daha yüksek), personel "ödendi" işaretler. Yayıncılar gelmeden önce gerekli.
+3. Etkinlikler → Apple coin satışı → en son animasyonlar.
+
+Konuşulan düzen: bağımsız yayıncılık kalıyor (100 coinde bağımsız 50 yayıncı / 50 biz; ajanslı varsayılan 60 yayıncı / 10 ajans / 30 biz). Kazanmak için önce yayıncı onayı şart, sesli odada olmak şart değil (mesaj ve arama yeter). Hediyeden elması şimdilik herkes kazanır.
+
+**2026-12-20 (3) — Amar düzeni: yalnızca onaylı yayıncı kazanır, ajans kodu, ucuz mesaj.** Kullanıcı: "herkes kazanamayacak, Amar'ın sistemi olacak, ucuz olsun". Türk ajans sitelerine göre Amar'da ajans koduyla bağlanan kadın yayıncı kazanır; 2 dk görüntülü = 4 dk sesli = 65 mesaj = 1 dolar. Yapılan: (1) aramada yalnızca onaylı yayıncı kazanır, arayan yine öder; (2) mesaj 5 → 2 coin, ücretsiz hak 3 → 5; (3) yayıncı başvurusunda isteğe bağlı ajans kodu, onaylanınca doğrudan ajansa bağlanır (migration `e926d7bef916`); (4) mesaj ve arama kazancı ajans hedefine/seviyesine sayılır (önceden yalnızca hediye). Hediye alan herkes elmas almaya devam eder; öneri: para çekimi açılınca yalnızca yayıncıya. **Sırada:** etkinlikler → Apple coin satışı → en son animasyonlar.
+
 **2026-12-20 (2) — Ekonomi eksikleri kapandı.** Yayıncıya ücretli mesaj (5 coin, ilk 3 ücretsiz), "Görüldü", erotik resim engeli, Coins Bank ve "Resmi bayi" rozeti, panelden VIP ayarları (moderatör dahil), coin yükleyince VIP'in 30 güne tamamlanması, ID rozetinin Yayıncı'nın yanına taşınması. **Sırada:** yayın → etkinlikler → Apple coin satışı → en son animasyonlar.
 
 **2026-12-20 — Parmak Futbolu: kale büyüdü, vuruş hissi ve fizik yenilendi (CANLIDA, commit `3da8480`).** Kullanıcı: "kale çok küçük, hissiyatı iyi değil, topa vuruyoruz ama gerçekçi değil; düzelt, sonra animasyonlara geçelim". Yapılan: kale 380 → 520 ve derin ağ (top ağa girip söner, ağ esner), sabit sürtünme ağırlıklı fizik, gerçekten yuvarlanan top, vuruşta tok ses + halka + kısa sarsıntı + titreşim, nişanda değme yeri ve topun çıkış yönü. Doğrulama: 288 backend + 61 frontend + 3 futbol tarayıcı testi, ekran görüntüleri; gerçek telefonda denenmedi; CI tarayıcı testleri yeşil. **Sırada:** `PLAN.md` (animasyonlar → etkinlikler → coin satışı) kullanıcı onayı bekliyor.
@@ -243,6 +254,36 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 ---
 
 # Kayıtlar
+
+## 2026-12-23 — Parmak Futbolu: dizilişler ve kapalı santra (yalnızca yerelde)
+
+**Amaç:** Kullanıcı: "bu düzende direkt gol oluyor, can sıkıcı; 5-10 hazır düzen olsun, isteyen kendi düzenini kursun".
+
+**Ne yapıldı:**
+- Ölçüm: eski dizilişte santradan denenen 1350 vuruşun 60'ı direkt goldü.
+- 7 hazır diziliş (Kutu, Kanatlar, Hücum, Çapraz, Zincir, Çift kaleci, Çekiç) + pulları sürükleyerek "Kendi dizilişim". Sunucu `games/soccer_formations.py`, ekran `js/games/soccer-formation.js`.
+- Kurallar: kendi yarı sahası, üst üste gelmez, topa en az 210, ceza sahasında en fazla 2 pul.
+- Girişte "Dizilişim" tuşu; maçta Ayarlar → Dizilişim (sonraki santrada geçerli, rakip görmez). Seçim cihazda saklanır, `play:queue` içinde `setup` ile gider (`GameEngine.prepare`). Bot rastgele hazır diziliş seçer.
+- Diziliş tek başına yetmedi (topa dümdüz vuruş savunmacılardan sekip giriyordu): santra vuruşunda iki kale de kapalı, sarı bantla gösterilir.
+- Yerel `app.db` yedeklendi (`backend/app.db.bak-20261223`) ve `e926d7bef916` sürümüne geçirildi.
+
+**Doğrulama:** bütün backend testleri, 64 frontend, 37 tarayıcı testi, ruff; ekran görüntüleri. 16 bot maçı: 61 gol, maç başına ortalama 21 vuruş.
+
+**Açık kalanlar:** gerçek telefonda ve iki gerçek oyuncuyla denenmedi; diziliş hesaba değil cihaza kayıtlı; commit/push yok.
+
+## 2026-12-20 (3) — Amar düzeni: yalnızca onaylı yayıncı kazanır, ajans kodu, ucuz mesaj
+
+**Amaç:** Herkes mesaj ve aramadan kazanmasın, yalnızca onaylı yayıncı kazansın; mesaj ucuz olsun.
+
+**Yapılan:**
+- Aramada arayan her zaman öder, aranan yalnızca onaylı yayıncıysa kazanır (`call_service`).
+- Mesaj varsayılanı 5 → 2 coin, ücretsiz hak 3 → 5 (`schemas/settings.py`).
+- Yayıncı başvurusunda isteğe bağlı ajans kodu; onaylanınca doğrudan ajansa bağlanır, ajans sahibine bildirim gider (migration `e926d7bef916`). Panelde başvurunun altında ajans adı görünür.
+- Ajans hedefi ve seviyesi hediye + mesaj + arama kazancını sayar.
+
+**Doğrulama:** 306 backend testi (kapsam %94,70), 61 frontend, 36 tarayıcı testi geçti; ruff temiz; migration ileri/geri denendi.
+
+**Açık kalanlar:** Commit, push ve yayın yapılmadı; yerel `app.db` yeni migration'a yükseltilmedi; canlıda kayıtlı mesaj ayarı olup olmadığına bakılmadı; para çekme yok.
 
 ## 2026-12-20 (2) — Ücretli mesaj, görüldü, görsel denetimi, Coins Bank, VIP ayarları
 

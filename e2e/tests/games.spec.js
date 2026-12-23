@@ -305,3 +305,56 @@ test('soccer: pulu geri çekip bırakınca vuruş yapılır', async ({ page }) =
   await page.mouse.up();
   await expect(page.locator('.sc-status b', { hasText: 'Sıra sende' })).toHaveCount(0, { timeout: 5_000 });
 });
+
+// Diziliş: girişte hazır düzen seçilir, pul sürüklenince "Kendi dizilişim" olur, maç o dizilişle başlar
+test('soccer: kendi dizilişini kur, maç onunla başlasın, maç içinde değiştir', async ({ page }) => {
+  await page.goto('/#/play/soccer');
+  await visible(page, '[data-option="formation"]').click();
+  const sheet = page.locator('.scf-sheet');
+  await expect(sheet.locator('[data-scf]')).toHaveCount(7);
+  await sheet.locator('[data-scf="wings"]').click();
+  await expect(sheet.locator('[data-scf="wings"]')).toHaveClass(/is-on/);
+  const disc = sheet.locator('[data-disc="3"]');
+  await page.waitForTimeout(400);                      // panelin açılma kayması bitsin
+  const drag = async (dx, dy) => {
+    const b = await disc.boundingBox();
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 5 });
+    await page.mouse.up();
+  };
+  await drag(20, -20);
+  await expect(sheet.locator('[data-scf="custom"]')).toHaveClass(/is-on/);
+  const placed = await disc.getAttribute('transform');
+  // Başka pulun üstüne bırakmak olmaz: eski yerine döner, sebebi yazar
+  const from = await disc.boundingBox();
+  const other = await sheet.locator('[data-disc="1"]').boundingBox();
+  await drag(other.x - from.x, other.y - from.y);
+  await expect(disc).toHaveAttribute('transform', placed);
+  await expect(sheet.locator('.scf-msg')).toHaveText('Pullar üst üste gelemez');
+  await page.screenshot({ path: '.tmp/soccer-formation.png' });
+  const save = sheet.locator('[data-scf-save]');
+  await expectOnTop(save, 'Kaydet');
+  await save.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(visible(page, '[data-option="formation"]')).toContainText('Kendi dizilişim');
+  await page.screenshot({ path: '.tmp/soccer-lobby.png' });
+
+  await visible(page, '[data-action="queue"][data-mode="bot"]').click();
+  const canvas = page.locator('.sc-canvas');
+  await expect(canvas).toHaveAttribute('data-mine', /\[/);
+  const mine = JSON.parse(await canvas.getAttribute('data-mine'));     // bot vurmadan önceki yerler
+  await page.screenshot({ path: '.tmp/soccer-kickoff.png' });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('muti_soccer_custom')));
+  const scale = (mine[2][0] - mine[1][0]) / (saved[2][0] - saved[1][0]);
+  expect(Math.abs((mine[3][0] - mine[0][0]) - (saved[3][0] - saved[0][0]) * scale)).toBeLessThan(4);
+  expect(Math.abs((mine[0][1] - mine[3][1]) - (saved[3][1] - saved[0][1]) * scale)).toBeLessThan(4);
+
+  await visible(page, '[data-kit-settings]').click();
+  await page.locator('.bg-settings-sheet [data-set="item"]').click();
+  await sheet.locator('[data-scf="chain"]').click();
+  await expectOnTop(save, 'Kaydet');
+  await save.click();
+  await expect(page.getByText('bir sonraki santrada geçerli olacak')).toBeVisible();
+});

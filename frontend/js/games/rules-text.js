@@ -45,6 +45,8 @@ export const GAME_RULES = {
     'Sıra sende iken kendi pullarından birine dokun ve parmağını geriye çek: pulun önünde ok çıkar. Ne kadar çok çekersen o kadar sert gider; bırakınca pul okun yönünde fırlar.',
     'Pul topa ya da diğer pullara çarpar; topu rakibin kalesine sokan gol atar.',
     'Herkes sırayla tek vuruş yapar. Gol olunca herkes yerine döner, golü yiyen başlar.',
+    'Santra vuruşunda (maç başı ve her golden sonra) kaleler kapalıdır; ilk vuruştan direkt gol olmaz.',
+    'Dizilişini girişte "Dizilişim"den seçersin: 7 hazır düzen var, istersen pulları sürükleyip kendin dizersin. Maç içinde Ayarlar\'dan değiştirirsen sonraki santrada geçerli olur.',
     '3 gol atan kazanır. 40 vuruş bitince çok gol atan kazanır; eşitse berabere.',
     'Her vuruş için 20 saniyen var; üst üste 3 kez süre dolarsa maçı kaybedersin.',
   ],

@@ -126,8 +126,11 @@ export async function renderPlay(root, { params }) {
     }).catch(() => {});
   }
 
-  // Lobi ayarı: iki seçenekli (Ludo: 4 / 2 kişilik) ya da açık-kapalı anahtar
+  // Lobi ayarı: iki seçenekli (Ludo: 4 / 2 kişilik), açık-kapalı anahtar ya da kendi panelini açan (futbol: Dizilişim)
   function optionHtml(o) {
+    if (o.open) {
+      return `<button class="play-option is-open" data-option="${esc(o.name)}">${o.art()}<span><b>${esc(o.label)}</b><small>${esc(o.desc())}</small></span>${icon('chevron-right', 18)}</button>`;
+    }
     const on = o.get();
     const attrs = `data-option="${esc(o.name)}" role="switch" aria-checked="${on}" aria-label="${esc(o.choices ? o.choices[1] : o.label)}"`;
     return o.choices
@@ -221,7 +224,7 @@ export async function renderPlay(root, { params }) {
       promptSheet?.close();
       if (choice === 'bot' && phase === 'searching') {
         lastMode = 'bot';
-        send('play:queue', { game, mode: 'bot', options: tableOptions() });
+        send('play:queue', { game, mode: 'bot', options: tableOptions(), setup: view.setup?.() });
         renderSearching('bot');
       }
     });
@@ -698,7 +701,9 @@ export async function renderPlay(root, { params }) {
     const optionBtn = event.target.closest('[data-option]');
     if (optionBtn) {
       const option = (view.lobbyOptions || []).find((o) => o.name === optionBtn.dataset.option);
-      if (option) {
+      if (option?.open) {
+        option.open(() => { if (optionBtn.isConnected) optionBtn.outerHTML = optionHtml(option); });
+      } else if (option) {
         option.set(!option.get());
         optionBtn.classList.toggle('is-on', option.get());
         optionBtn.setAttribute('aria-checked', String(option.get()));
@@ -744,7 +749,7 @@ export async function renderPlay(root, { params }) {
       waiting = [];
       queuedNeed = 0;
       nextPrompt = BOT_PROMPT_SECONDS;
-      send('play:queue', { game, mode: lastMode, options: tableOptions() });
+      send('play:queue', { game, mode: lastMode, options: tableOptions(), setup: view.setup?.() });
       searchStart = Date.now();
       renderSearching(lastMode);
     } else if (action === 'cancel') {

@@ -55,7 +55,7 @@ CALL_ENDED = "call:ended"                      # { call_id, status, reason, bill
 CALL_SIGNAL = "call:signal"
 
 # Hızlı oyun (kişiye özel /ws/me üzerinden; bkz. realtime/play.py)
-PLAY_QUEUE = "play:queue"                      # istemci → { game, mode: human|bot }: oyuncu ara / botla oyna
+PLAY_QUEUE = "play:queue"                      # istemci → { game, mode: human|bot, options?, setup? }: oyuncu ara / botla oyna
 PLAY_CANCEL = "play:cancel"                    # istemci → {}: aramayı bırak
 PLAY_MOVE = "play:move"                        # istemci → { move }: hamle (oyuna göre: sütun, seçim...)
 PLAY_LEAVE = "play:leave"                      # istemci → {}: maçı bırak (hükmen yenilgi)

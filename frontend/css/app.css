@@ -2400,6 +2400,31 @@ small { font-size: 12px; color: var(--muted); }
 .sc-pitch { position: relative; flex: 1; min-height: 0; }
 .sc-canvas { position: absolute; inset: 0; display: block; touch-action: none; pointer-events: auto; }
 .sc-bar { position: relative; flex: none; height: 64px; }
+/* Futbol dizilişi: düzenleme paneli ve giriş ekranındaki tuş */
+.play-option.is-open { grid-column: 1 / -1; }
+.scf-mini { flex: none; width: 52px; height: 41px; }
+.scf-mini rect { fill: #0f6266; }
+.scf-mini path { fill: none; stroke: rgba(240, 255, 255, 0.5); stroke-width: 18; }
+.scf-mini circle { fill: #6ff3ee; }
+.scf-note { margin: 0 0 8px; text-align: center; font-size: 13px; color: #9cc6d2; }
+.scf-pitch { display: block; width: 100%; max-height: 42dvh; touch-action: none; user-select: none; -webkit-user-select: none; }
+.scf-grass { fill: #0d5a5e; }
+.scf-line { fill: none; stroke: rgba(240, 255, 255, 0.6); stroke-width: 5; }
+.scf-goal { fill: #04141e; stroke: #f4fbfc; stroke-width: 7; }
+.scf-ball { fill: #f1f5f7; stroke: #1b2329; stroke-width: 5; }
+.scf-disc { cursor: grab; }
+.scf-disc circle { fill: #3fe0dc; stroke: #077480; stroke-width: 6; }
+.scf-disc .scf-ring { fill: none; stroke: #e9fffe; }
+.scf-disc.is-drag circle:first-child { stroke: #fff; stroke-width: 10; }
+.scf-disc.is-bad circle:first-child { fill: #ff5448; }
+.scf-msg { min-height: 20px; margin: 4px 0; text-align: center; font-size: 13px; font-weight: 700; color: #ffb3a8; }
+.scf-list { display: flex; gap: 8px; margin-bottom: 12px; padding-bottom: 4px; overflow-x: auto; scrollbar-width: none; }
+.scf-card { display: grid; flex: none; justify-items: center; gap: 2px; width: 98px; padding: 8px 4px; border-radius: 14px; color: #fff; background: rgba(4, 24, 38, 0.5); border: 1px solid rgba(255, 255, 255, 0.1); }
+.scf-card.is-on { background: rgba(39, 207, 216, 0.16); border-color: #6ff3ee; }
+.scf-card .scf-mini { width: 68px; height: 54px; }
+.scf-card b { font-size: 12px; white-space: nowrap; }
+.scf-card small { font-size: 10px; opacity: 0.7; white-space: nowrap; }
+.scf-save { width: 100%; }
 
 /* Oyuncu plakası: rakip üstte, ben altta; sırası olan parlar, fotoğrafın üstünde geri sayım */
 .c4-seat { position: relative; display: flex; align-items: center; gap: 10px; min-width: 190px; max-width: 100%; padding: 5px 16px 5px 5px; border: 0; border-radius: 999px; color: #fff; text-align: left;

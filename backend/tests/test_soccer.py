@@ -2,14 +2,18 @@
 Parmak Futbolu: fizik (gol, kenar, direk), kurallar (sıra, gol sonrası diziliş, kazanan, vuruş sınırı, süre)
 ve bota karşı maçın WebSocket üzerinden başlaması.
 """
+import json
 import math
 import random
+import re
+from pathlib import Path
 
 import pytest
 
 from app.games import ENGINES, InvalidMove
 from app.games.soccer import GOALS_TO_WIN, MAX_TURNS, kickoff
-from app.games.soccer_physics import BALL, GOAL_DEPTH, GOAL_L, GOAL_R, H, RB, RP, W, simulate
+from app.games.soccer_formations import PRESETS, clean_formation, place
+from app.games.soccer_physics import BALL, GOAL_DEPTH, GOAL_L, GOAL_R, H, RB, RP, W, shot_speed, simulate
 from tests.test_api import new_guest, receive_until
 from tests.test_play import token_of, wait_until_registered
 
@@ -72,11 +76,12 @@ def test_turns_goals_and_reset():
         with pytest.raises(InvalidMove):
             ENGINE.apply(state, 0, bad)
     # Gol: topu orta saha pulunun önüne koy, dümdüz yukarı vur
-    state["bodies"] = clear_field()
+    state["bodies"], state["kickoff"] = clear_field(), False
     state["bodies"][3] = [W / 2, H / 2 + 200]
     outcome = ENGINE.apply(state, 0, {"piece": 3, "angle": -math.pi / 2, "power": 1})
     assert not outcome.finished and state["score"] == [1, 0] and state["shot"]["goal"] == 0
-    assert state["bodies"] == kickoff() and state["turn"] == 1          # golü yiyen başlar
+    assert state["bodies"] == kickoff(state["formations"]) and state["turn"] == 1          # golü yiyen başlar
+    assert state["kickoff"]                                   # yeni santra: kaleler yine kapalı
     assert ENGINE.extra_seconds(state) > state["shot"]["seconds"]
     view = ENGINE.view(state, 1)
     assert view["field"]["w"] == W and view["goals_to_win"] == GOALS_TO_WIN
@@ -85,7 +90,7 @@ def test_turns_goals_and_reset():
 def test_own_goal_counts_for_the_rival_and_win():
     state = ENGINE.new_state(random.Random(2))
     state["turn"], state["score"] = 0, [0, GOALS_TO_WIN - 1]
-    state["bodies"] = clear_field()
+    state["bodies"], state["kickoff"] = clear_field(), False
     state["bodies"][1] = [W / 2, H / 2 - 200]       # topun üstünde, aşağı (kendi kalesine) vuracak
     outcome = ENGINE.apply(state, 0, {"piece": 1, "angle": math.pi / 2, "power": 1})
     assert outcome.finished and outcome.winner == 1 and state["shot"]["own_goal"]
@@ -125,3 +130,70 @@ def test_bot_match_starts_over_websocket(client):
         match = receive_until(ws, "play:state")
         assert match["game"] == "soccer" and match["status"] == "playing"
         assert len(match["state"]["bodies"]) == 11 and match["players"][1 - match["me"]]["is_bot"]
+
+
+# ── Diziliş ──────────────────────────────────────────────────────────────────
+MINE = [[500, 80], [100, 200], [900, 200], [300, 500], [700, 500]]
+
+
+def test_presets_are_valid_and_match_the_frontend():
+    for spots in PRESETS.values():
+        clean_formation([list(s) for s in spots])
+    source = (Path(__file__).parents[2] / "frontend/js/games/soccer-formation.js").read_text(encoding="utf-8")
+    found = {key: json.loads(spots) for key, spots in re.findall(r"id: '(\w+)'.*?spots: (\[\[.*?\]\])", source)}
+    assert found == {key: [list(s) for s in spots] for key, spots in PRESETS.items()}
+
+
+@pytest.mark.parametrize("bad", [
+    None, "box", MINE[:4], [*MINE[:4], [700]], [*MINE[:4], [700, "5"]], [*MINE[:4], [True, 500]],
+    [*MINE[:4], [math.nan, 500]], [*MINE[:4], [700, 1200]], [*MINE[:4], [10, 500]],      # rakip yarı, saha dışı
+    [*MINE[:4], [310, 510]], [*MINE[:4], [500, 700]],                                    # üst üste, topun dibinde
+    [[300, 100], [500, 100], [700, 100], [300, 500], [700, 500]],                        # kaleye duvar
+])
+def test_bad_formations_are_rejected(bad):
+    with pytest.raises(InvalidMove):
+        clean_formation(bad)
+    state = ENGINE.new_state(random.Random(5))
+    before = [list(b) for b in state["bodies"]]
+    ENGINE.prepare(state, 0, bad)                   # maç başında bozuk diziliş yok sayılır, maç yine başlar
+    assert state["bodies"] == before
+
+
+def test_formation_change_waits_for_the_next_kickoff_and_stays_hidden():
+    state = ENGINE.new_state(random.Random(6))
+    ENGINE.prepare(state, 0, MINE)
+    assert state["bodies"][:5] == place(MINE, 0)
+    state["turn"] = 0
+    before = [list(b) for b in state["bodies"]]
+    ENGINE.apply(state, 1, {"formation": MINE})     # sırası olmayan da değiştirebilir
+    assert state["turn"] == 0 and state["shot_no"] == 0 and state["bodies"] == before
+    assert "formations" not in ENGINE.view(state, 0)
+    state["bodies"], state["kickoff"] = clear_field(), False
+    state["bodies"][3] = [W / 2, H / 2 + 200]
+    ENGINE.apply(state, 0, {"piece": 3, "angle": -math.pi / 2, "power": 1})
+    assert state["score"] == [1, 0] and state["bodies"][5:10] == place(MINE, 1)
+
+
+def test_goals_are_closed_for_the_kickoff_shot_only():
+    """Şikâyet: "direkt gol oluyor". Ortadaki ikiliden topa dümdüz vuruş iki savunmacıdan sekip hep giriyordu."""
+    box = [list(s) for s in PRESETS["box"]]
+    bodies = kickoff([box, box])
+    angle = math.atan2(H / 2 - bodies[1][1], W / 2 - bodies[1][0])
+    assert simulate(bodies, 1, shot_speed(1.0), angle)["goal"] == "top"            # kale açık olsaydı gol
+    state = ENGINE.new_state(random.Random(8))
+    state["formations"], state["bodies"], state["turn"] = [box, box], bodies, 0
+    ENGINE.apply(state, 0, {"piece": 1, "angle": angle, "power": 1})
+    assert state["score"] == [0, 0] and state["shot"]["kickoff"] and not state["kickoff"]
+    assert all(RB - 0.1 <= frame[BALL * 2 + 1] <= H - RB + 0.1 for frame in state["shot"]["frames"][-1:])
+
+
+def test_formation_comes_with_the_queue_and_changes_mid_match(client):
+    guest = new_guest(client)
+    with client.websocket_connect(f"/ws/me?token={token_of(guest)}") as ws:
+        wait_until_registered(ws)
+        ws.send_json({"event": "play:queue", "payload": {"game": "soccer", "mode": "bot", "setup": MINE}})
+        match = receive_until(ws, "play:state")
+        me = match["me"]
+        assert match["state"]["bodies"][me * 5:me * 5 + 5] == place(MINE, me)
+        ws.send_json({"event": "play:move", "payload": {"move": {"formation": MINE[:3]}}})
+        assert receive_until(ws, "play:error")["code"] == "bad_formation"

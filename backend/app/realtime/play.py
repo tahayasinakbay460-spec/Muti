@@ -69,6 +69,7 @@ class QueueEntry:
     user: dict
     rating: int
     options: dict = field(default_factory=dict)
+    setup: object = None              # oyuncunun kişisel hazırlığı (futbolda diziliş); motor denetler
     since: float = field(default_factory=time.monotonic)
 
 
@@ -159,7 +160,7 @@ class PlayManager:
                 await self._send(player["id"], events.PLAY_STATE, match.payload(seat))
 
     # ── Sıra ─────────────────────────────────────────────────────────────────
-    async def queue(self, user_id: int, game: str, mode: str = "human", options=None) -> None:
+    async def queue(self, user_id: int, game: str, mode: str = "human", options=None, setup=None) -> None:
         engine = ENGINES.get(game)
         if engine is None:
             raise PlayError("invalid_game", "Bilinmeyen oyun.")
@@ -180,9 +181,9 @@ class PlayManager:
         user = users[user_id].model_dump(mode="json")
         if mode == "bot" or engine.seats(options) == 1:
             # Bekleme yok: bota karşı maç (ve tek kişilik oyun) hemen başlar
-            await self._start(engine, [user], rating=rating, options=options)
+            await self._start(engine, [user], rating=rating, options=options, setups={user_id: setup})
             return
-        self.queues.setdefault(key, []).append(QueueEntry(user=user, rating=rating, options=options))
+        self.queues.setdefault(key, []).append(QueueEntry(user=user, rating=rating, options=options, setup=setup))
         await self._announce_queue(key)
         await self._try_match(key)
         self._ensure_ticker()
@@ -252,11 +253,12 @@ class PlayManager:
             for entry in group:
                 queue.remove(entry)
             await self._start(engine, [e.user for e in group], rating=min(e.rating for e in group),
-                              options=group[0].options)
+                              options=group[0].options, setups={e.user["id"]: e.setup for e in group})
             await self._announce_queue(key)
 
     # ── Maç ──────────────────────────────────────────────────────────────────
-    async def _start(self, engine: GameEngine, users: list[dict], rating: int = 1000, options: dict | None = None) -> None:
+    async def _start(self, engine: GameEngine, users: list[dict], rating: int = 1000, options: dict | None = None,
+                     setups: dict | None = None) -> None:
         level = bot_level_for(rating)
         seats = engine.seats(options or {})
         bots = [dict(BOT_PLAYER, id=-(i + 1), level=level) for i in range(seats - len(users))]
@@ -268,6 +270,9 @@ class PlayManager:
             match.state["bot_level"] = level        # bot mantığı zorluğu durumdan okur
         match.state.update(options or {})           # masa kuralları (ör. katlamalı) motorun durumuna yazılır
         engine.setup(match.state, seats)
+        for user_id, setup in (setups or {}).items():
+            if setup is not None:
+                engine.prepare(match.state, match.seat_of(user_id), setup)
         self.matches[match.match_id] = match
         for user in users:
             self.user_match[user["id"]] = match.match_id
@@ -569,7 +574,7 @@ async def handle(user_id: int, event: str, payload: dict) -> None:
     try:
         if event == events.PLAY_QUEUE:
             await play.queue(user_id, str(payload.get("game", "")), str(payload.get("mode", "human")),
-                             payload.get("options"))
+                             payload.get("options"), payload.get("setup"))
         elif event == events.PLAY_CANCEL:
             await play.cancel(user_id)
         elif event == events.PLAY_MOVE:

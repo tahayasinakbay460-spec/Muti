@@ -72,6 +72,12 @@ class GameEngine:
     def setup(self, state: dict, seats: int) -> None:
         """Masa kurulduktan sonra (seçenekler duruma yazıldıktan sonra) son hazırlık. Varsayılan: yok."""
 
+    def prepare(self, state: dict, seat: int, setup) -> None:
+        """
+        Oyuncunun maça getirdiği kişisel hazırlık (futbolda diziliş). `options`tan farkı: masanın kuralı değildir,
+        eşleşmeyi etkilemez, her oyuncununki ayrıdır. İstemciden gelir, motor denetler. Varsayılan: yok sayılır.
+        """
+
     def to_move(self, state: dict) -> list[int]:
         """Şu an hamle yapması beklenen oyuncuların sırası (aynı anda seçilen oyunlarda birden çok)."""
         raise NotImplementedError
