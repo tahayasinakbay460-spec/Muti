@@ -1,0 +1,100 @@
+/* Etkinlikler: afişler, liste, etkinlik sayfası. Sahne çizimleri js/event-art.js */
+.ev-default { --ev1: #0c5f7a; --ev2: #12a5b8; --ev3: #67e3f0; }
+.ev-newyear { --ev1: #0c1f4d; --ev2: #2a4f9e; --ev3: #ffd98a; }
+.ev-love { --ev1: #7a1650; --ev2: #ef4f8c; --ev3: #ffc2da; }
+.ev-gold { --ev1: #6b4208; --ev2: #d9971e; --ev3: #ffe6a0; }
+.ev-ocean { --ev1: #0b2f7a; --ev2: #1f86e0; --ev3: #a8dcff; }
+.ev-night { --ev1: #1c1147; --ev2: #6a3fd6; --ev3: #d3c2ff; }
+.ev-game { --ev1: #0c5a3e; --ev2: #1fb57a; --ev3: #b9ffd9; }
+.ev-launch { --ev1: #8a2410; --ev2: #f5742a; --ev3: #ffe0b0; }
+
+.ev-scene { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(150deg, var(--ev1), var(--ev2)); }
+.ev-scene svg { width: 100%; height: 100%; display: block; }
+.ev-ring { position: absolute; right: -60px; top: 50%; width: 260px; height: 260px; margin-top: -130px; border-radius: 50%; background: rgba(255, 255, 255, 0.09); }
+.ev-ring.is-2 { right: -20px; width: 180px; height: 180px; margin-top: -90px; background: rgba(255, 255, 255, 0.12); }
+.ev-icon { position: absolute; right: 14px; top: 50%; width: 112px; height: 112px; margin-top: -56px; object-fit: contain; filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.35)); animation: ev-float 4s ease-in-out infinite; }
+@keyframes ev-float { 50% { transform: translateY(-7px) rotate(3deg); } }
+.ev-light { animation: ev-blink 1.6s ease-in-out infinite; }
+@keyframes ev-blink { 50% { opacity: 0.3; } }
+
+.ev-list { display: grid; gap: 14px; padding: 4px var(--pad) 24px; }
+.ev-sub { margin-top: 10px; font-size: 16px; font-weight: 800; }
+.ev-card { position: relative; display: flex; align-items: flex-end; min-height: 158px; border-radius: 22px; overflow: hidden; color: #fff; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3); }
+.ev-card.is-big { min-height: 236px; }
+.ev-card.is-ended { min-height: 130px; filter: saturate(0.55); }
+.ev-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3, 10, 28, 0.78) 25%, rgba(3, 10, 28, 0) 85%); }
+.ev-card-body { position: relative; z-index: 1; display: grid; gap: 5px; justify-items: start; width: 74%; padding: 14px 16px; }
+.ev-card-body > b { font-family: 'Lilita One', var(--display); font-weight: 400; font-size: 21px; line-height: 1.1; }
+.ev-card.is-big .ev-card-body > b { font-size: 29px; }
+.ev-card-body > small { font-size: 12.5px; color: rgba(255, 255, 255, 0.86); }
+.ev-chips { display: flex; gap: 6px; }
+.ev-chips em { padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, 0.4); font-style: normal; font-size: 11px; font-weight: 800; }
+.ev-chips .is-free { background: #d7ffe6; color: #0b5a35; }
+.ev-card-prize { font-size: 13px; font-weight: 800; color: var(--ev3); }
+.ev-card-prize small { color: inherit; font-weight: 600; }
+.ev-card-time { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Ana sayfa kartı */
+.ev-tile { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; min-height: 142px; padding: 10px 12px; border-radius: 16px; overflow: hidden; color: #fff; }
+.ev-tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0, 0, 0, 0.72), transparent 75%); }
+.ev-tile b, .ev-tile small { position: relative; z-index: 1; }
+.ev-tile b { font-family: 'Lilita One', var(--display); font-weight: 400; font-size: 17px; line-height: 1.1; }
+.ev-tile small { font-size: 11.5px; color: rgba(255, 255, 255, 0.88); }
+.ev-tile .ev-icon { width: 70px; height: 70px; margin-top: 0; top: 8px; right: 8px; }
+
+/* Etkinlik sayfası */
+.ev-page { padding-bottom: 28px; }
+.ev-hero { position: relative; min-height: 278px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+.ev-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, var(--bg) 2%, rgba(0, 0, 0, 0.28) 60%, transparent); }
+.ev-hero > .topbar, .ev-hero-text { position: relative; z-index: 1; }
+.ev-hero > .topbar { background: none; }
+.ev-hero-text { padding: 0 var(--pad) 10px; }
+.ev-hero-text h1 { font-family: 'Lilita One', var(--display); font-weight: 400; font-size: 34px; line-height: 1.05; text-wrap: balance; text-shadow: 0 3px 12px rgba(0, 0, 0, 0.45); }
+.ev-hero-text p { margin-top: 6px; font-size: 14px; line-height: 1.45; color: #eef6fb; }
+.ev-hero .ev-icon { width: 170px; height: 170px; margin-top: -110px; }
+.ev-count { display: flex; align-items: center; justify-content: space-between; margin: 6px var(--pad) 12px; }
+.ev-count > small { font-size: 13px; font-weight: 700; }
+.ev-count > div { display: flex; gap: 6px; }
+.ev-count span { display: grid; justify-items: center; min-width: 48px; padding: 6px 4px; border-radius: 12px; background: var(--surface-2); }
+.ev-count b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ev3); }
+.ev-count span small { font-size: 10px; }
+.ev-gap, .ev-ended { margin: 0 var(--pad) 12px; padding: 11px 14px; border-radius: 14px; background: var(--surface-2); font-weight: 700; text-align: center; }
+.ev-join { display: flex; margin: 0 var(--pad) 18px; }
+
+.ev-steps { display: grid; margin-bottom: 12px; }
+.ev-step { position: relative; display: flex; align-items: center; gap: 12px; min-height: 62px; }
+.ev-step-bar { position: absolute; left: 15px; top: -31px; width: 4px; height: 62px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+.ev-step:first-child .ev-step-bar { top: 0; height: 31px; }
+.ev-step-bar i { display: block; width: 100%; background: var(--ev3); }
+.ev-step-dot { position: relative; z-index: 1; flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); font-weight: 800; }
+.ev-step-text { flex: 1; display: grid; gap: 1px; }
+.ev-step-text small { font-size: 13px; color: var(--text); }
+.ev-step em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--green); }
+.ev-step.is-ready .ev-step-dot { background: var(--ev3); color: #1a1a1a; }
+.ev-step.is-claimed .ev-step-dot { background: var(--green); color: #06281b; }
+.ev-step.is-claimed .ev-step-text { opacity: 0.6; }
+
+.ev-podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 8px; margin: 14px 0 12px; }
+.ev-podium-spot { display: grid; justify-items: center; gap: 4px; min-width: 0; color: inherit; }
+.ev-podium-spot b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.ev-podium-spot i { display: grid; place-items: center; width: 100%; height: 54px; border-radius: 14px 14px 0 0; background: linear-gradient(180deg, #b9c6d3, #6f8193); color: #16202a; font-style: normal; font-size: 24px; font-weight: 800; }
+.ev-podium-spot.is-1 i { height: 84px; background: linear-gradient(180deg, #ffe08a, #d9971e); }
+.ev-podium-spot.is-3 i { height: 40px; background: linear-gradient(180deg, #eeb58a, #a8623a); }
+
+/* Odanın sağ kenarındaki etkinlik kısayolu */
+.room-side .room-event { display: grid; justify-items: center; }
+
+/* Coins Bank */
+.bank-hero { position: relative; margin: 0 var(--pad) 14px; padding: 18px; border-radius: 22px; overflow: hidden; background: linear-gradient(135deg, #6b4208, #d9971e); color: #fff; }
+.bank-hero img { position: absolute; right: -6px; top: 50%; width: 112px; margin-top: -56px; }
+.bank-hero h2 { font-family: 'Lilita One', var(--display); font-weight: 400; font-size: 24px; }
+.bank-hero p { width: 66%; margin: 4px 0 12px; font-size: 13px; line-height: 1.4; }
+.bank-id { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); font-weight: 800; }
+.bank-amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bank-amounts button { padding: 12px 4px; border-radius: 14px; background: var(--surface-2); font-weight: 800; border: 2px solid transparent; }
+.bank-amounts button.is-on { border-color: var(--gold); color: var(--gold); }
+
+@media (prefers-reduced-motion: reduce) { .ev-icon, .ev-light { animation: none; } }
+.room-side .room-event { color: #fff; }
+.room-side .room-event[hidden] { display: none; }
+.room-side .room-event small { color: #fff; }

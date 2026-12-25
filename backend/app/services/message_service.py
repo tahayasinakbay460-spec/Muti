@@ -50,6 +50,21 @@ def _my_unread(conversation: Conversation, me: int) -> int:
     return conversation.unread_low if conversation.user_low_id == me else conversation.unread_high
 
 
+def _side(conversation: Conversation, me: int) -> str:
+    """Ben bu sohbette hangi taraftayım? Kişiye özel kolonların adı bununla başlar (low_... / high_...)."""
+    return "low" if conversation.user_low_id == me else "high"
+
+
+def _visible_to(conversation: Conversation, me: int) -> list:
+    """Bu sohbette benim görebildiğim mesajların SQL şartları: geri alınmamış, benden silinmemiş."""
+    side = _side(conversation, me)
+    return [
+        Message.conversation_id == conversation.id, Message.deleted_at.is_(None),
+        getattr(Message, f"hidden_{side}").is_(False),
+        Message.id > (getattr(conversation, f"{side}_cleared_id") or 0),
+    ]
+
+
 def _message_out(sender_id: int, text: str, created_at: datetime, me: int, message_id: int | None = None) -> MessageOut:
     """Sohbet listesindeki "son mesaj" satırı: yalnızca önizleme yazısı."""
     return MessageOut(
@@ -127,19 +142,50 @@ async def _mark_read(db: AsyncSession, conversation: Conversation, me: int) -> N
 
 async def list_conversations(db: AsyncSession, me: int, limit: int = 50) -> list[ConversationSummary]:
     """Benim sohbetlerim, en son yazışılan en üstte."""
-    conversations = list(await db.scalars(
-        select(Conversation)
-        .where(or_(Conversation.user_low_id == me, Conversation.user_high_id == me))
-        # Hiç mesajı olmayan yeni sohbetler için oluşturulma zamanına göre sırala.
-        .order_by(func.coalesce(Conversation.last_message_at, Conversation.created_at).desc())
+    i_am_low = Conversation.user_low_id == me
+    pinned_at = case((i_am_low, Conversation.low_pinned_at), else_=Conversation.high_pinned_at)
+    cleared_id = case((i_am_low, Conversation.low_cleared_id), else_=Conversation.high_cleared_id)
+    # Listede görünecek son mesaj kişiye göre değişebilir (benden silinen, geri alınan). Sohbet başına
+    # indeksten tek satır okunur (ix_messages_conversation_id_id), bütün mesajlar taranmaz.
+    last_id = (
+        select(Message.id).where(
+            Message.conversation_id == Conversation.id, Message.deleted_at.is_(None),
+            Message.id > func.coalesce(cleared_id, 0),
+            case((i_am_low, Message.hidden_low), else_=Message.hidden_high).is_(False),
+        ).order_by(Message.id.desc()).limit(1).correlate(Conversation).scalar_subquery()
+    )
+    rows = (await db.execute(
+        select(Conversation, last_id)
+        .where(
+            or_(i_am_low, Conversation.user_high_id == me),
+            # Sildiğim sohbet, yeni mesaj gelene kadar listemde çıkmaz.
+            or_(cleared_id.is_(None), last_id.is_not(None)),
+        )
+        # Sabitler en üstte; hiç mesajı olmayan yeni sohbetler oluşturulma zamanına göre.
+        .order_by(case((pinned_at.is_(None), 1), else_=0), pinned_at.desc(),
+                  func.coalesce(Conversation.last_message_at, Conversation.created_at).desc())
         .limit(limit)
-    ))
+    )).all()
+    conversations = [row[0] for row in rows]
+    last_ids = {row[0].id: row[1] for row in rows}
+    last_messages = {m.id: m for m in await db.scalars(
+        select(Message).where(Message.id.in_([i for i in last_ids.values() if i])))}
     users = await user_service.load_users_out(db, {_other_user_id(c, me) for c in conversations}, me)
     my_user = await user_service.get_user(db, me)
 
     def next_price(c: Conversation) -> int:
         price, free_left = paid_message_service.terms(c, my_user, users[_other_user_id(c, me)].is_host)
         return 0 if free_left else price
+
+    def seen(c: Conversation, last: Message | None) -> bool:
+        if last is None or last.sender_id != me:
+            return False
+        other = _other_user_id(c, me)
+        side = _side(c, other)
+        # Okuma kaydı eklenmeden önceki sohbetlerde id yoktur; orada okunmamış sayacına bakılır.
+        return (getattr(c, f"{side}_read_message_id") or 0) >= last.id or (
+            getattr(c, f"{side}_read_message_id") is None and getattr(c, f"{side}_cleared_id") is None
+            and _my_unread(c, other) == 0)
 
     return [
         ConversationSummary(
@@ -148,14 +194,14 @@ async def list_conversations(db: AsyncSession, me: int, limit: int = 50) -> list
             user=users[_other_user_id(c, me)],
             unread_count=_my_unread(c, me),
             last_message=(
-                _message_out(c.last_message_sender_id, c.last_message_text, c.last_message_at, me)
-                if c.last_message_at else None
+                _message_out(last.sender_id, last.text, last.created_at, me, last.id) if last else None
             ),
-            # Karşı tarafın okunmamış sayısı yalnızca benim mesajlarımı sayar: sıfırsa hepsini okumuş.
-            last_message_seen=c.last_message_sender_id == me and _my_unread(c, _other_user_id(c, me)) == 0,
+            last_message_seen=seen(c, last),
+            is_pinned=getattr(c, f"{_side(c, me)}_pinned_at") is not None,
             message_price=next_price(c),
         )
         for c in conversations if _other_user_id(c, me) in users
+        for last in [last_messages.get(last_ids[c.id])]
     ]
 
 
@@ -169,7 +215,7 @@ async def get_conversation(
     conversation = await _get_conversation(db, me, conversation_id)
 
     statement = (
-        select(Message).where(Message.conversation_id == conversation.id).order_by(Message.id.desc()).limit(limit)
+        select(Message).where(*_visible_to(conversation, me)).order_by(Message.id.desc()).limit(limit)
     )
     if before_id is not None:
         statement = statement.where(Message.id < before_id)
@@ -191,6 +237,8 @@ async def get_conversation(
         user=other,
         unread_count=0,
         messages=await _present_many(db, messages, me),
+        is_pinned=getattr(conversation, f"{_side(conversation, me)}_pinned_at") is not None,
+        pinned_messages=await _pinned(db, conversation, me),
         peer_read_message_id=conversation.low_read_message_id if other_is_low else conversation.high_read_message_id,
         peer_read_at=as_utc(peer_read_at) if peer_read_at else None,
         message_price=price,
@@ -378,8 +426,8 @@ async def send_image(
 async def voice_file(db: AsyncSession, me: int, conversation_id: int, message_id: int) -> tuple[str, str]:
     """Sesli mesaj ya da sohbet fotoğrafının yolu ve türü. Yalnızca sohbetin iki üyesi alabilir."""
     conversation = await _get_conversation(db, me, conversation_id)
-    message = await db.get(Message, message_id)
-    if message is None or message.conversation_id != conversation.id or not message.media_path:
+    message = await _get_message(db, conversation, me, message_id)
+    if not message.media_path:
         raise NotFoundError("Kayıt bulunamadı.")
     path = media_storage.local_path(message.media_path)
     if not path.is_file():
@@ -450,6 +498,142 @@ async def mark_read(db: AsyncSession, me: int, conversation_id: int) -> None:
     """Sohbet ekranı açıkken gelen mesajı okundu say (sayaç sıfırlanır)."""
     conversation = await _get_conversation(db, me, conversation_id)
     await _mark_read(db, conversation, me)
+
+
+# ── Silme ve sabitleme ────────────────────────────────────────────────────────
+
+MAX_PINNED_MESSAGES = 3
+MAX_PINNED_CONVERSATIONS = 3
+# Geri alınabilen türler. Hediye ve arama para hareketinin izidir; iki taraftan birden silinemez.
+UNSENDABLE_KINDS = ("text", "voice", "image")
+
+
+async def _get_message(db: AsyncSession, conversation: Conversation, me: int, message_id: int) -> Message:
+    """Bu sohbette benim görebildiğim mesaj; değilse "bulunamadı"."""
+    message = await db.scalar(select(Message).where(Message.id == message_id, *_visible_to(conversation, me)))
+    if message is None:
+        raise NotFoundError("Mesaj bulunamadı.")
+    return message
+
+
+async def _pinned(db: AsyncSession, conversation: Conversation, me: int) -> list[MessageOut]:
+    rows = list(await db.scalars(
+        select(Message).where(*_visible_to(conversation, me), Message.pinned_at.is_not(None))
+        .order_by(Message.pinned_at.desc(), Message.id.desc())
+    ))
+    return await _present_many(db, rows, me)
+
+
+async def _publish_pinned(db: AsyncSession, conversation: Conversation) -> None:
+    for user_id in (conversation.user_low_id, conversation.user_high_id):
+        pinned = await _pinned(db, conversation, user_id)
+        await user_hub.publish(user_id, events.MESSAGE_PINNED, {
+            "conversation_id": conversation.id, "pinned": [m.model_dump(mode="json") for m in pinned],
+        })
+
+
+async def delete_message(
+    db: AsyncSession, me: int, conversation_id: int, message_id: int, for_everyone: bool,
+) -> None:
+    """
+    Benden sil: yalnızca benim ekranımdan kalkar. Geri al: yalnızca kendi mesajım, iki taraftan da kalkar.
+    Geri alınan ücretli mesajın coin'i iade edilmez: mesaj iletilmiş, okunmuş olabilir.
+    """
+    conversation = await _get_conversation(db, me, conversation_id)
+    message = await _get_message(db, conversation, me, message_id)
+    if not for_everyone:
+        await db.execute(update(Message).where(Message.id == message.id)
+                         .values({f"hidden_{_side(conversation, me)}": True}))
+        await db.commit()
+        await user_hub.publish(me, events.MESSAGE_DELETED, {"conversation_id": conversation_id, "message_id": message_id})
+        return
+
+    if message.sender_id != me:
+        raise AppError("Yalnızca kendi mesajını geri alabilirsin.", code="not_your_message")
+    if message.kind not in UNSENDABLE_KINDS:
+        raise AppError("Hediye ve arama kayıtları geri alınamaz.", code="cannot_unsend")
+    was_pinned = message.pinned_at is not None
+    created_at = message.created_at
+    done = await db.execute(update(Message).where(Message.id == message_id, Message.deleted_at.is_(None))
+                            .values(deleted_at=utcnow(), pinned_at=None))
+    if done.rowcount != 1:      # aynı anda ikinci istek: sayaç iki kez düşmesin
+        await db.rollback()
+        return
+
+    # Karşı taraf bu mesajı henüz okumadıysa okunmamış sayısı bir azalır.
+    side = _side(conversation, _other_user_id(conversation, me))
+    unread = getattr(Conversation, f"unread_{side}")
+    read_id = func.coalesce(getattr(Conversation, f"{side}_read_message_id"), 0)
+    cleared_id = func.coalesce(getattr(Conversation, f"{side}_cleared_id"), 0)
+    await db.execute(update(Conversation).where(
+        Conversation.id == conversation_id, unread > 0, read_id < message_id, cleared_id < message_id,
+    ).values({unread.key: unread - 1}))
+
+    # Sohbetin "son mesaj" kopyası bu mesajsa bir öncekiyle değişir. Tarih şartı: o arada yeni mesaj
+    # geldiyse onun kopyasını ezmeyelim.
+    previous = await db.scalar(select(Message).where(
+        Message.conversation_id == conversation_id, Message.deleted_at.is_(None)).order_by(Message.id.desc()).limit(1))
+    await db.execute(update(Conversation).where(
+        Conversation.id == conversation_id, Conversation.last_message_at <= created_at,
+    ).values(
+        last_message_text=previous.text if previous else None,
+        last_message_sender_id=previous.sender_id if previous else None,
+        last_message_at=previous.created_at if previous else None,
+    ))
+    await db.commit()
+    audit("message_unsent", conversation_id=conversation_id, message_id=message_id)
+    for user_id in (conversation.user_low_id, conversation.user_high_id):
+        await user_hub.publish(user_id, events.MESSAGE_DELETED,
+                               {"conversation_id": conversation_id, "message_id": message_id})
+    if was_pinned:
+        await _publish_pinned(db, conversation)
+
+
+async def pin_message(db: AsyncSession, me: int, conversation_id: int, message_id: int, pinned: bool) -> None:
+    """Sabitlenen mesajı iki taraf da görür; ikisi de sabitleyebilir ve kaldırabilir."""
+    conversation = await _get_conversation(db, me, conversation_id)
+    await user_service.require_not_blocked(db, me, _other_user_id(conversation, me))
+    message = await _get_message(db, conversation, me, message_id)
+    if pinned == (message.pinned_at is not None):
+        return
+    if pinned:
+        count = await db.scalar(select(func.count(Message.id)).where(
+            Message.conversation_id == conversation_id, Message.pinned_at.is_not(None)))
+        if count >= MAX_PINNED_MESSAGES:
+            raise AppError(f"En fazla {MAX_PINNED_MESSAGES} mesaj sabitlenebilir. Önce birini kaldır.", code="too_many_pins")
+    message.pinned_at = utcnow() if pinned else None
+    await db.commit()
+    await _publish_pinned(db, conversation)
+
+
+async def pin_conversation(db: AsyncSession, me: int, conversation_id: int, pinned: bool) -> None:
+    conversation = await _get_conversation(db, me, conversation_id)
+    column = f"{_side(conversation, me)}_pinned_at"
+    if pinned == (getattr(conversation, column) is not None):
+        return
+    if pinned:
+        count = await db.scalar(select(func.count(Conversation.id)).where(or_(
+            (Conversation.user_low_id == me) & Conversation.low_pinned_at.is_not(None),
+            (Conversation.user_high_id == me) & Conversation.high_pinned_at.is_not(None),
+        )))
+        if count >= MAX_PINNED_CONVERSATIONS:
+            raise AppError(f"En fazla {MAX_PINNED_CONVERSATIONS} sohbet sabitlenebilir.", code="too_many_pins")
+    setattr(conversation, column, utcnow() if pinned else None)
+    await db.commit()
+
+
+async def clear_conversation(db: AsyncSession, me: int, conversation_id: int) -> None:
+    """
+    Sohbeti yalnızca benim listemden siler. Karşı tarafa "Görüldü" gitmez: okumadan silmiş olabilirim.
+    Ücretsiz mesaj hakkı da sıfırlanmaz (sayaç sohbette durur): silip yeniden açarak bedava yazılamaz.
+    """
+    conversation = await _get_conversation(db, me, conversation_id)
+    side = _side(conversation, me)
+    last_id = await db.scalar(select(func.max(Message.id)).where(Message.conversation_id == conversation_id))
+    await db.execute(update(Conversation).where(Conversation.id == conversation_id).values({
+        f"{side}_cleared_id": last_id or 0, f"unread_{side}": 0, f"{side}_pinned_at": None,
+    }))
+    await db.commit()
 
 
 async def total_unread(db: AsyncSession, me: int) -> int:

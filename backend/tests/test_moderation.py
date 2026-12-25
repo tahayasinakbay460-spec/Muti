@@ -81,3 +81,20 @@ def test_prepare_looks_at_whole_photo_and_frames():
 def test_unreadable_photos(make):
     with pytest.raises(UnreadableImageError):
         prepare(make())
+
+
+def test_only_allowed_formats_are_opened():
+    for kind in ("JPEG", "PNG", "WEBP", "GIF"):
+        assert prepare(picture(kind=kind)).shape[1:] == (3, 384, 384), kind
+    # Bazı telefonların çift kareli JPEG'i (MPO) da JPEG sayılır, açılmaya devam etmeli.
+    out = io.BytesIO()
+    Image.new("RGB", (400, 300)).save(out, "MPO", save_all=True, append_images=[Image.new("RGB", (400, 300))])
+    assert prepare(out.getvalue()).shape[1:] == (3, 384, 384)
+    with pytest.raises(UnreadableImageError):
+        prepare(picture(kind="TIFF"))
+
+
+def test_vulnerable_pillow_module_is_not_used():
+    """CI'daki CVE-2026-137940 istisnası yalnızca ImageMath'i kullanmadığımız sürece geçerlidir."""
+    app = Path(__file__).resolve().parents[1] / "app"
+    assert [p.name for p in app.rglob("*.py") if "ImageMath" in p.read_text(encoding="utf-8")] == []

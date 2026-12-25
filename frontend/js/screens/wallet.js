@@ -1,34 +1,13 @@
 // Cüzdan: "Coin" sekmesi (bakiye, paketler, geçmiş) ve "Gelir" sekmesi (hediyelerden kazanılan elmaslar)
 import { api } from '../api.js';
-import { esc, icon, avatarImg, formatCoins, toast, dealerBadge } from '../ui.js';
-import { flagEmoji } from '../countries.js';
+import { esc, icon, avatarImg, formatCoins, toast } from '../ui.js';
+import { IS_STORE_APP } from '../config.js';
 
 const TX_ICONS = {
   gift_sent: 'gift', gift_received: 'gift', exchange: 'flame', lucky_win: 'flame', chest_reward: 'gift',
   vip_purchase: 'crown', vip_daily: 'crown', store_purchase: 'crown', dealer_topup: 'wallet',
   message_charge: 'chat', message_income: 'chat', call_charge: 'phone', call_income: 'phone',
 };
-
-// Coins Bank: resmi bayiler. Kullanıcı bayiye yazar, bayi coin'i ID'sine gönderir. Burada satış/ödeme dili
-// kullanılmaz (müşteri kararı, 2026-12-20); kimin resmi olduğu rozetten anlaşılır.
-function dealerSection(dealers, myId) {
-  if (!dealers.length) return '';
-  return `
-    <section class="section">
-      <div class="section-head"><h2>🏦 Coins Bank</h2></div>
-      <p class="demo-note">Coin için resmi bayilerimize yazabilirsin. <b>Yalnızca “Resmi bayi” rozeti olanlara güven;</b> rozeti Muti verir.</p>
-      <p class="dealer-id-row">Bayiye ileteceğin numara <button class="dealer-my-id" data-copy-my-id="${myId}">ID ${myId} ${icon('copy', 12)}</button></p>
-      ${dealers.map((d) => `
-        <div class="member-row">
-          ${avatarImg(d.user, 'avatar-md')}
-          <span class="member-info">
-            <b>${d.user.country ? `${flagEmoji(d.user.country)} ` : ''}${esc(d.user.display_name)} ${dealerBadge(d.user)}</b>
-            <small>${d.user.is_online ? '<i class="is-on">Çevrimiçi</i> · ' : ''}ID ${d.user.id}${d.note ? ` · ${esc(d.note)}` : ''}</small>
-          </span>
-          <button class="btn btn-sm btn-primary" data-dealer-chat="${d.user.id}">Mesaj</button>
-        </div>`).join('')}
-    </section>`;
-}
 
 // Hediye paketi: coinin yanında süreli bir mağaza eşyası verir
 function bundleCard(p) {
@@ -78,11 +57,8 @@ export async function renderWallet(root, { query }) {
 
   // ─── COIN ──────────────────────────────────────────────────────────────────
   async function renderCoins() {
-    // Bayi listesi ve (bayiysem) kendi panelim; biri gelmezse cüzdan yine açılır
-    const [dealers, myDealer] = await Promise.all([
-      api.listDealers().catch(() => []),
-      api.getMyDealerPanel().catch(() => null),
-    ]);
+    // Bayiysem kendi panelime kısayol; gelmezse cüzdan yine açılır
+    const myDealer = IS_STORE_APP ? null : await api.getMyDealerPanel().catch(() => null);
     panel.innerHTML = `
       <section class="balance-card">
         <small>Coin bakiyen</small>
@@ -100,8 +76,6 @@ export async function renderWallet(root, { query }) {
         <span><b>Bayi paneli</b><small>Stok: ${formatCoins(myDealer.stock)} coin${myDealer.status === 'suspended' ? ' · Askıda' : ''}</small></span>
         ${icon('chevron-right', 18)}
       </a>` : ''}
-
-      ${dealerSection(dealers, me.id)}
 
       ${bundles.length ? `
       <section class="section">
@@ -214,24 +188,6 @@ export async function renderWallet(root, { query }) {
   root.addEventListener('click', async (event) => {
     const tabButton = event.target.closest('[data-wallet-tab]');
     if (tabButton && tabButton.dataset.walletTab !== tab) return showTab(tabButton.dataset.walletTab);
-
-    const myId = event.target.closest('[data-copy-my-id]')?.dataset.copyMyId;
-    if (myId) {
-      // Pano izni yoksa (http'de bazı tarayıcılar) numara zaten ekranda yazıyor
-      navigator.clipboard?.writeText(myId).then(() => toast('ID kopyalandı', 'success')).catch(() => {});
-      return;
-    }
-    const dealerChat = event.target.closest('[data-dealer-chat]');
-    if (dealerChat) {
-      dealerChat.disabled = true;
-      try {
-        location.hash = `#/chat/${await api.openConversationWith(Number(dealerChat.dataset.dealerChat))}`;
-      } catch (error) {
-        toast(error.message, 'error');
-        dealerChat.disabled = false;
-      }
-      return;
-    }
 
     const button = event.target.closest('[data-package]');
     if (!button || button.disabled) return;

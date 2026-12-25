@@ -77,18 +77,55 @@ test('Mesajlar: arama, dört kısayol; Anılar: paylaş tuşu', async ({ page })
   await expect(page.locator('.fab-compose')).toBeVisible();
 });
 
-test('Mesaj görüldü: karşı taraf sohbeti açınca çift tik ve "Görüldü" yazısı çıkar', async ({ page, request }) => {
+test('Mesaj görüldü: karşı taraf sohbeti açınca yalnızca "Görüldü" yazar', async ({ page, request }) => {
   const other = await newGuest(request);
   await page.goto(`/#/profile/${other.user.id}`);
   await page.locator('[data-action="message"]').click();
   await page.locator('#composer input[name="text"]').fill('Selam!');
   await page.locator('#composer .chat-composer-send').click();
-  await expect(page.locator('.bubble.is-mine .ticks')).toHaveText('✓');
+  await expect(page.locator('.bubble.is-mine')).toHaveText('Selam!');
+  await expect(page.locator('.chat-seen')).toHaveCount(0);
   await expect(page.locator('#chat-price')).toBeHidden();      // yayıncı olmayana yazmak ücretsiz
 
   const chatId = page.url().split('/chat/')[1];
   const opened = await request.get(`/api/v1/conversations/${chatId}`, { headers: { Authorization: `Bearer ${other.access_token}` } });
   expect(opened.ok()).toBeTruthy();
-  await expect(page.locator('.bubble.is-mine .ticks')).toHaveText('✓✓');
-  await expect(page.locator('.chat-seen')).toContainText('Görüldü');
+  await expect(page.locator('.chat-seen')).toHaveText('Görüldü');
+
+  // Sola çekince saat görünür, bırakınca gizlenir
+  const time = page.locator('.msg-time').first();
+  const box = await page.locator('#thread').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 90, box.y + 62, { steps: 6 });
+  const inside = async () => { const t = await time.boundingBox(); return t.x + t.width <= box.x + box.width; };
+  await expect.poll(inside).toBe(true);
+  await page.screenshot({ path: '.tmp/chat-times.png' });
+  await page.mouse.up();
+  await expect.poll(inside).toBe(false);
+
+  // Basılı tut → sabitle; sonra geri al: iki taraftan da gider
+  const hold = async () => { await page.locator('.bubble.is-mine').first().click({ delay: 600 }); };
+  await hold();
+  await page.locator('[data-do="pin"]').click();
+  await expect(page.locator('#chat-pinned')).toContainText('Selam!');
+  await page.screenshot({ path: '.tmp/chat-pinned.png' });
+  await hold();
+  await page.locator('[data-do="everyone"]').click();
+  await expect(page.locator('.msg-row')).toHaveCount(0);
+  await expect(page.locator('#chat-pinned')).toBeHidden();
+  const after = await request.get(`/api/v1/conversations/${chatId}`, { headers: { Authorization: `Bearer ${other.access_token}` } });
+  expect((await after.json()).messages).toHaveLength(0);
+
+  // Sohbeti sabitle ve sil
+  await page.locator('#composer input[name="text"]').fill('Tekrar selam');
+  await page.locator('#composer .chat-composer-send').click();
+  await page.goto('/#/messages');
+  await page.locator('[data-conversation-menu]').click();
+  await page.locator('[data-menu="pin"]').click();
+  await expect(page.locator('.conversation-meta small svg')).toHaveCount(1);
+  await page.locator('[data-conversation-menu]').click();
+  await page.locator('[data-menu="clear"]').click();
+  await page.locator('[data-clear]').click();
+  await expect(page.locator('.conversation')).toHaveCount(0);
 });

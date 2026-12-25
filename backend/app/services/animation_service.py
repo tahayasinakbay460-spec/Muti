@@ -7,6 +7,8 @@ NE KABUL EDİLİR?
   - SVGA 2.x: TopTop/Yalla gibi uygulamaların kullandığı biçim. Dosya = zlib ile sıkıştırılmış
     protobuf (Google'ın ikili veri biçimi). Eski SVGA 1.x (zip) kabul edilmez: web oynatıcısı
     ek kütüphane ister ve artık pek üretilmiyor.
+  - WebP (hareketli, saydam zeminli): 3D sahneden üretilmiş gerçekçi animasyonlar (tools/gift-art).
+    Yalnızca resimdir, içinde kod olamaz; tarayıcı ve telefon ek kütüphane olmadan oynatır.
   - Ses: isteğe bağlı mp3.
 
 GÜVENLİK (yükleyen personel olsa da dosya her izleyicinin tarayıcısında çalışır):
@@ -167,6 +169,38 @@ def inspect_svga(data: bytes) -> dict:
     return _finish(int(width), int(height), fps=fps, frames=frames)
 
 
+# ── Hareketli WebP denetimi ───────────────────────────────────────────────────
+
+MAX_WEBP_SIDE_PX = 1080
+MAX_WEBP_FRAMES = 300
+
+
+def inspect_webp(data: bytes) -> dict:
+    """
+    Yalnızca dosyanın iskeletini okur, kareleri açmaz (hızlı, bellek yemez). Yapı: "RIFF" boyut "WEBP",
+    sonra parçalar: VP8X (en-boy), ANMF (bir kare; içinde karenin süresi).
+    """
+    width = height = frames = duration_ms = 0
+    pos = 12
+    while pos + 8 <= len(data):
+        kind, size = data[pos:pos + 4], int.from_bytes(data[pos + 4:pos + 8], "little")
+        body = pos + 8
+        if body + size > len(data):
+            raise _bad("WebP dosyası bozuk.")
+        if kind == b"VP8X" and size >= 10:
+            width = int.from_bytes(data[body + 4:body + 7], "little") + 1
+            height = int.from_bytes(data[body + 7:body + 10], "little") + 1
+        elif kind == b"ANMF" and size >= 16:
+            frames += 1
+            duration_ms += int.from_bytes(data[body + 12:body + 15], "little")
+        pos = body + size + size % 2        # parçalar çift bayta hizalıdır
+    if frames < 2 or not duration_ms:
+        raise _bad("WebP dosyası hareketli değil.")
+    if width > MAX_WEBP_SIDE_PX or height > MAX_WEBP_SIDE_PX or frames > MAX_WEBP_FRAMES:
+        raise _bad(f"Hareketli WebP en fazla {MAX_WEBP_SIDE_PX} px ve {MAX_WEBP_FRAMES} kare olabilir.")
+    return _finish(width, height, fps=frames / duration_ms * 1000, frames=frames)
+
+
 def _finish(width: int, height: int, fps: float, frames: float) -> dict:
     if not (0 < width <= MAX_SIDE_PX and 0 < height <= MAX_SIDE_PX):
         raise _bad(f"Animasyonun en/boyu 1-{MAX_SIDE_PX} px arasında olmalı.")
@@ -186,6 +220,8 @@ def inspect_file(data: bytes) -> tuple[str, str, dict]:
         raise _bad("Animasyon dosyası en fazla 3 MB olabilir.")
     if data.lstrip()[:1] == b"{":
         return "lottie", "json", inspect_lottie(data)
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp", "webp", inspect_webp(data)
     return "svga", "svga", inspect_svga(data)
 
 
@@ -310,7 +346,7 @@ async def ensure_exists(db: AsyncSession, animation_id: int | None) -> None:
 
 # ── Herkese açık dosya ────────────────────────────────────────────────────────
 
-MEDIA_TYPES = {"json": "application/json", "svga": "application/octet-stream", "mp3": "audio/mpeg"}
+MEDIA_TYPES = {"json": "application/json", "svga": "application/octet-stream", "webp": "image/webp", "mp3": "audio/mpeg"}
 
 
 async def public_file(db: AsyncSession, name: str):
@@ -371,4 +407,44 @@ async def ensure_starter_animations(db: AsyncSession) -> None:
             await db.execute(sa_update(StoreItem).where(
                 StoreItem.kind == "entry_effect", StoreItem.style.in_(entry_styles), StoreItem.animation_id.is_(None),
             ).values(animation_id=animation.id))
+    await db.commit()
+
+
+# Kendi ürettiğimiz 3D animasyonlar (tools/gift-art). Başlangıç animasyonlarının yerini alırlar.
+STARTERS_3D = (
+    ("rose-3d.webp", "Gül 3D", "banner", (1,), ()),
+    ("heart-3d.webp", "Kalp 3D", "banner", (2,), ()),
+    ("crown-3d.webp", "Taç 3D", "fullscreen", (6,), ("entry-crown",)),
+    ("car-3d.webp", "Klasik araba 3D", "fullscreen", (7,), ("entry-car", "entry-full-car")),
+    ("yacht-3d.webp", "Yat 3D", "fullscreen", (8,), ()),
+    ("castle-3d.webp", "Şato 3D", "fullscreen", (9,), ()),
+    ("rocket-3d.webp", "Roket 3D", "fullscreen", (10,), ("entry-rocket",)),
+    ("planet-3d.webp", "Gezegen 3D", "fullscreen", (12,), ()),
+)
+
+
+async def ensure_3d_animations(db: AsyncSession) -> None:
+    """
+    3D animasyonları bir kez ekler ve bağlar; önceden kurulmuş (canlıdaki) veritabanında da çalışır.
+    Personelin yükleyip bağladığı animasyona dokunmaz: yalnızca boş ya da başlangıç animasyonu
+    (`created_by` boş) olan bağlar değişir. Panelden silinen 3D animasyon geri gelmez.
+    """
+    names = [row[1] for row in STARTERS_3D]
+    known = set(await db.scalars(select(Animation.name).where(Animation.name.in_(names), Animation.created_by.is_(None))))
+    known |= set(await db.scalars(select(StaffAction.detail).where(
+        StaffAction.action == "animation_deleted", StaffAction.detail.in_(names))))
+    ours = select(Animation.id).where(Animation.created_by.is_(None))
+    for file_name, name, display, gift_ids, entry_styles in STARTERS_3D:
+        if name in known:
+            continue
+        data = (STARTER_DIR / file_name).read_bytes()
+        fmt, extension, info = inspect_file(data)
+        animation = Animation(name=name, format=fmt, file_key=await media_storage.save("animations", extension, data),
+                              display=display, size_bytes=len(data), **info)
+        db.add(animation)
+        await db.flush()
+        for model, chosen in ((Gift, Gift.id.in_(gift_ids)),
+                              (StoreItem, (StoreItem.kind == "entry_effect") & StoreItem.style.in_(entry_styles))):
+            await db.execute(sa_update(model).where(chosen, model.animation_id.is_(None) | model.animation_id.in_(ours))
+                             .values(animation_id=animation.id).execution_options(synchronize_session=False))
     await db.commit()

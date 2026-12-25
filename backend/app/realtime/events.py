@@ -42,6 +42,8 @@ ERROR = "error"                                # { code, detail }  (yalnızca ha
 # Kişiye özel kanal (/ws/me)
 MESSAGE_NEW = "message:new"                    # { conversation_id, sender, message }
 MESSAGE_READ = "message:read"                  # { conversation_id, message_id, read_at }  (karşı taraf buraya kadar okudu)
+MESSAGE_DELETED = "message:deleted"            # { conversation_id, message_id }  (geri alındı ya da benden silindi)
+MESSAGE_PINNED = "message:pinned"              # { conversation_id, pinned: [mesaj] }  (sabitlenenlerin son hali)
 NOTIFICATION_NEW = "notification:new"          # { id, type, text, actor, data, ... }  (bkz. notification_service)
 COUPLE_UPDATED = "couple:updated"              # {}  (CP teklifi geldi / kabul edildi / ayrılık; istemci yeniden yükler)
 PING = "ping"                                  # istemci → sunucu: "hâlâ buradayım" (çevrimiçi durumu)

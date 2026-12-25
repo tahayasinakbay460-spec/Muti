@@ -62,6 +62,7 @@ const ICON_PATHS = {
   store: '<path d="M4 9h16l-1 11H5z"/><path d="M8 9V7a4 4 0 0 1 8 0v2"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   building: '<path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M3 21h18M8 8h3M8 12h3M8 16h3"/>',
+  pin: '<path d="M9 3h6l-1 6 4 4v2H6v-2l4-4zM12 15v6"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01"/>',
   phone: '<path d="M5 4h3.500l1.500 4.500-2 1.500a11 11 0 0 0 6 6l1.500-2 4.500 1.500V19a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
@@ -136,7 +137,6 @@ export function levelChip(level) {
 export const dealerBadge = (user) => (user?.is_dealer ? '<span class="dealer-badge">🪙 Resmi bayi</span>' : '');
 
 // Gönderdiğim mesajın durumu: tek tik = iletildi, çift tik (turkuaz) = görüldü
-export const readTicks = (isRead) => `<i class="ticks ${isRead ? 'is-read' : ''}" title="${isRead ? 'Görüldü' : 'İletildi'}">${isRead ? '✓✓' : '✓'}</i>`;
 
 export function vipChip(level) {
   if (!level) return '';

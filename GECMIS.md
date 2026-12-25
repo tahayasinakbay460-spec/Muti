@@ -9,7 +9,11 @@ Projede yapılan işlerin kaydı.
 
 ## Şu an neredeyiz
 
-**2026-12-23 — Parmak Futbolu: 7 hazır diziliş + kendi dizilişini kurma, santrada kaleler kapalı.** Yalnızca yerelde, commit yok. Yerel veritabanı güncellendi (aşağıdaki 1. maddenin ilk adımı tamam). **Sırada:** kullanıcının denemesi → commit/push/canlı onayı.
+**2026-12-25 (2) — Büyük paket: Instagram mesajları, etkinlikler + yılbaşı, panel (tema, finans, dönen dünya), Coins Bank, 3D animasyonlar (YERELDE, commit yok).** Ayrıntı "Kayıtlar"ın en üstünde. Yerel `app.db` güncellendi (yedek `app.db.bak-20261225`). Yayına alınca sunucu `c06ced109d63` geçişini kendisi çalıştırır; ardından panelden Yılbaşı ve Açılış paketi açılacak, istenirse yılbaşı teması seçilecek. Bekleyen kararlar: elmas/coin fiyatı, para çekme, Apple Developer ve Google Play hesabı.
+
+**2026-12-25 — Pillow açığı bizi etkilemiyor + önlem; diziliş tuşu öne alındı (YERELDE, commit yok).** Kullanıcı: "pillow açığını kapatalım; parmak futbolunda diziliş değiştir göremedim". (1) CVE-2026-137940: yalnızca `ImageMath` bölme/mod işleminde sunucuyu çökertebilir; ne kodumuz ne paketlerimiz kullanıyor. Düzeltilmiş sürüm yok (son sürüm 13.0.0). Fotoğraf denetimi artık yalnızca JPEG/PNG/WebP/GIF açar, CI taramasında yalnızca bu açık için gerekçeli istisna var, test `ImageMath` kullanılmasını yasaklar. **Yeni pillow çıkınca yükselt, istisnayı sil.** (2) Diziliş tuşu "Başla"nın üstünde, adı "Dizilişini değiştir". Doğrulama: 324 backend + 64 frontend + 37 tarayıcı testi, yerel pip-audit temiz. **Sırada:** yayın onayı → etkinlikler → mobil uygulama.
+
+**2026-12-23 — Parmak Futbolu: 7 hazır diziliş + kendi dizilişini kurma, santrada kaleler kapalı.** CANLIDA (commit `234d777`; Amar düzeni `de60eb3` de canlıda, panelde kayıtlı ayar yoktu: 2 coin / 5 ücretsiz geçerli). Yerel veritabanı güncellendi (aşağıdaki 1. maddenin ilk adımı tamam). **Açık:** CI `dependency-audit` kırmızı: pillow 13.0.0 CVE-2026-137940, düzeltilmiş sürüm henüz yok. **Sırada:** kullanıcının telefonda denemesi, sonra para çekme kararı.
 
 **KALDIĞIMIZ YER (2026-12-20 akşamı, oturum kapandı).** (3) numaralı iş (Amar düzeni) bitti ve test edildi ama **yalnızca bu bilgisayarda: commit yok, push yok, canlıda değil.** Canlıdaki sürüm `a685dc8` (ekonomi eksikleri). Yeni oturumda sırayla:
 1. **Yayına alma (kullanıcıya soruldu, henüz onay vermedi):** yerel `backend/app.db` yedekle + `alembic upgrade head` (`e926d7bef916`; yapılmadan yerelde yayıncı başvurusu hata verir) → commit (yeni migration dosyası `20261220_e926d7bef916_...py` git'e eklenmeli; kökteki örnek resimler, `.claude/`, `app.db-shm/-wal` eklenmez) → push → CI yeşil → canlı yedek + güncelleme → canlı panelde kayıtlı mesaj ayarı varsa yeni 2 coin / 5 ücretsiz kendiliğinden geçmez, panelden değiştirilir.
@@ -255,7 +259,24 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 
 # Kayıtlar
 
-## 2026-12-23 — Parmak Futbolu: dizilişler ve kapalı santra (yalnızca yerelde)
+## 2026-12-25 — Mesajlar, etkinlikler, panel, Coins Bank, 3D animasyonlar (YERELDE)
+
+**Amaç:** Kullanıcı: "mesajlar Instagram gibi olsun; yılbaşına ve ilk açanlara özel çok etkinlik; admin profesyonel olsun (etkinlik ekle/çıkar, tema değiştir, kim ne kadar yatırdı, dönen dünya haritası); Coins Bank App Store'a takılmasın; animasyonlar çok gerçekçi olsun".
+
+**Ne yapıldı:**
+
+- **Mesajlar:** yalnızca "Görüldü"; sola çekince saatler; Bugün/Dün/gün başlıkları; mesaj silme (benden / herkesten), sohbet silme, mesaj ve sohbet sabitleme (en çok 3).
+- **Etkinlikler:** `theme` (8 afiş), `steps` (basamaklı ödül; `POST /events/{id}/claim`, `event_claims` ile bir kez), para harcamadan katılınan `games_won` ve `checkin_days` türleri; geri sayım, kürsü, "bir üst sıraya X kaldı", odada kısayol.
+- **Panel:** Yılbaşı (4) ve Açılış (5) hazır paketleri, canlı afiş önizlemesi, kopyalama, dağıtılacak coin hesabı; Uygulama Teması (6 renk + kar/kalp/konfeti, `app_settings` `appearance`, `/app-info` ile gider); Finans → `/admin/finance/topups` ve dönen küre (`globe.js`, Natural Earth, kamu malı).
+- **Coins Bank:** cüzdandan çıktı, `#/coins-bank` (profil ☰). Mağaza uygulamasında (`IS_STORE_APP`) sayfa, menü ve bayi paneli hiç yok; orada yalnızca mağaza ödemesi olacak.
+- **3D animasyonlar:** gül, kalp, taç, klasik araba, yat, şato, roket, gezegen (`tools/gift-art`, hareketli WebP). Yeni biçim `webp`; canlıdaki eski başlangıç animasyonlarının yerini kendiliğinden alır, personelin seçtiğine dokunmaz. Ejderha, kahve, pasta, zar eski hâlinde.
+- Migration `c06ced109d63`.
+
+**Doğrulama:** backend 336, frontend 64, tarayıcı 41 test; geçiş eski yerel veritabanının kopyasında denendi; ekran görüntülerine bakıldı.
+
+**Açık kalanlar:** gerçek telefonda deneme; ülke bilgisi profilden (IP'den değil); "yaklaşık değer" tahsilat değil, gerçek ödeme bağlanınca gerçek tutar yazılacak; ücretsiz etkinliklerde bota karşı kazanmak sayılır ve çok hesap açan her hesapta ödül alabilir (kişi başı üst sınır var).
+
+## 2026-12-23 — Parmak Futbolu: dizilişler ve kapalı santra (CANLIDA, `234d777`)
 
 **Amaç:** Kullanıcı: "bu düzende direkt gol oluyor, can sıkıcı; 5-10 hazır düzen olsun, isteyen kendi düzenini kursun".
 
@@ -269,7 +290,7 @@ Kodda "DEMO KISAYOLU" diye işaretlidir. Mobil/canlı aşamasında değiştirile
 
 **Doğrulama:** bütün backend testleri, 64 frontend, 37 tarayıcı testi, ruff; ekran görüntüleri. 16 bot maçı: 61 gol, maç başına ortalama 21 vuruş.
 
-**Açık kalanlar:** gerçek telefonda ve iki gerçek oyuncuyla denenmedi; diziliş hesaba değil cihaza kayıtlı; commit/push yok.
+**Açık kalanlar:** gerçek telefonda ve iki gerçek oyuncuyla denenmedi; diziliş hesaba değil cihaza kayıtlı.
 
 ## 2026-12-20 (3) — Amar düzeni: yalnızca onaylı yayıncı kazanır, ajans kodu, ucuz mesaj
 

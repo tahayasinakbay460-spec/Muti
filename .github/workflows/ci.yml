@@ -99,7 +99,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pip-audit
-      - run: pip-audit -r backend/requirements.txt
+      # GEÇİCİ: CVE-2026-137940 (pillow ImageMath). Düzeltilmiş sürüm henüz yok; ImageMath'i kullanmıyoruz
+      # (test_moderation.py bunu denetler). Yeni pillow çıkınca sürüm yükseltilir ve bu istisna silinir.
+      - run: pip-audit -r backend/requirements.txt --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
   # Frontend'de derleme adımı yok; her JS dosyasının sözdizimi (syntax) doğru mu diye bakılır.
   # Yazım hatası olan tek bir dosya bütün uygulamayı açılmaz hale getirir.

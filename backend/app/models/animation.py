@@ -1,7 +1,7 @@
 """
 animations: panelden yüklenen hediye / giriş animasyonları.
 
-Animasyonun kendisi bir dosyadır (Lottie = JSON, SVGA = sıkıştırılmış ikili dosya), isteğe bağlı
+Animasyonun kendisi bir dosyadır (Lottie = JSON, SVGA = sıkıştırılmış ikili dosya, WebP = hareketli resim), isteğe bağlı
 bir de sesi (mp3) olur. Dosyalar `media_storage` içinde durur, burada yalnızca anahtarları var.
 Bir hediye (`gifts.animation_id`) ya da giriş efekti (`store_items.animation_id`) bu satırlardan
 birine bağlanır; bağlı değilse istemci eski CSS animasyonunu oynatır.
@@ -17,7 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base, BigIntPk, utcnow
 
 # Desteklenen biçimler. Yeni biçim (ör. şeffaf MP4) = buraya değer + servis denetimi + istemci oynatıcısı.
-ANIMATION_FORMATS = ("lottie", "svga")
+ANIMATION_FORMATS = ("lottie", "svga", "webp")
 # fullscreen: ekranın tamamında (büyük hediye, tam ekran giriş) · banner: üstte/ortada şerit boyu
 ANIMATION_DISPLAYS = ("fullscreen", "banner")
 

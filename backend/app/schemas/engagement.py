@@ -86,7 +86,8 @@ class Leaderboard(BaseModel):
 
 # ── Etkinlikler ───────────────────────────────────────────────────────────────
 
-EventMetric = Literal["gifts_sent", "gifts_received", "gift_count", "room_gifts"]
+EventMetric = Literal["gifts_sent", "gifts_received", "gift_count", "games_won", "checkin_days", "room_gifts"]
+EventTheme = Literal["default", "newyear", "love", "gold", "ocean", "night", "game", "launch"]
 
 
 class EventPrize(BaseModel):
@@ -102,7 +103,13 @@ class EventPrizeTier(EventPrize):
     rank_to: int = Field(ge=1, le=100)
 
 
+class EventStep(EventPrize):
+    """Basamaklı ödül yolunda bir durak: bu puana ulaşan herkes ödülü alır."""
+    goal: int = Field(ge=1, le=1_000_000_000)
+
+
 class EventPrizeOut(BaseModel):
+    goal: int | None = None           # yalnızca basamak ödülünde
     rank_from: int | None = None      # hedef ödülünde boş
     rank_to: int | None = None
     coins: int
@@ -122,12 +129,22 @@ class EventOut(BaseModel):
     prizes: list[EventPrizeOut] = []
     goal: int | None = None
     goal_prize: EventPrizeOut | None = None
+    steps: list[EventPrizeOut] = []   # küçükten büyüğe
+    theme: EventTheme = "default"
     status: Literal["upcoming", "active", "ended"]
 
 
 class EventDetail(EventOut):
     entries: list[LeaderboardEntry]
     me: LeaderboardEntry | None = None
+    claimed: list[int] = []           # ödülünü aldığım basamakların hedefleri
+
+
+class EventClaimResult(BaseModel):
+    coins: int                        # eklenen toplam coin
+    items: list[str]                  # eklenen eşyaların adları
+    claimed: list[int]
+    coin_balance: int
 
 
 class EventWrite(BaseModel):
@@ -142,6 +159,8 @@ class EventWrite(BaseModel):
     prizes: list[EventPrizeTier] = Field(default_factory=list, max_length=20)
     goal: int | None = Field(default=None, ge=1, le=1_000_000_000)
     goal_prize: EventPrize | None = None
+    steps: list[EventStep] = Field(default_factory=list, max_length=10)
+    theme: EventTheme = "default"
 
 
 class AdminEventOut(EventOut):

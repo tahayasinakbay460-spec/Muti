@@ -1,7 +1,7 @@
 """
 /api/v1/conversations — özel mesajlar.
 """
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, Query, Request, Response, status
 from fastapi.responses import FileResponse
@@ -11,7 +11,8 @@ from app.core.deps import CurrentUserId, DbSession
 from app.core.uploads import read_limited_body
 from app.schemas.message import (
     ConversationDetail, ConversationGiftRequest, ConversationGiftResult, ConversationOpenRequest,
-    ConversationOpenResult, ConversationSummary, MessageSendRequest, MessageSendResult, UnreadCount,
+    ConversationOpenResult, ConversationSummary, MessageSendRequest, MessageSendResult, PinRequest,
+    UnreadCount,
 )
 from app.services import message_service
 
@@ -48,6 +49,39 @@ async def get_conversation(
 ):
     """Sohbetin mesajlarını döner ve okunmamışları okundu sayar."""
     return await message_service.get_conversation(db, user_id, conversation_id, limit, before_id)
+
+
+@router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_conversation(conversation_id: int, user_id: CurrentUserId, db: DbSession):
+    """Sohbeti yalnızca benim listemden siler; karşı tarafta durur."""
+    await message_service.clear_conversation(db, user_id, conversation_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/{conversation_id}/pin", status_code=status.HTTP_204_NO_CONTENT)
+async def pin_conversation(conversation_id: int, data: PinRequest, user_id: CurrentUserId, db: DbSession):
+    """Sohbeti listemin başına sabitler / sabitlemeyi kaldırır."""
+    await message_service.pin_conversation(db, user_id, conversation_id, data.pinned)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{conversation_id}/messages/{message_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_message(
+    conversation_id: int, message_id: int, user_id: CurrentUserId, db: DbSession,
+    scope: Literal["me", "everyone"] = "me",
+):
+    """scope=me: yalnızca bende gizler. scope=everyone: kendi mesajımı iki taraftan da geri alır."""
+    await message_service.delete_message(db, user_id, conversation_id, message_id, scope == "everyone")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/{conversation_id}/messages/{message_id}/pin", status_code=status.HTTP_204_NO_CONTENT)
+async def pin_message(
+    conversation_id: int, message_id: int, data: PinRequest, user_id: CurrentUserId, db: DbSession,
+):
+    """Mesajı sohbetin üstüne sabitler (iki taraf da görür)."""
+    await message_service.pin_message(db, user_id, conversation_id, message_id, data.pinned)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/{conversation_id}/read", status_code=status.HTTP_204_NO_CONTENT)

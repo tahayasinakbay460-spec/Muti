@@ -12,7 +12,7 @@ from fastapi import APIRouter
 from app.core.deps import CurrentUserId, DbSession
 from app.schemas.engagement import (
     WeeklyWinner,
-    CheckInResult, CheckInStatus, CoupleOut, CoupleStatus, EventDetail, EventOut, Leaderboard,
+    CheckInResult, CheckInStatus, CoupleOut, CoupleStatus, EventClaimResult, EventDetail, EventOut, Leaderboard,
     LeaderboardKind, LeaderboardPeriod, TaskClaimResult, TaskOut,
 )
 from app.services import (
@@ -97,6 +97,12 @@ async def get_leaderboard(
 @router.get("/events", response_model=list[EventOut])
 async def list_events(_user_id: CurrentUserId, db: DbSession):
     return await event_service.list_events(db)
+
+
+@router.post("/events/{event_id}/claim", response_model=EventClaimResult)
+async def claim_event_steps(event_id: int, user_id: CurrentUserId, db: DbSession):
+    """Ulaştığım basamakların ödüllerini alır."""
+    return await event_service.claim(db, user_id, event_id)
 
 
 @router.get("/events/{event_id}", response_model=EventDetail)

@@ -21,12 +21,13 @@ from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundErr
 from app.core.logs import audit
 from app.core.timefmt import as_utc, local_day_start, local_today, time_ago_label
 from app.models import (
-    CoinPackage, Conversation, Gift, Message, Report, Room, RoomMessage, StoreItem, Transaction, User,
+    CoinPackage, Conversation, DealerStockOrder, Gift, Message, Report, Room, RoomMessage, StoreItem, Transaction, User,
 )
 from app.realtime import events
 from app.realtime.hub import room_hub, user_hub
 from app.realtime.state import room_state
 from app.schemas.admin import (
+    CountryTopup, TopupEntry, TopupSummary, TopupUser,
     AdminConversationOut, AdminMessageOut, AdminReportOut, AdminRoomOut, AdminStats, AdminTransactionOut, AdminUserOut,
     AgencyOut, BalanceAdjustResult, BroadcastResult, CatalogEntryEffectOut, CatalogEntryEffectUpdate, CatalogGiftOut, CatalogGiftUpdate, CatalogPackageOut, CatalogPackageUpdate,
     DailyPoint, FinanceSummary, TopUser,
@@ -354,6 +355,40 @@ async def finance_summary(db: AsyncSession, days: int = 14) -> FinanceSummary:
     )
 
 
+TOPUP_TYPES = ("purchase", "dealer_topup")
+
+
+async def topup_summary(db: AsyncSession, days: int) -> TopupSummary:
+    """Coin yükleyenler: kişi ve ülke toplamları, son yüklemeler. Ülke, kullanıcının profilindeki ülkedir."""
+    since = local_day_start(local_today() - timedelta(days=days - 1))
+    where = (Transaction.type.in_(TOPUP_TYPES), Transaction.currency == "coin", Transaction.created_at >= since)
+    coins, purchases = func.sum(Transaction.amount), func.count(Transaction.id)
+    countries = (await db.execute(
+        select(User.country, coins.label("coins"), func.count(func.distinct(User.id)).label("users"),
+               purchases.label("purchases"))
+        .join(User, User.id == Transaction.user_id).where(*where).group_by(User.country).order_by(coins.desc())
+    )).all()
+    top = (await db.execute(
+        select(Transaction.user_id, coins.label("coins"), purchases.label("purchases"),
+               func.max(Transaction.created_at).label("last_at"))
+        .where(*where).group_by(Transaction.user_id).order_by(coins.desc(), Transaction.user_id).limit(50)
+    )).all()
+    recent = list(await db.scalars(select(Transaction).where(*where).order_by(Transaction.id.desc()).limit(30)))
+    users = await user_service.load_users_out(db, {r.user_id for r in top} | {r.user_id for r in recent}, viewer_id=None)
+    dealer_paid = await db.scalar(select(func.coalesce(func.sum(DealerStockOrder.paid_kurus), 0))
+                                  .where(DealerStockOrder.created_at >= since))
+    total = sum(int(row.coins) for row in countries)
+    return TopupSummary(
+        coins=total, users=sum(row.users for row in countries), purchases=sum(row.purchases for row in countries),
+        estimated_kurus=total * settings.coin_price_per_1000_kurus // 1000, dealer_paid_kurus=int(dealer_paid),
+        countries=[CountryTopup(country=r.country, coins=int(r.coins), users=r.users, purchases=r.purchases) for r in countries],
+        top_users=[TopupUser(user=users[r.user_id], coins=int(r.coins), purchases=r.purchases, last_at=as_utc(r.last_at))
+                   for r in top if r.user_id in users],
+        recent=[TopupEntry(id=r.id, user=users[r.user_id], source=r.type, coins=r.amount, created_at=as_utc(r.created_at))
+                for r in recent if r.user_id in users],
+    )
+
+
 async def list_transactions(
     db: AsyncSession, kind: str | None, user_id: int | None, before_id: int | None, limit: int = 50,
 ) -> list[AdminTransactionOut]:
@@ -425,7 +460,8 @@ async def conversation_messages(db: AsyncSession, admin_id: int, conversation_id
     audit("admin_viewed_conversation", conversation_id=conversation_id, messages=len(rows))
     # Özel yazışma okumak hassas: kimin kimi okuduğu panelde de görünsün.
     await staff_service.record(db, admin_id, "conversation_viewed", "conversation", conversation_id)
-    return [AdminMessageOut(id=r.id, sender=users.get(r.sender_id), text=r.text, created_at=as_utc(r.created_at))
+    return [AdminMessageOut(id=r.id, sender=users.get(r.sender_id), text=r.text, created_at=as_utc(r.created_at),
+                            deleted_at=as_utc(r.deleted_at) if r.deleted_at else None)
             for r in reversed(rows)]
 
 

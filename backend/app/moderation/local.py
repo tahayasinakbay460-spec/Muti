@@ -18,6 +18,9 @@ from PIL import Image, ImageOps
 from app.moderation.base import ImageModerator, UnreadableImageError
 
 MODEL_PATH = Path(__file__).resolve().parent.parent / "assets" / "moderation" / "nsfw_vit_tiny_384.onnx"
+# Pillow yalnızca bu türleri açmayı dener. Kullanmadığımız türlerin (TIFF, PSD...) okuyucularındaki açıklar
+# bize ulaşamasın diye liste dar tutulur.
+FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
 SIZE = 384                   # modelin beklediği kare kenarı
 MAX_PIXELS = 40_000_000      # açılınca belleği dolduracak dosyaya karşı ("sıkıştırma bombası")
 GIF_FRAMES = 5               # hareketli görselde baştan sona eşit aralıklı bu kadar kareye bakılır
@@ -46,7 +49,7 @@ def _squares(image: Image.Image) -> list[np.ndarray]:
 
 def prepare(data: bytes) -> np.ndarray:
     try:
-        with Image.open(io.BytesIO(data)) as image:
+        with Image.open(io.BytesIO(data), formats=FORMATS) as image:
             if image.width * image.height > MAX_PIXELS:
                 raise UnreadableImageError("too many pixels")
             frames = getattr(image, "n_frames", 1)

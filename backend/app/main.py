@@ -78,6 +78,7 @@ async def lifespan(_app: FastAPI):
         await catalog_service.ensure_starter_catalog(db)
         await catalog_service.ensure_extra_items(db)
         await animation_service.ensure_starter_animations(db)
+        await animation_service.ensure_3d_animations(db)
         await db.commit()
         await auth_service.ensure_admin_account(db)
         await admin_service.load_bans(db)

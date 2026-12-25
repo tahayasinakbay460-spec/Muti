@@ -13,6 +13,8 @@ import { randomBytes } from 'node:crypto';
 const PORT = Number(process.env.E2E_PORT) || 8300;
 const tmp = new URL('./.tmp/', import.meta.url);
 mkdirSync(tmp, { recursive: true });
+// Panel testinin yönetici şifresi: her çalışmada rastgele; test süreçleri ortamdan okur
+process.env.E2E_ADMIN_PASSWORD ||= randomBytes(12).toString('hex');
 const dbFile = `e2e-${Date.now()}.db`;
 // Windows'ta projenin sanal ortamı, CI'da (Linux) sistemdeki python
 const python = process.env.E2E_PYTHON || (process.platform === 'win32' ? 'venv\\Scripts\\python.exe' : 'python');
@@ -46,6 +48,9 @@ export default defineConfig({
       FRONTEND_DIR: '../frontend',
       DEMO_MODE: 'false',
       SHOWCASE_DATA: 'false',
+      FREE_COIN_PURCHASE: 'true',
+      ADMIN_USERNAME: 'e2eadmin',
+      ADMIN_PASSWORD: process.env.E2E_ADMIN_PASSWORD,
       BACKGROUND_JOBS: 'false',
       AUTH_ATTEMPTS_PER_MINUTE: '1000',
       LOG_LEVEL: 'WARNING',

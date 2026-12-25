@@ -55,9 +55,9 @@ class TaskClaim(Base):
 #   gifts_received → kişinin aldığı hediyelerin elmas değeri (yayıncılar)
 #   gift_count     → belirli bir hediyeden (gift_id) kaç adet gönderdiği ("Gül etkinliği")
 #   room_gifts     → odada gönderilen hediyeler (ödül oda sahibine)
-EVENT_METRICS = ("gifts_sent", "gifts_received", "gift_count", "room_gifts")
+EVENT_METRICS = ("gifts_sent", "gifts_received", "gift_count", "games_won", "checkin_days", "room_gifts")
 # Bu türlerde kişiler yarışır: "senin sıran" ve herkese açık hedef yalnızca bunlarda var
-EVENT_USER_METRICS = ("gifts_sent", "gifts_received", "gift_count")
+EVENT_USER_METRICS = ("gifts_sent", "gifts_received", "gift_count", "games_won", "checkin_days")
 
 
 class Event(Base):
@@ -84,8 +84,28 @@ class Event(Base):
     # Herkese açık hedef: puanı `goal`'a ulaşan HERKES `goal_prize`'ı alır ({"coins", "item_id", "item_days"})
     goal: Mapped[int | None] = mapped_column(Integer)
     goal_prize: Mapped[dict | None] = mapped_column(JSON)
+    # Basamaklı ödül yolu: [{"goal": 500, "coins": 50, "item_id": null, "item_days": 7}, ...]. Kişi basamağa
+    # ulaşınca ödülünü hemen alır; almadan bitenlerinki bitişte kendiliğinden eklenir. (`goal` eski tek hedef.)
+    steps: Mapped[list | None] = mapped_column(JSON)
+    # Afişin görünümü (renk + süsler, frontend css/events.css)
+    theme: Mapped[str] = mapped_column(String(16), default="default", server_default="default")
     # Ödüller dağıtıldıysa dağıtım anı. Boşsa henüz dağıtılmadı.
     finalized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EventClaim(Base):
+    """
+    Etkinlikte alınan basamak ödülü. (etkinlik, kişi, basamak) benzersiz: aynı ödül iki kez verilemez.
+    Basamak sıra numarasıyla değil hedef puanıyla tutulur; panelden araya basamak eklenirse kayıtlar kaymaz.
+    """
+    __tablename__ = "event_claims"
+    __table_args__ = (UniqueConstraint("event_id", "user_id", "goal"),)
+
+    id: Mapped[int] = mapped_column(BigIntPk, primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    goal: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class LeaderboardAward(Base):

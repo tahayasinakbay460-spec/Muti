@@ -28,6 +28,7 @@ PERMISSIONS: dict[str, str] = {
     "messages.read": "Özel mesaj ve oda sohbeti okuma",
     "catalog.manage": "Hediye ve coin paketi fiyatları",
     "events.manage": "Etkinlik oluşturma, düzenleme, silme (ödüller dahil)",
+    "appearance.manage": "Uygulamanın renk teması ve ekran süsü",
     "agencies.manage": "Ajans kurma",
     "agencies.settle": "Ajans ay sonu komisyonunu ödeme",
     "dealers.manage": "Coin bayisi tanımlama, askıya alma, stok yükleme",

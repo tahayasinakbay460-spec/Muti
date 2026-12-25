@@ -206,6 +206,40 @@ class FinanceSummary(BaseModel):
     top_rooms: list[dict]         # dönemde en çok hediye alan odalar
 
 
+class CountryTopup(BaseModel):
+    country: str | None      # ISO kodu; None = ülkesi bilinmiyor
+    coins: int
+    users: int
+    purchases: int
+
+
+class TopupUser(BaseModel):
+    user: UserOut
+    coins: int
+    purchases: int
+    last_at: datetime
+
+
+class TopupEntry(BaseModel):
+    id: int
+    user: UserOut
+    source: str              # purchase | dealer_topup
+    coins: int
+    created_at: datetime
+
+
+class TopupSummary(BaseModel):
+    """Kim, nereden, ne kadar coin yükledi."""
+    coins: int
+    users: int
+    purchases: int
+    estimated_kurus: int     # liste fiyatıyla yaklaşık değer; tahsil edilmiş para DEĞİL
+    dealer_paid_kurus: int   # bayilerin bize gerçekten ödediği (stok kayıtlarından)
+    countries: list[CountryTopup]
+    top_users: list[TopupUser]
+    recent: list[TopupEntry]
+
+
 class AdminTransactionOut(BaseModel):
     id: int
     user: UserOut | None
@@ -230,7 +264,7 @@ class AdminMessageOut(BaseModel):
     sender: UserOut | None
     text: str
     created_at: datetime
-    deleted_at: datetime | None = None    # oda sohbetinde odadan silinen mesaj
+    deleted_at: datetime | None = None    # odadan silinen ya da gönderenin geri aldığı mesaj
 
 
 class CatalogGiftOut(BaseModel):

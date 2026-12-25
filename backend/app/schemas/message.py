@@ -43,6 +43,7 @@ class ConversationSummary(BaseModel):
     unread_count: int
     last_message: MessageOut | None
     last_message_seen: bool = False   # son mesaj benden ve karşı taraf okudu
+    is_pinned: bool = False           # listemin başına sabitledim
     message_price: int = 0            # bana bir sonraki mesaj kaç coin (0 = ücretsiz)
 
 
@@ -53,12 +54,18 @@ class ConversationDetail(BaseModel):
     user: UserOut
     unread_count: int
     messages: list[MessageOut]
+    is_pinned: bool = False
+    pinned_messages: list[MessageOut] = []   # son sabitlenen en başta
     # Görüldü: karşı taraf benim hangi mesajıma kadar okudu ve ne zaman (an bilinmiyorsa null).
     peer_read_message_id: int | None = None
     peer_read_at: datetime | None = None
     # Yayıncıya ücretli mesaj; ücret yoksa ikisi de 0.
     message_price: int = 0
     free_messages_left: int = 0
+
+
+class PinRequest(BaseModel):
+    pinned: bool
 
 
 class ConversationOpenRequest(BaseModel):

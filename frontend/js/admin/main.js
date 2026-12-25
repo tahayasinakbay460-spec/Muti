@@ -6,6 +6,10 @@ import { esc, formatCoins, formatCount } from '../ui.js';
 import { APP_URL, DEFAULT_AVATAR_URL } from '../config.js';
 import { REASONS } from '../screens/report.js';
 import { animationsPage } from './animations.js';
+import { eventsPage } from './events.js';
+import { appearancePage } from './appearance.js';
+import { mountGlobe } from './globe.js';
+import { countryName, flagEmoji } from '../countries.js';
 
 const appEl = document.getElementById('admin-app');
 
@@ -21,6 +25,7 @@ const PAGES = [
   { id: 'catalog', label: 'Hediye & Paketler', icon: '🎁', perm: 'catalog.manage' },
   { id: 'animations', label: 'Animasyonlar', icon: '✨', perm: 'catalog.manage' },
   { id: 'events', label: 'Etkinlikler', icon: '🏆', perm: 'events.manage' },
+  { id: 'appearance', label: 'Uygulama Teması', icon: '🎨', perm: 'appearance.manage' },
   { id: 'agencies', label: 'Ajanslar', icon: '🏢', perm: 'agencies.manage' },
   { id: 'settlements', label: 'Ajans Komisyonu', icon: '💸', perm: 'agencies.settle' },
   { id: 'revenue', label: 'Gelir Oranları', icon: '📐', perm: 'finance.view' },
@@ -176,17 +181,54 @@ function rankCard(title, rows, unit) {
     <div class="rank-row" data-open-user="${row.user.id}" style="cursor:pointer"><span class="no">${i + 1}</span>${avatar(row.user)}<b>${esc(row.user.display_name)}</b><span class="amount">${unit} ${formatCoins(row.amount)}</span></div>`).join('') || '<p class="empty">Veri yok</p>'}</div></div>`;
 }
 
+const lira = (kurus) => `₺${formatCoins(Math.round(kurus / 100))}`;
+
+// Yüklemeler: dönen dünya + ülkeler, en çok yükleyenler, son yüklemeler
+function topupsHtml(t) {
+  const max = Math.max(1, ...t.countries.map((c) => c.coins));
+  return `
+    <div class="grid grid-kpi">
+      <div class="card kpi"><span>🪙 Yüklenen coin</span><b>${formatCoins(t.coins)}</b></div>
+      <div class="card kpi"><span>🏷️ Yaklaşık değeri</span><b>${lira(t.estimated_kurus)}</b><small class="is-muted">liste fiyatıyla; tahsilat değil</small></div>
+      <div class="card kpi"><span>🏦 Bayilerin ödediği</span><b>${lira(t.dealer_paid_kurus)}</b><small class="is-muted">stok kayıtlarından</small></div>
+      <div class="card kpi"><span>👤 Yükleyen kişi</span><b>${formatCoins(t.users)}</b></div>
+      <div class="card kpi"><span>🧾 Yükleme sayısı</span><b>${formatCoins(t.purchases)}</b></div>
+    </div>
+    <div class="card globe-card">
+      <div class="globe"><canvas id="globe" aria-label="Ülkelere göre yüklemeler"></canvas><span id="globe-tip" hidden></span></div>
+      <div><h2>Kim nereden yüklüyor <small>ülke, kişinin profilinden</small></h2>
+        <div class="country-list">${t.countries.map((c) => `
+          <button ${c.country ? `data-country="${esc(c.country)}"` : 'disabled'}><span>${c.country ? `${flagEmoji(c.country)} ${esc(countryName(c.country))}` : '🌐 Ülkesi belli değil'}</span>
+            <i><u style="width:${(c.coins / max) * 100}%"></u></i><b>${formatCoins(c.coins)}</b><small>${c.users} kişi</small></button>`).join('') || '<p class="empty">Bu dönemde yükleme yok</p>'}</div>
+      </div>
+    </div>
+    <div class="grid grid-even">
+      <div class="card table-wrap"><h2>En çok yükleyenler</h2><div class="scroll-box"><table>
+        <thead><tr><th>Kişi</th><th>Ülke</th><th class="num">Coin</th><th class="num">Kez</th><th>Son</th></tr></thead>
+        <tbody>${t.top_users.map((r) => `<tr class="is-clickable" data-open-user="${r.user.id}"><td>${userCell(r.user)}</td><td>${flagEmoji(r.user.country)}</td>
+          <td class="num"><b>${formatCoins(r.coins)}</b></td><td class="num">${r.purchases}</td><td><small>${dateTime(r.last_at)}</small></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Kayıt yok</td></tr>'}</tbody></table></div></div>
+      <div class="card table-wrap"><h2>Son yüklemeler</h2><div class="scroll-box"><table>
+        <thead><tr><th>Kişi</th><th>Yol</th><th class="num">Coin</th><th>Zaman</th></tr></thead>
+        <tbody>${t.recent.map((r) => `<tr class="is-clickable" data-open-user="${r.user.id}"><td>${userCell(r.user)}</td><td><span class="tag">${r.source === 'purchase' ? 'Uygulama' : 'Bayi'}</span></td>
+          <td class="num pos">+${formatCoins(r.coins)}</td><td><small>${dateTime(r.created_at)}</small></td></tr>`).join('') || '<tr><td colspan="4" class="empty">Kayıt yok</td></tr>'}</tbody></table></div></div>
+    </div>`;
+}
+
 async function financePage(main) {
-  let days = 14;
+  let days = 30;
+  let globe = null;
+  let left = false;   // sayfadan çıkıldı
   async function render() {
-    const finance = await api.adminFinance(days);
+    const [finance, topups] = await Promise.all([api.adminFinance(days), api.adminTopups(days)]);
     const sum = (field) => finance.days.reduce((total, d) => total + d[field], 0);
     const totals = Object.entries(finance.totals).sort((a, b) => b[1] - a[1]);
     main.innerHTML = `
       <div class="toolbar">
         <select class="input" id="days">${[7, 14, 30, 90].map((d) => `<option value="${d}" ${d === days ? 'selected' : ''}>Son ${d} gün</option>`).join('')}</select>
-        <span class="tag tag-gold">Demo: coin satışında gerçek ödeme alınmıyor</span>
+        <span class="tag tag-gold">Demo: uygulama içi coin satışında gerçek ödeme alınmıyor</span>
       </div>
+      ${topupsHtml(topups)}
+      <h2 class="section-title">Coin akışı</h2>
       <div class="grid grid-kpi">
         <div class="card kpi"><span>🪙 Satılan coin</span><b>${formatCoins(sum('coins_sold'))}</b></div>
         <div class="card kpi"><span>🎁 Hediyeye harcanan</span><b>${formatCoins(sum('gift_coins'))}</b></div>
@@ -204,8 +246,14 @@ async function financePage(main) {
         </div>
       </div>`;
     main.querySelector('#days').addEventListener('change', (event) => { days = Number(event.target.value); render(); });
+    globe?.stop();
+    globe = await mountGlobe(main.querySelector('#globe'), main.querySelector('#globe-tip'), topups.countries,
+      (row) => `${countryName(row.country)}: ${formatCoins(row.coins)} coin · ${row.users} kişi`);
+    if (left) globe.stop();
+    main.querySelectorAll('[data-country]').forEach((el) => el.addEventListener('click', () => globe.focus(el.dataset.country)));
   }
   await render();
+  return () => { left = true; globe?.stop(); };
 }
 
 async function transactionsPage(main, { userId = '' } = {}) {
@@ -401,7 +449,7 @@ function threadHtml(messages, rightUserId) {
   return messages.map((m) => `
     <div class="msg ${m.sender?.id === rightUserId ? 'is-right' : ''} ${m.deleted_at ? 'is-deleted' : ''}">
       ${avatar(m.sender)}
-      <div><b>${esc(m.sender?.display_name || '—')}</b><small>${dateTime(m.created_at)}${m.deleted_at ? ' · odadan silindi' : ''}</small><p>${esc(m.text)}</p></div>
+      <div><b>${esc(m.sender?.display_name || '—')}</b><small>${dateTime(m.created_at)}${m.deleted_at ? ' · silindi' : ''}</small><p>${esc(m.text)}</p></div>
     </div>`).join('') || '<p class="empty">Mesaj yok</p>';
 }
 
@@ -583,161 +631,6 @@ async function catalogPage(main) {
       if (giftBtn) await api.adminUpdateGift(Number(row.dataset.gift), collect(row));
       else await api.adminUpdatePackage(Number(row.dataset.package), collect(row));
       toast('Kaydedildi; kullanıcılar yeni değeri hemen görür', 'success');
-    } catch (error) {
-      toast(error.message, 'error');
-    }
-  };
-  await render();
-}
-
-// ─── Etkinlikler: ödüllü kampanya kurma (yetki events.manage) ──────────────────
-const EVENT_METRICS = {
-  gifts_sent: 'En çok hediye gönderen kişi',
-  gifts_received: 'En çok hediye alan kişi / yayıncı',
-  gift_count: 'Belirli bir hediyeden en çok gönderen',
-  room_gifts: 'En çok hediye toplanan oda (ödül oda sahibine)',
-};
-const EVENT_STATUS = { active: 'Sürüyor', upcoming: 'Yakında', ended: 'Bitti' };
-// <input type="datetime-local"> yerel saat ister; sunucuya ISO (UTC) gider
-const toLocalInput = (iso) => {
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
-
-async function eventsPage(main) {
-  const [gifts, items] = await Promise.all([api.adminGifts(), api.adminRewardItems()]);
-  let events = [];
-  let editing = null;   // düzenlenen etkinlik (yoksa yeni)
-
-  const itemOptions = (selected) => `<option value="">Eşya yok</option>${items.map((i) => `
-    <option value="${i.id}" ${i.id === selected ? 'selected' : ''}>${esc(i.emoji || '')} ${esc(i.name)} · ${esc(i.kind)}${i.is_sold ? '' : ' (yalnızca ödül)'}</option>`).join('')}`;
-  const tierRow = (t = { rank_from: 1, rank_to: 1, coins: 0, item_id: null, item_days: 7 }) => `
-    <div class="tier-row" data-tier>
-      <input class="input input-inline" type="number" min="1" max="100" value="${t.rank_from}" data-k="rank_from" title="Sıradan" />
-      <span>–</span>
-      <input class="input input-inline" type="number" min="1" max="100" value="${t.rank_to}" data-k="rank_to" title="Sıraya" />
-      <input class="input input-inline" type="number" min="0" value="${t.coins || 0}" data-k="coins" title="Coin" />
-      <select class="input" data-k="item_id">${itemOptions(t.item_id)}</select>
-      <input class="input input-inline" type="number" min="1" max="365" value="${t.item_days || 7}" data-k="item_days" title="Eşya kaç gün" />
-      <button type="button" class="btn btn-sm" data-remove-tier>✕</button>
-    </div>`;
-  const prizeSummary = (e) => e.prizes.map((p) => `${p.rank_from === p.rank_to ? p.rank_from : `${p.rank_from}-${p.rank_to}`}. ${p.coins ? `🪙${formatCoins(p.coins)}` : ''}${p.item ? ` ${esc(p.item.emoji || '🎁')}${esc(p.item.name)}` : ''}`).join(' · ');
-
-  function form() {
-    const e = editing;
-    const now = new Date();
-    const tiers = e?.prizes?.length ? e.prizes.map((p) => ({ ...p, item_id: p.item?.id ?? null, item_days: p.item?.days ?? 7 }))
-      : [{ rank_from: 1, rank_to: 1, coins: 10000 }, { rank_from: 2, rank_to: 3, coins: 3000 }, { rank_from: 4, rank_to: 10, coins: 500 }];
-    return `
-      <form class="card" id="event-form"><h2>${e ? 'Etkinliği düzenle' : 'Yeni etkinlik'}</h2>
-        <div class="grid" style="gap:10px">
-          <div class="grid grid-2" style="gap:8px">
-            <input class="input" name="title" minlength="2" maxlength="80" placeholder="Başlık (ör. Gül Yağmuru)" value="${esc(e?.title || '')}" required />
-            <input class="input" name="emoji" maxlength="16" placeholder="Emoji" value="${esc(e?.emoji || '🎉')}" />
-          </div>
-          <textarea class="input" name="description" maxlength="500" rows="2" placeholder="Açıklama (kullanıcı görür)">${esc(e?.description || '')}</textarea>
-          <select class="input" name="metric">${Object.entries(EVENT_METRICS).map(([id, label]) => `<option value="${id}" ${e?.metric === id ? 'selected' : ''}>${label}</option>`).join('')}</select>
-          <select class="input" name="gift_id" data-gift-select ${e?.metric === 'gift_count' ? '' : 'hidden'}>${gifts.map((g) => `<option value="${g.id}" ${e?.gift_id === g.id ? 'selected' : ''}>${g.emoji} ${esc(g.name)}</option>`).join('')}</select>
-          <div class="grid grid-2" style="gap:8px">
-            <label class="field-label">Başlangıç<input class="input" type="datetime-local" name="starts_at" value="${toLocalInput(e?.starts_at || now)}" required /></label>
-            <label class="field-label">Bitiş<input class="input" type="datetime-local" name="ends_at" value="${toLocalInput(e?.ends_at || new Date(now.getTime() + 7 * 86400000))}" required /></label>
-          </div>
-          <b>Sıra ödülleri <small style="color:var(--muted);font-weight:500">sıradan – sıraya · coin · eşya · eşya günü</small></b>
-          <div id="tiers">${tiers.map(tierRow).join('')}</div>
-          <button type="button" class="btn btn-sm" data-add-tier>+ Ödül satırı</button>
-          <b>Herkese açık hedef <small style="color:var(--muted);font-weight:500">(isteğe bağlı, yalnızca kişi etkinliklerinde)</small></b>
-          <div class="tier-row">
-            <input class="input input-inline" type="number" min="1" name="goal" placeholder="Hedef puan" value="${e?.goal ?? ''}" />
-            <input class="input input-inline" type="number" min="0" name="goal_coins" placeholder="Coin" value="${e?.goal_prize?.coins ?? ''}" />
-            <select class="input" name="goal_item">${itemOptions(e?.goal_prize?.item?.id ?? null)}</select>
-            <input class="input input-inline" type="number" min="1" max="365" name="goal_days" value="${e?.goal_prize?.item?.days ?? 7}" />
-          </div>
-          <div style="display:flex;gap:8px">
-            <button class="btn btn-primary">${e ? 'Kaydet' : 'Etkinliği aç'}</button>
-            ${e ? '<button type="button" class="btn" data-cancel-edit>Vazgeç</button>' : ''}
-          </div>
-          <p style="color:var(--muted);font-size:12px">Ödüller etkinlik bitince sunucu tarafından bir kez dağıtılır. Dağıtılmış etkinlik değiştirilemez.</p>
-        </div>
-      </form>`;
-  }
-
-  async function render() {
-    events = await api.adminListEvents();
-    main.innerHTML = `
-      <div class="grid grid-2">
-        <div class="card table-wrap"><h2>Etkinlikler</h2><table>
-          <thead><tr><th>Etkinlik</th><th>Tür</th><th>Tarih</th><th>Ödüller</th><th></th></tr></thead>
-          <tbody>${events.map((e) => `
-            <tr data-event="${e.id}"><td>${esc(e.emoji)} <b>${esc(e.title)}</b><br><span class="tag">${EVENT_STATUS[e.status]}${e.finalized_at ? ' · ödül dağıtıldı' : ''}</span></td>
-            <td>${esc(EVENT_METRICS[e.metric])}${e.gift ? ` (${e.gift.emoji})` : ''}</td>
-            <td>${dateTime(e.starts_at)}<br>${dateTime(e.ends_at)}</td>
-            <td>${prizeSummary(e)}${e.goal ? `<br>🎯 ${formatCoins(e.goal)} puan` : ''}</td>
-            <td>${e.finalized_at ? '' : '<button class="btn btn-sm" data-edit-event>Düzenle</button> <button class="btn btn-sm btn-danger" data-delete-event>Sil</button>'}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Etkinlik yok</td></tr>'}</tbody>
-        </table></div>
-        ${form()}
-      </div>`;
-  }
-
-  function collect(formEl) {
-    const data = Object.fromEntries(new FormData(formEl));
-    const prizes = [...formEl.querySelectorAll('[data-tier]')].map((row) => {
-      const get = (k) => row.querySelector(`[data-k="${k}"]`).value;
-      return { rank_from: Number(get('rank_from')), rank_to: Number(get('rank_to')), coins: Number(get('coins')) || 0,
-        item_id: get('item_id') ? Number(get('item_id')) : null, item_days: Number(get('item_days')) || 7 };
-    });
-    const goal = data.goal ? Number(data.goal) : null;
-    return {
-      title: data.title, description: data.description, emoji: data.emoji || '🎉', metric: data.metric,
-      gift_id: data.metric === 'gift_count' ? Number(data.gift_id) : null,
-      starts_at: new Date(data.starts_at).toISOString(), ends_at: new Date(data.ends_at).toISOString(), prizes,
-      goal, goal_prize: goal ? { coins: Number(data.goal_coins) || 0, item_id: data.goal_item ? Number(data.goal_item) : null, item_days: Number(data.goal_days) || 7 } : null,
-    };
-  }
-
-  main.onchange = (event) => {
-    if (event.target.name === 'metric') main.querySelector('[data-gift-select]').hidden = event.target.value !== 'gift_count';
-  };
-  main.onclick = async (event) => {
-    if (event.target.closest('[data-add-tier]')) {
-      main.querySelector('#tiers').insertAdjacentHTML('beforeend', tierRow());
-      return;
-    }
-    if (event.target.closest('[data-remove-tier]')) {
-      event.target.closest('[data-tier]').remove();
-      return;
-    }
-    if (event.target.closest('[data-cancel-edit]')) {
-      editing = null;
-      await render();
-      return;
-    }
-    const row = event.target.closest('tr[data-event]');
-    if (!row) return;
-    const target = events.find((e) => e.id === Number(row.dataset.event));
-    if (event.target.closest('[data-edit-event]')) {
-      editing = target;
-      await render();
-      main.querySelector('#event-form').scrollIntoView({ behavior: 'smooth' });
-    } else if (event.target.closest('[data-delete-event]') && confirmTap(event.target)) {
-      try {
-        await api.adminDeleteEvent(target.id);
-        toast('Etkinlik silindi', 'success');
-        await render();
-      } catch (error) {
-        toast(error.message, 'error');
-      }
-    }
-  };
-  main.onsubmit = async (event) => {
-    if (event.target.id !== 'event-form') return;
-    event.preventDefault();
-    const body = collect(event.target);
-    try {
-      if (editing) await api.adminUpdateEvent(editing.id, body);
-      else await api.adminCreateEvent(body);
-      toast(editing ? 'Etkinlik güncellendi' : 'Etkinlik açıldı; kullanıcılar Etkinlikler ekranında görür', 'success');
-      editing = null;
-      await render();
     } catch (error) {
       toast(error.message, 'error');
     }
@@ -1225,7 +1118,8 @@ async function dealersPage(main) {
 
 const RENDERERS = {
   overview: overviewPage, finance: financePage, transactions: transactionsPage, users: usersPage, messages: messagesPage,
-  rooms: roomsPage, reports: reportsPage, catalog: catalogPage, events: eventsPage, agencies: agenciesPage, broadcast: broadcastPage,
+  rooms: roomsPage, reports: reportsPage, catalog: catalogPage, events: (main) => eventsPage(main, { toast, confirmTap, dateTime }),
+  appearance: (main) => appearancePage(main, { toast }), agencies: agenciesPage, broadcast: broadcastPage,
   settlements: settlementsPage, hosts: hostsPage, revenue: revenuePage, dealers: dealersPage,
   vip: vipSettingsPage, messagePricing: messagePricingPage,
   staff: staffPage, activity: activityPage,

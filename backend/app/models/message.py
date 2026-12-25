@@ -3,7 +3,7 @@
 """
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base, BigIntPk, utcnow
@@ -41,6 +41,13 @@ class Conversation(Base):
     low_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     high_read_message_id: Mapped[int | None] = mapped_column(BigInteger)
     high_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Sohbeti sabitleme ve silme KİŞİYE ÖZELDİR: karşı tarafın listesi değişmez. "Silmek" satırları silmez;
+    # "bu id'ye kadar olanları bana gösterme" diye işaretler. Yeni mesaj gelince sohbet yalnızca onunla geri gelir.
+    low_pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    high_pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    low_cleared_id: Mapped[int | None] = mapped_column(BigInteger)
+    high_cleared_id: Mapped[int | None] = mapped_column(BigInteger)
 
     # ÜCRETLİ MESAJ (bkz. services/paid_message_service.py): yayıncıya yazılan mesaj sayısı (ücretsiz hak
     # buradan düşer) ve bu sohbette mesajlara ödenen toplam coin.
@@ -84,6 +91,13 @@ class Message(Base):
     # Gönderenin isteği için ürettiği Idempotency-Key (yoksa boş).
     client_key: Mapped[str | None] = mapped_column(String(64))
     call_id: Mapped[int | None] = mapped_column(ForeignKey("calls.id", ondelete="SET NULL"))
+    # Gönderen geri aldı: iki taraf da göremez. Satır kalır, çünkü şikâyet incelemesinde kanıttır.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # "Benden sil": yalnızca o tarafta gizlenir (low / high = sohbetteki taraf).
+    hidden_low: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    hidden_high: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Sabitlenen mesaj sohbetin üstünde iki tarafa da görünür.
+    pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

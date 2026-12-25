@@ -194,3 +194,55 @@ textarea.input { height: 90px; padding: 10px 12px; resize: vertical; width: 100%
 .anim-sound label.btn { cursor: pointer; }
 .anim-hint { color: var(--muted); font-size: 12px; line-height: 1.5; margin-top: 8px; }
 .fx-preview-error { color: #ff8a9b; }
+
+/* Finans: yüklemeler ve dönen dünya */
+.is-muted, .kpi small.is-muted { color: var(--muted); }
+.section-title { margin: 24px 0 14px; font-size: 18px; font-weight: 800; }
+.grid-even { grid-template-columns: 1fr 1fr; margin: 16px 0; }
+.scroll-box { max-height: 420px; overflow-y: auto; }
+.globe-card { display: grid; grid-template-columns: minmax(300px, 460px) 1fr; gap: 28px; align-items: center; margin-top: 16px; background: radial-gradient(circle at 25% 50%, #10264a, var(--surface) 60%); }
+.globe { position: relative; }
+.globe canvas { display: block; width: 100%; aspect-ratio: 1; cursor: grab; touch-action: none; }
+.globe canvas:active { cursor: grabbing; }
+.globe > span { position: absolute; transform: translate(-50%, calc(-100% - 14px)); padding: 6px 10px; border-radius: 10px; background: #fff; color: #10182b; font-size: 12px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.country-list { display: grid; gap: 4px; max-height: 400px; overflow-y: auto; }
+.country-list button { display: grid; grid-template-columns: 170px 1fr 100px 64px; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px; text-align: left; }
+.country-list button:not(:disabled):hover { background: var(--surface-2); }
+.country-list button:disabled { cursor: default; }
+.country-list i { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.country-list u { display: block; height: 100%; border-radius: 4px; background: var(--gold); }
+.country-list b { text-align: right; font-variant-numeric: tabular-nums; }
+.country-list small { color: var(--muted); }
+
+/* Uygulama teması */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.theme-card { display: grid; justify-items: center; gap: 10px; align-content: start; border-width: 2px; }
+.theme-card.is-on { border-color: var(--gold); }
+.theme-phone { display: grid; align-content: start; gap: 8px; width: 92px; height: 164px; padding: 14px 10px 10px; border-radius: 18px; border: 3px solid #000; }
+.theme-phone i { width: 44px; height: 8px; border-radius: 4px; }
+.theme-phone u { height: 34px; border-radius: 9px; background: rgba(255, 255, 255, 0.12); }
+.theme-phone b { height: 18px; border-radius: 9px; }
+
+/* Etkinlik formu ve hazır paketler */
+.event-form { margin-bottom: 16px; }
+.event-form-cols { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 24px; }
+.event-form .tier-row { display: flex; align-items: flex-end; gap: 6px; margin: 8px 0; }
+.mini-field { display: grid; gap: 3px; width: 92px; font-size: 11px; color: var(--muted); }
+.mini-field.is-wide { flex: 1; width: auto; min-width: 110px; }
+.mini-field .input { width: 100%; padding: 0 8px; color: var(--text); }
+.theme-dots { display: flex; flex-wrap: wrap; gap: 6px; }
+.theme-dots label { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border-radius: 999px; background: var(--surface-2); font-size: 12px; cursor: pointer; }
+.theme-dots input { position: absolute; opacity: 0; }
+.theme-dots i { width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, var(--ev1), var(--ev2)); }
+.theme-dots label:has(:checked) { outline: 2px solid var(--gold); }
+.theme-dots label:has(:focus-visible) { outline: 2px solid #fff; }
+.pack { display: grid; gap: 4px; margin-bottom: 12px; }
+.pack button { padding: 6px; border-radius: 12px; text-align: left; }
+.pack button:hover { background: var(--surface-2); }
+.pack button, .event-cell { display: flex; align-items: center; gap: 12px; }
+.pack button > i, .event-cell > i { position: relative; flex: none; width: 74px; height: 44px; border-radius: 10px; overflow: hidden; }
+.pack button > span, .event-cell > span { display: grid; gap: 2px; }
+.pack small { color: var(--muted); font-size: 12px; }
+.pack .ev-icon, .event-cell .ev-icon { width: 34px; height: 34px; margin-top: -17px; right: 6px; animation: none; }
+@media (max-width: 1100px) { .globe-card, .event-form-cols { grid-template-columns: 1fr; } }
+.event-form .input { color: var(--text); }

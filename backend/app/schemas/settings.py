@@ -60,6 +60,15 @@ class VipSettingsOut(BaseModel):
     perk_options: list[PerkOption]      # panel formundaki satırlar
 
 
+AppTheme = Literal["turquoise", "newyear", "violet", "rose", "gold", "forest"]
+
+
+class AppearanceSettings(BaseModel):
+    """Bütün kullanıcıların gördüğü renk teması ve ekrana yağan süs (frontend js/theme.js)."""
+    theme: AppTheme = "turquoise"
+    effect: Literal["none", "snow", "hearts", "confetti"] = "none"
+
+
 class MessageSettings(BaseModel):
     """Onaylı yayıncıya yazmanın ücreti (bkz. services/paid_message_service.py)."""
     price: int = Field(default=2, ge=0, le=10_000)           # mesaj başı coin; 0 = ücretsiz

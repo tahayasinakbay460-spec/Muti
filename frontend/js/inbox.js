@@ -15,6 +15,7 @@ export function startInbox() {
   if (channel) return;
   channel = connectUser();
   channel.on('message:new', handleNewMessage);
+  channel.on('message:deleted', refreshUnread);   // okunmamış mesaj geri alındıysa rozet azalır
   channel.on('notification:new', handleNewNotification);
   // Gelen arama hangi ekranda olunursa olsun çalar. Arama ekranı ilk aramada yüklenir.
   channel.on('call:incoming', (call) => import('./call.js').then(({ showIncomingCall }) => showIncomingCall(call)));

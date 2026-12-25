@@ -10,7 +10,7 @@ from app.models.call import CALL_KINDS, CALL_STATUSES, Call
 from app.models.dealer import DEALER_STATUSES, CoinDealer, DealerStockOrder
 from app.models.economy import CoinPackage, Gift, Transaction
 from app.models.game import GAME_OUTCOMES, START_RATING, GameResult, GameStat
-from app.models.engagement import EVENT_METRICS, EVENT_USER_METRICS, LeaderboardAward, DailyCheckIn, Event, TaskClaim, TaskCounter
+from app.models.engagement import EVENT_METRICS, EVENT_USER_METRICS, LeaderboardAward, DailyCheckIn, Event, EventClaim, TaskClaim, TaskCounter
 from app.models.host import HOST_APPLICATION_STATUSES, HostApplication
 from app.models.media import MEDIA_KINDS, MediaUpload
 from app.models.couple import Couple
@@ -29,7 +29,7 @@ __all__ = [
     "AppSetting", "Animation", "ANIMATION_DISPLAYS", "ANIMATION_FORMATS", "GameResult", "GameStat", "GAME_OUTCOMES", "START_RATING",
     "Agency", "AgencyEarning", "AgencyMember", "AgencySettlement", "HostApplication", "HOST_APPLICATION_STATUSES",
     "MediaUpload", "MEDIA_KINDS", "MusicTrack", "RedPacket", "RedPacketClaim", "RoomMessage", "Call", "CALL_KINDS", "CALL_STATUSES", "MESSAGE_KINDS",
-    "Couple", "DailyCheckIn", "Event", "EVENT_METRICS", "EVENT_USER_METRICS", "LeaderboardAward",
+    "Couple", "DailyCheckIn", "Event", "EventClaim", "EVENT_METRICS", "EVENT_USER_METRICS", "LeaderboardAward",
     "TaskClaim", "TaskCounter",
     "CoinDealer", "DealerStockOrder", "DEALER_STATUSES",
     "CoinPackage", "Conversation", "Follow", "Gift", "Message", "Moment", "MomentComment", "MomentLike", "Notification", "ProfileVisit",

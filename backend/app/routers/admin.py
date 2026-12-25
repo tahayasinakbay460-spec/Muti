@@ -17,7 +17,7 @@ from app.core.uploads import read_limited_body
 from app.schemas.admin import (
     AdminConversationOut, AdminMessageOut, AdminReportOut, AdminRoomOut, AdminStats, AdminTransactionOut, AdminUserOut,
     AgencyCreateRequest, AgencyOut, AgencySettlementOut, AgencySettleRequest, BalanceAdjustRequest, BalanceAdjustResult, BanRequest, BroadcastRequest,
-    BroadcastResult, CatalogEntryEffectOut, CatalogEntryEffectUpdate, CatalogGiftOut, CatalogGiftUpdate, CatalogPackageOut, CatalogPackageUpdate, FinanceSummary,
+    BroadcastResult, CatalogEntryEffectOut, CatalogEntryEffectUpdate, CatalogGiftOut, CatalogGiftUpdate, CatalogPackageOut, CatalogPackageUpdate, FinanceSummary, TopupSummary,
     GrantVipRequest, ReportResolveRequest, StaffActionOut, StaffMemberOut, StaffRoleUpdate, StaffSessionOut,
     StaffSessionRequest,
 )
@@ -27,7 +27,7 @@ from app.schemas.dealer import (
 )
 from app.schemas.economy import RevenueRates
 from app.schemas.engagement import AdminEventOut, EventWrite
-from app.schemas.settings import MessageSettings, PerkOption, VipSettings, VipSettingsOut
+from app.schemas.settings import AppearanceSettings, MessageSettings, PerkOption, VipSettings, VipSettingsOut
 from app.schemas.host import HostApplicationAdminOut, HostReviewRequest, HostRevokeRequest
 from app.routers.economy import IdempotencyKey
 from app.services import (
@@ -151,6 +151,18 @@ async def update_message_settings(data: MessageSettings, staff: Staff("messages.
     return settings_service.messages()
 
 
+@router.get("/settings/appearance", response_model=AppearanceSettings)
+async def get_appearance(_staff: Staff("appearance.manage")):
+    return settings_service.appearance()
+
+
+@router.put("/settings/appearance", response_model=AppearanceSettings)
+async def update_appearance(data: AppearanceSettings, staff: Staff("appearance.manage", recent_auth=True), db: DbSession):
+    """Uygulamanın renk teması; kullanıcılar uygulamayı bir sonraki açışta görür."""
+    await settings_service.save(db, staff.user.id, "appearance", data)
+    return settings_service.appearance()
+
+
 # ── Odalar ve mesajlar ────────────────────────────────────────────────────────
 
 @router.get("/rooms", response_model=list[AdminRoomOut])
@@ -195,6 +207,12 @@ async def get_room_messages(room_id: int, staff: Staff("messages.read"), db: DbS
 async def get_finance(_staff: Staff("finance.view"), db: DbSession, days: Annotated[int, Query(ge=1, le=90)] = 14):
     """Son günlerin coin satışı, hediye, VIP, mağaza ve yeni kullanıcı serileri; en iyiler."""
     return await admin_service.finance_summary(db, days)
+
+
+@router.get("/finance/topups", response_model=TopupSummary)
+async def get_topups(_staff: Staff("finance.view"), db: DbSession, days: Annotated[int, Query(ge=1, le=365)] = 30):
+    """Kim, hangi ülkeden, ne kadar coin yükledi."""
+    return await admin_service.topup_summary(db, days)
 
 
 @router.get("/transactions", response_model=list[AdminTransactionOut])

@@ -20,3 +20,9 @@ Değiştirmek için panel → Animasyonlar kullanılır; buradaki dosyalar yaln�
 | `planet.json` | https://lottiefiles.com/animations/planet-and-stars-LePGegoVg6 | 11 KB | 6.04 sn |
 | `sparkles.json` | https://lottiefiles.com/animations/sparkles-DQkIIriBZO | 4 KB | 2.017 sn |
 | `diamond.json` | https://lottiefiles.com/animations/rotating-diamond-o4H8LQW1C6 | 67 KB | 4.033 sn |
+
+## 3D animasyonlar (`*-3d.webp`)
+
+Kendi üretimimiz: sahneler `tools/gift-art/scene.html` (three.js, MIT), üretim `tools/gift-art/render.mjs` + `encode.py`.
+`car-3d.webp` içindeki araba modeli: Khronos glTF Sample Assets "Toy Car", CC0 1.0
+(https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar).

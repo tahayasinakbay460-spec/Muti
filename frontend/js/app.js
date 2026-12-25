@@ -1,6 +1,6 @@
 // Uygulama girişi: hash tabanlı yönlendirme ve alt sekme çubuğu (Muti · Anılar · Odalar · Mesajlar · Profil).
 import { api } from './api.js';
-import { API_BASE_URL, APP_NAME } from './config.js';
+import { API_BASE_URL, APP_NAME, IS_STORE_APP } from './config.js';
 import { esc, icon, closeAllSheets, goBack, toast } from './ui.js';
 import { startInbox, stopInbox, refreshUnread, paintUnreadBadge } from './inbox.js';
 import { renderAuth } from './screens/auth.js';
@@ -15,6 +15,8 @@ import { renderRooms } from './screens/rooms.js';
 import { renderProfile } from './screens/profile.js';
 import { renderWallet } from './screens/wallet.js';
 import { renderDealer } from './screens/dealer.js';
+import { renderCoinsBank } from './screens/coins-bank.js';
+import { startTheme } from './theme.js';
 import { renderLive, liveSession } from './screens/live.js';
 import { shouldCloseSession, sessionTile, SESSION_FALLBACK } from './session-rules.js';
 import { renderStore } from './screens/store.js';
@@ -27,6 +29,8 @@ import { renderNotifications } from './screens/notifications.js';
 import { renderSettings } from './screens/settings.js';
 import { renderPlay } from './screens/play.js';
 import { renderFriends } from './screens/friends.js';
+
+startTheme();
 
 const routes = [
   { pattern: /^\/auth$/, render: renderAuth, isPublic: true },
@@ -45,7 +49,11 @@ const routes = [
   { pattern: /^\/profile$/, render: renderProfile, tab: 'profile' },   // benim profilim
   { pattern: /^\/profile\/(\d+)$/, render: renderProfile },
   { pattern: /^\/wallet$/, render: renderWallet, tab: 'profile' },
-  { pattern: /^\/dealer$/, render: renderDealer, tab: 'profile' },
+  // Mağaza uygulamasında bu iki sayfa yoktur (bkz. coins-bank.js)
+  ...(IS_STORE_APP ? [] : [
+    { pattern: /^\/dealer$/, render: renderDealer, tab: 'profile' },
+    { pattern: /^\/coins-bank$/, render: renderCoinsBank, tab: 'profile' },
+  ]),
   { pattern: /^\/store$/, render: renderStore, tab: 'profile' },
   { pattern: /^\/vip$/, render: renderVip, tab: 'profile' },
   { pattern: /^\/tasks$/, render: renderTasks, tab: 'rooms' },

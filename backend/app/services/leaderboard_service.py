@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logs import audit
 from app.core.timefmt import period_start
-from app.models import LeaderboardAward, Room, StoreItem, Transaction
+from app.models import DailyCheckIn, GameResult, LeaderboardAward, Room, StoreItem, Transaction
 from app.schemas.engagement import Leaderboard, LeaderboardEntry, WeeklyWinner
 from app.services import notification_service, store_service, user_service, wallet_service
 
@@ -26,9 +26,18 @@ LIMIT = 30
 
 def _score_filter(metric: str, since: datetime, until: datetime | None, gift_id: int | None = None):
     """
-    (puan ifadesi, defter süzgeçleri). metric: "gifts_sent" (coin), "gifts_received" (elmas) ya da
-    "gift_count" (gift_id hediyesinden gönderilen adet).
+    (kişi kolonu, puan ifadesi, süzgeçler). metric: "gifts_sent" (coin), "gifts_received" (elmas),
+    "gift_count" (gift_id hediyesinden gönderilen adet); para harcamadan katılınan etkinlikler için
+    "games_won" (kazanılan maç) ve "checkin_days" (günlük ödül alınan gün sayısı).
     """
+    if metric in ("games_won", "checkin_days"):
+        table = GameResult if metric == "games_won" else DailyCheckIn
+        conditions = [table.created_at >= since]
+        if metric == "games_won":
+            conditions.append(GameResult.outcome == "win")
+        if until is not None:
+            conditions.append(table.created_at < until)
+        return table.user_id, func.count(table.id), conditions
     if metric == "gifts_sent":
         score, kind = func.sum(-Transaction.amount), "gift_sent"
     elif metric == "gift_count":
@@ -40,7 +49,7 @@ def _score_filter(metric: str, since: datetime, until: datetime | None, gift_id:
         conditions.append(Transaction.gift_id == gift_id)
     if until is not None:
         conditions.append(Transaction.created_at < until)
-    return score, conditions
+    return Transaction.user_id, score, conditions
 
 
 async def user_scores(
@@ -48,13 +57,13 @@ async def user_scores(
     gift_id: int | None = None,
 ) -> list[tuple[int, int]]:
     """[(kullanıcı id, puan)] büyükten küçüğe. `limit=None` herkesi döner (etkinlik ödülü dağıtımı)."""
-    score, conditions = _score_filter(metric, since, until, gift_id)
+    user_id, score, conditions = _score_filter(metric, since, until, gift_id)
     statement = (
-        select(Transaction.user_id, score.label("score"))
+        select(user_id, score.label("score"))
         .where(*conditions)
-        .group_by(Transaction.user_id)
+        .group_by(user_id)
         # Eşitlikte önce o puana ilk ulaşan değil, küçük id üstte: sıra her istekte aynı kalsın.
-        .order_by(score.desc(), Transaction.user_id)
+        .order_by(score.desc(), user_id)
     )
     if limit is not None:
         statement = statement.limit(limit)
@@ -69,12 +78,12 @@ async def _viewer_rank(
     Herkesi çekip Python'da aramak yerine iki küçük sorgu: kendi puanı, sonra önünde kaç kişi var.
     "Önünde" tanımı `user_scores` sıralamasıyla aynı: puanı büyük olan ya da puanı eşit ve id'si küçük olan.
     """
-    score, conditions = _score_filter(metric, since, until, gift_id)
-    mine = await db.scalar(select(score).where(*conditions, Transaction.user_id == viewer_id))
-    if mine is None:
+    user_id, score, conditions = _score_filter(metric, since, until, gift_id)
+    mine = await db.scalar(select(score).where(*conditions, user_id == viewer_id))
+    if not mine:
         return None
     scores = (
-        select(Transaction.user_id, score.label("score")).where(*conditions).group_by(Transaction.user_id).subquery()
+        select(user_id, score.label("score")).where(*conditions).group_by(user_id).subquery()
     )
     ahead = await db.scalar(
         select(func.count()).select_from(scores).where(

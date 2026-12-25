@@ -97,13 +97,14 @@ export async function renderPlay(root, { params }) {
           <img class="play-art" src="${artUrl(game)}" alt="" width="560" height="560" />
         </div>
         <h2 class="play-name">${esc(info.title)}</h2>
+        ${optionsHtml((o) => o.open)}
         <div class="play-modes">
           <button class="play-big is-main" data-action="queue" data-mode="human">
             <b>Başla</b><small>${info.searching ? `${info.searching} kişi rakip arıyor` : esc(view.lobby?.human || 'Gerçek bir rakip bulunur')}</small></button>
           ${solo ? '' : `<button class="play-big" data-action="queue" data-mode="bot">
             <b>Botla oyna</b><small>${esc(view.lobby?.bot || 'Beklemeden hemen başla')}</small></button>`}
         </div>
-        ${(view.lobbyOptions || []).length ? `<div class="play-options">${view.lobbyOptions.map(optionHtml).join('')}</div>` : ''}
+        ${optionsHtml((o) => !o.open)}
         ${solo ? '' : `<p class="play-mystats"><span><b>${s.played}</b> oyun</span><span><b>${s.wins}</b> galibiyet</span><span><b>${s.played ? Math.round((s.wins / s.played) * 100) : 0}%</b> kazanma</span></p>`}
         <div id="lobby-rooms"></div>
       </section>`;
@@ -127,6 +128,12 @@ export async function renderPlay(root, { params }) {
   }
 
   // Lobi ayarı: iki seçenekli (Ludo: 4 / 2 kişilik), açık-kapalı anahtar ya da kendi panelini açan (futbol: Dizilişim)
+  // Kendi panelini açan ayar "Başla"nın ÜSTÜNDE durur: altta kalınca kimse görmüyordu.
+  function optionsHtml(filter) {
+    const list = (view.lobbyOptions || []).filter(filter);
+    return list.length ? `<div class="play-options">${list.map(optionHtml).join('')}</div>` : '';
+  }
+
   function optionHtml(o) {
     if (o.open) {
       return `<button class="play-option is-open" data-option="${esc(o.name)}">${o.art()}<span><b>${esc(o.label)}</b><small>${esc(o.desc())}</small></span>${icon('chevron-right', 18)}</button>`;

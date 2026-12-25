@@ -26,6 +26,10 @@ function siteOrigins() {
   return { app: `${location.protocol}//${host}`, panel: `${location.protocol}//admin.${host}` };
 }
 const SITE = siteOrigins();
+// App Store / Google Play uygulamasının içinde miyiz? (Capacitor mobil kabuğu window.Capacitor'ı koyar.)
+// Mağaza kuralı: orada coin yalnızca mağazanın kendi ödemesiyle satılır; Coins Bank ve bayi paneli gösterilmez.
+export const IS_STORE_APP = Boolean(window.Capacitor?.isNativePlatform?.());
+
 export const APP_URL = SITE.app;                 // uygulamanın kökü (sonunda / yok)
 export const ADMIN_URL = `${SITE.panel}/admin.html`;
 

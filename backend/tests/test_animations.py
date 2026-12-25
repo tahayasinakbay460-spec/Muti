@@ -118,12 +118,14 @@ def test_starter_animations_are_bound_and_reach_the_room(client, admin, muti, gu
     animations = client.get(f"{API}/admin/animations", headers=admin).json()
     starters = {a["name"]: a for a in animations}
     assert {"Gül", "Mücevherli taç", "Spor araba", "Ejderha", "Gezegen"} <= set(starters)
-    assert starters["Spor araba"]["used_by_gifts"] >= 1 and starters["Spor araba"]["used_by_items"] >= 1
+    # 3D animasyonlar başlangıçtakilerin yerini alır
+    assert starters["Klasik araba 3D"]["used_by_gifts"] >= 1 and starters["Klasik araba 3D"]["used_by_items"] >= 1
+    assert starters["Spor araba"]["used_by_gifts"] == 0
 
     # Hediye listesi animasyonu taşır; animasyonu olmayan hediyede null
     gifts = {g["id"]: g for g in client.get(f"{API}/gifts", headers=guest).json()}
-    assert gifts[6]["animation"]["url"] == starters["Mücevherli taç"]["url"]
-    assert gifts[2]["animation"] is None
+    assert gifts[6]["animation"]["url"] == starters["Taç 3D"]["url"] and gifts[6]["animation"]["format"] == "webp"
+    assert gifts[4]["animation"] is None
 
     # Odaya giden `gift:sent` olayında da animasyon var
     token = guest["Authorization"].removeprefix("Bearer ")
@@ -135,7 +137,7 @@ def test_starter_animations_are_bound_and_reach_the_room(client, admin, muti, gu
         assert sent.status_code == 200, sent.text
         event = receive_until(socket, "gift:sent")
         assert event["gift"]["animation"]["display"] == "fullscreen"
-        assert event["gift"]["animation"]["duration_ms"] == starters["Mücevherli taç"]["duration_ms"]
+        assert event["gift"]["animation"]["duration_ms"] == starters["Taç 3D"]["duration_ms"]
 
 
 def test_binding_and_deleting_falls_back_to_css(client, admin, guest):  # noqa: F811
@@ -165,3 +167,43 @@ def test_binding_and_deleting_falls_back_to_css(client, admin, guest):  # noqa: 
     # null göndermek bağı kaldırır, alanı hiç göndermemek dokunmaz
     crown_gift = client.patch(f"{API}/admin/catalog/gifts/6", headers=admin, json={"price": 299}).json()
     assert crown_gift["animation_id"] is not None
+
+
+def webp(frames=4, duration=500, side=32) -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    images = [Image.new("RGBA", (side, side), (i * 40, 0, 0, 255)) for i in range(frames)]
+    out = BytesIO()
+    images[0].save(out, "WEBP", save_all=True, append_images=images[1:], duration=duration)
+    return out.getvalue()
+
+
+def test_animated_webp_upload(client, admin):  # noqa: F811
+    created = upload(client, admin, webp(), name="Hareketli")
+    assert created.status_code == 201, created.text
+    animation = created.json()
+    assert (animation["format"], animation["duration_ms"], animation["width"]) == ("webp", 2000, 32)
+    served = client.get(animation["url"])
+    assert served.status_code == 200 and served.headers["content-type"] == "image/webp"
+    for bad in (webp(frames=1), webp()[:-20], webp(duration=9000), webp(side=1200)):
+        assert code(upload(client, admin, bad)) == "invalid_animation"
+
+
+def test_3d_animations_do_not_override_staff_choice_or_return_after_delete(client, admin):  # noqa: F811
+    from app.core.database import SessionLocal
+    from app.services import animation_service
+
+    async def run():
+        async with SessionLocal() as db:
+            await animation_service.ensure_3d_animations(db)
+
+    listed = lambda: {a["name"]: a for a in client.get(f"{API}/admin/animations", headers=admin).json()}  # noqa: E731
+    planet = listed()["Gezegen 3D"]
+    mine = upload(client, admin, webp(), name="Benim gezegenim").json()
+    assert client.patch(f"{API}/admin/catalog/gifts/12", headers=admin, json={"animation_id": mine["id"]}).status_code == 200
+    assert client.delete(f"{API}/admin/animations/{planet['id']}", headers=admin).status_code == 204
+    client.portal.call(run)
+    after = listed()
+    assert "Gezegen 3D" not in after and after["Benim gezegenim"]["used_by_gifts"] == 1

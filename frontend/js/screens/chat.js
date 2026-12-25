@@ -1,16 +1,17 @@
 // Birebir sohbet ekranı (#/chat/:id).
 //   Üst: geri · kişi · 📞 sesli arama · 🎥 görüntülü arama · ⋯
-//   Orta: mesajlar. Her balonun altında saat; araya gün değişince ya da uzun boşlukta tarih çizgisi girer
-//         ("Bugün 17:22", "Dün 09:10", "07.11 17:22"). Türler: yazı, sesli mesaj, hediye, arama izi.
-//   Gönderdiğim balonlarda tik: ✓ iletildi, ✓✓ görüldü; son mesajımın altında "Görüldü 14:05".
+//   Orta: mesajlar, Instagram düzeni: araya "Bugün 17:22" gibi tarih çizgisi girer, tek tek saatler sohbeti
+//         sola çekince sağdan çıkar (js/chat-swipe.js). Son mesajım okunduysa altında "Görüldü" yazar.
+//         Mesaja basılı tutunca: sabitle, kopyala, benden sil, geri al. Sabitlenenler üstte şerit.
 //   Karşıdaki onaylı yayıncıysa yazma alanının üstünde mesaj ücreti / kalan ücretsiz mesaj görünür.
 //   Alt: [🎁] [ Bir şey söyle… ] [🎤 / ➤] — kutu boşken mikrofon, yazınca gönder tuşu (WhatsApp gibi).
 import { findAppLink } from '../share-link.js';
 import { api, newIdempotencyKey } from '../api.js';
 import { startOutgoingCall } from '../call.js';
 import { onInbox, setOpenConversation, refreshUnread } from '../inbox.js';
+import { attachThreadGestures } from '../chat-swipe.js';
 import { clock, duration, needsSeparator, separatorLabel } from '../chat-format.js';
-import { esc, icon, avatarImg, toast, openPhotoViewer, dealerBadge, readTicks, formatCoins } from '../ui.js';
+import { esc, icon, avatarImg, toast, openPhotoViewer, dealerBadge, formatCoins, openSheet } from '../ui.js';
 import { choosePhoto } from '../photo-upload.js';
 import { openGiftSheet } from './gift-sheet.js';
 
@@ -46,19 +47,25 @@ function messageHtml(m) {
     let text = `${label} · ${duration(m.duration_seconds || 0)}`;
     if (m.call_status === 'missed') text = `Cevapsız ${label.toLowerCase()}`;
     else if (m.call_status === 'declined') text = `${label} reddedildi`;
-    return `<div class="call-note ${m.call_status !== 'ended' ? 'is-missed' : ''}" ${m.id ? `data-id="${m.id}"` : ''}>${icon(m.call_kind === 'video' ? 'video' : 'phone', 14)} ${esc(text)} <small>${time}</small></div>`;
+    return `<div class="msg-row is-center" data-id="${m.id}"><div class="call-note ${m.call_status !== 'ended' ? 'is-missed' : ''}">${icon(m.call_kind === 'video' ? 'video' : 'phone', 14)} ${esc(text)}</div><time class="msg-time">${time}</time></div>`;
   }
   // data-id: aynı mesaj hem POST cevabı hem de kanal üzerinden (diğer sekmeler için) gelebilir; iki kez basılmasın
   return `
-    <div class="bubble bubble-${m.kind} ${m.from_me ? 'is-mine' : ''}" ${m.id ? `data-id="${m.id}"` : ''}>
-      ${bubbleBody(m)}
-      <small class="bubble-time">${time}${m.from_me ? readTicks(false) : ''}</small>
+    <div class="msg-row ${m.from_me ? 'is-mine' : ''}" data-id="${m.id}">
+      <div class="bubble bubble-${m.kind} ${m.from_me ? 'is-mine' : ''}">${bubbleBody(m)}</div>
+      <time class="msg-time">${time}</time>
     </div>`;
 }
+
+const UNSENDABLE = ['text', 'voice', 'image'];   // hediye ve arama geri alınamaz (backend ile aynı)
+const PAGE = 50;
 
 export async function renderChat(root, { params, query = {} }) {
   const conversation = await api.getConversation(params[0]);
   const { user } = conversation;
+  let messages = conversation.messages;
+  let hasOlder = messages.length >= PAGE;
+  let pinned = conversation.pinned_messages;
   let lastAt = null;   // ekrandaki son mesajın zamanı (tarih çizgisi için)
 
   const withSeparator = (m) => {
@@ -80,7 +87,8 @@ export async function renderChat(root, { params, query = {} }) {
         <button class="icon-btn icon-btn-plain" data-action="call-video" aria-label="Görüntülü ara">${icon('video', 22)}</button>
         <button class="icon-btn icon-btn-plain" data-action="chat-menu" aria-label="Seçenekler">${icon('more', 20)}</button>
       </header>
-      <div class="chat-thread" id="thread">${conversation.messages.map(withSeparator).join('') || '<p class="chat-empty">İlk mesajı sen yaz 👋</p>'}</div>
+      <button class="chat-pinned" id="chat-pinned" data-action="pinned" hidden></button>
+      <div class="chat-thread" id="thread"></div>
       <div class="chat-price" id="chat-price" hidden></div>
       <form class="chat-composer" id="composer">
         <button type="button" class="chat-composer-btn chat-composer-gift" data-action="gift" aria-label="Hediye gönder">🎁</button>
@@ -104,6 +112,11 @@ export async function renderChat(root, { params, query = {} }) {
   const micButton = form.querySelector('[data-action="record"]');
   const sendButton = form.querySelector('.chat-composer-send');
   const scrollDown = () => { thread.scrollTop = thread.scrollHeight; };
+  function paintThread() {
+    lastAt = null;
+    thread.innerHTML = messages.map(withSeparator).join('') || '<p class="chat-empty">İlk mesajı sen yaz 👋</p>';
+  }
+  paintThread();
   scrollDown();
 
   // Fotoğraflar ve sesli mesajlar token ister; bir kez indirilip tarayıcı içi adresle (blob:) gösterilir
@@ -125,23 +138,104 @@ export async function renderChat(root, { params, query = {} }) {
   loadPhotos();
 
   // ── Görüldü ──
-  // Karşı tarafın okuduğu son mesajıma kadar çift tik; en sondaki mesajım okunduysa altında "Görüldü 14:05".
-  const read = { id: conversation.peer_read_message_id || 0, at: conversation.peer_read_at };
+  // Sohbetteki son mesaj benimse ve karşı taraf okuduysa altında yalnızca "Görüldü" yazar.
+  let readId = conversation.peer_read_message_id || 0;
   function paintRead() {
     thread.querySelector('.chat-seen')?.remove();
-    const mine = [...thread.querySelectorAll('.bubble.is-mine[data-id]')];
-    mine.forEach((bubble) => {
-      if (Number(bubble.dataset.id) > read.id) return;
-      const ticks = bubble.querySelector('.ticks:not(.is-read)');
-      if (ticks) ticks.outerHTML = readTicks(true);
-    });
-    const last = mine.at(-1);
-    if (!last || last !== thread.lastElementChild || Number(last.dataset.id) > read.id) return;
-    const at = read.at && new Date(read.at);
-    const when = at ? ` ${at.toDateString() === new Date().toDateString() ? clock(at) : separatorLabel(at)}` : '';
-    last.insertAdjacentHTML('afterend', `<div class="chat-seen">Görüldü${when}</div>`);
+    const last = messages.at(-1);
+    if (last?.from_me && last.id <= readId) thread.insertAdjacentHTML('beforeend', '<div class="chat-seen">Görüldü</div>');
   }
   paintRead();
+
+  // ── Daha eski mesajlar, silme, sabitleme ──
+  let loadingOlder = false;
+  async function loadOlder() {
+    if (loadingOlder || !hasOlder) return;
+    loadingOlder = true;
+    try {
+      const { messages: older } = await api.getConversation(conversation.id, messages[0].id);
+      hasOlder = older.length >= PAGE;
+      const fromBottom = thread.scrollHeight - thread.scrollTop;
+      messages = [...older, ...messages];
+      paintThread();
+      paintRead();
+      loadPhotos();
+      thread.scrollTop = thread.scrollHeight - fromBottom;   // okuduğu yer kaymasın
+    } finally {
+      loadingOlder = false;
+    }
+  }
+  thread.addEventListener('scroll', () => { if (thread.scrollTop < 80) loadOlder().catch(() => {}); }, { passive: true });
+
+  function removeMessage(id) {
+    if (!messages.some((m) => m.id === id)) return;
+    if (playing?.button.closest('[data-id]')?.dataset.id === String(id)) playing.audio.pause();
+    messages = messages.filter((m) => m.id !== id);
+    pinned = pinned.filter((m) => m.id !== id);
+    const { scrollTop } = thread;
+    paintThread();
+    paintRead();
+    paintPinned();
+    loadPhotos();
+    thread.scrollTop = scrollTop;
+  }
+
+  const pinnedEl = root.querySelector('#chat-pinned');
+  function paintPinned() {
+    pinnedEl.hidden = !pinned.length;
+    if (pinned.length) {
+      pinnedEl.innerHTML = `${icon('pin', 16)}<span><b>Sabitlenen mesaj${pinned.length > 1 ? ` · ${pinned.length}` : ''}</b><small>${esc(pinned[0].text)}</small></span>${icon('chevron-right', 16)}`;
+    }
+  }
+  paintPinned();
+
+  async function jumpTo(id) {
+    while (hasOlder && !messages.some((m) => m.id === id)) await loadOlder();
+    const row = thread.querySelector(`[data-id="${id}"]`);
+    if (!row) return;
+    row.scrollIntoView({ block: 'center' });
+    row.classList.add('is-flash');
+    setTimeout(() => row.classList.remove('is-flash'), 1200);
+  }
+
+  function openPinned() {
+    if (pinned.length === 1) { jumpTo(pinned[0].id).catch((e) => toast(e.message, 'error')); return; }
+    const sheet = openSheet(`<h2 class="sheet-title">Sabitlenen mesajlar</h2><div class="menu-list">
+      ${pinned.map((m) => `<button data-jump="${m.id}">${icon('pin', 18)} <span class="menu-ellipsis">${esc(m.text)}</span></button>`).join('')}</div>`);
+    sheet.el.addEventListener('click', (event) => {
+      const item = event.target.closest('[data-jump]');
+      if (!item) return;
+      sheet.close();
+      jumpTo(Number(item.dataset.jump)).catch((e) => toast(e.message, 'error'));
+    });
+  }
+
+  function openMessageMenu(id) {
+    const message = messages.find((m) => m.id === id);
+    if (!message) return;
+    const isPinned = pinned.some((m) => m.id === id);
+    const canUnsend = message.from_me && UNSENDABLE.includes(message.kind);
+    const sheet = openSheet(`<div class="menu-list message-menu">
+      <p class="message-menu-time">${separatorLabel(new Date(message.created_at))}</p>
+      ${message.kind === 'text' ? `<button data-do="copy">${icon('copy', 20)} Kopyala</button>` : ''}
+      <button data-do="pin">${icon('pin', 20)} ${isPinned ? 'Sabitlemeyi kaldır' : 'Sabitle'}</button>
+      <button data-do="me" class="is-danger">${icon('trash', 20)} Benden sil</button>
+      ${canUnsend ? `<button data-do="everyone" class="is-danger">${icon('undo', 20)} <span>Mesajı geri al<small>İkinizin sohbetinden de silinir${pricing.price ? ', harcanan coin iade edilmez' : ''}</small></span></button>` : ''}
+    </div>`);
+    sheet.el.addEventListener('click', async (event) => {
+      const action = event.target.closest('[data-do]')?.dataset.do;
+      if (!action) return;
+      sheet.close();
+      try {
+        if (action === 'copy') { await navigator.clipboard.writeText(message.text); toast('Kopyalandı'); }
+        else if (action === 'pin') await api.pinMessage(conversation.id, id, !isPinned);
+        else { await api.deleteMessage(conversation.id, id, action); removeMessage(id); }
+      } catch (error) {
+        toast(error.message || 'İşlem yapılamadı.', 'error');
+      }
+    });
+  }
+  const detachGestures = attachThreadGestures(thread, openMessageMenu);
 
   // ── Yayıncıya ücretli mesaj ──
   const priceEl = root.querySelector('#chat-price');
@@ -167,7 +261,8 @@ export async function renderChat(root, { params, query = {} }) {
   }
 
   const appendMessage = (message) => {
-    if (message.id && thread.querySelector(`[data-id="${message.id}"]`)) return;
+    if (messages.some((m) => m.id === message.id)) return;
+    messages.push(message);
     thread.querySelector('.chat-empty')?.remove();
     thread.querySelector('.chat-seen')?.remove();
     thread.insertAdjacentHTML('beforeend', withSeparator(message));
@@ -215,11 +310,19 @@ export async function renderChat(root, { params, query = {} }) {
     if (!message.from_me) api.markConversationRead(conversation.id).catch(() => {});
   });
 
-  const stopReadListening = onInbox('message:read', ({ conversation_id: conversationId, message_id: messageId, read_at: at }) => {
+  const stopReadListening = onInbox('message:read', ({ conversation_id: conversationId, message_id: messageId }) => {
     if (conversationId !== conversation.id) return;
-    Object.assign(read, { id: messageId, at });
+    readId = messageId;
     paintRead();
     scrollDown();
+  });
+  const stopDeleteListening = onInbox('message:deleted', ({ conversation_id: conversationId, message_id: messageId }) => {
+    if (conversationId === conversation.id) removeMessage(messageId);
+  });
+  const stopPinListening = onInbox('message:pinned', ({ conversation_id: conversationId, pinned: list }) => {
+    if (conversationId !== conversation.id) return;
+    pinned = list;
+    paintPinned();
   });
 
   // Gönderilemeyen yazı aynı haliyle yeniden denenirse aynı anahtar kullanılır: ilk istek aslında sunucuya
@@ -360,7 +463,8 @@ export async function renderChat(root, { params, query = {} }) {
     if (voice) toggleVoice(voice);
     else if (photo) openPhoto(photo.src);
     else if (action === 'photo') sendPhoto(event.target.closest('[data-action]'));
-    else if (action === 'chat-menu') import('./messages.js').then(({ openPeerMenu }) => openPeerMenu(user));
+    else if (action === 'chat-menu') import('./messages.js').then(({ openPeerMenu }) => openPeerMenu(user, conversation, () => { location.hash = '#/messages'; }));
+    else if (action === 'pinned') openPinned();
     else if (action === 'call-voice') startOutgoingCall(user, 'voice');
     else if (action === 'call-video') startOutgoingCall(user, 'video');
     else if (action === 'gift') openGifts();
@@ -372,6 +476,9 @@ export async function renderChat(root, { params, query = {} }) {
   return () => {
     stopListening();
     stopReadListening();
+    stopDeleteListening();
+    stopPinListening();
+    detachGestures();
     setOpenConversation(null);
     stopRecording(true);
     playing?.audio.pause();

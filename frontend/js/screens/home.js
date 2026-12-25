@@ -13,6 +13,7 @@ import { openCreateRoomSheet } from './create-room.js';
 import { maybeShowCheckin } from './tasks.js';
 import { discoverEmpty, suggestCard, waveAt } from './friend-cards.js';
 import { metricLabel, timeLabel } from './events.js';
+import { posterTile } from '../event-art.js';
 import { GAME_ART, GAME_LOGO } from './game-art.js';
 
 // Oyun vitrini. `inRoom`: bugün oda içinden oynanabilenler; diğerleri yalnızca görsel ("Yakında").
@@ -90,7 +91,6 @@ function meetCard(room) {
 }
 
 // Etkinlik afişi: renkli üst (3D ikon + kalın başlık), altında kısa açıklama
-const EVENT_ICONS = ['crown', 'trophy', 'medal', 'star'];
 const promoTile = ({ href, title, text, iconName, tone }) => `
   <a class="promo-card tone-${tone}" href="${href}">
     <span class="promo-card-art"><img src="${ICON3D}/${iconName}.webp" alt="" /><b>${esc(title)}</b></span>
@@ -103,11 +103,10 @@ const STANDING_PROMOS = [
   { href: '#/vip', title: 'VIP ayrıcalıkları', text: 'Çerçeve, giriş efekti, özel ID', iconName: 'crown' },
 ];
 function eventPromos(events) {
-  const live = events.filter((e) => e.status !== 'ended').slice(0, 4).map((e, i) => ({
-    href: `#/event/${e.id}`, title: e.title, text: `${timeLabel(e)} · ${metricLabel(e) || e.description || ''}`, iconName: EVENT_ICONS[i % EVENT_ICONS.length],
-  }));
-  const list = [...live, ...STANDING_PROMOS].slice(0, Math.max(2, live.length + (live.length % 2)));
-  return list.map((item, i) => promoTile({ ...item, tone: i % 4 })).join('');
+  const live = events.filter((e) => e.status !== 'ended').slice(0, 4);
+  const fill = STANDING_PROMOS.slice(0, Math.max(2, live.length + (live.length % 2)) - live.length);
+  return live.map((e) => posterTile(e, `${timeLabel(e)} · ${metricLabel(e)}`)).join('')
+    + fill.map((item, i) => promoTile({ ...item, tone: i % 4 })).join('');
 }
 
 // Günlük giriş şeridi: alınmadıysa ödülü söyler ve "Al" düğmesi; alındıysa görevlere götürür

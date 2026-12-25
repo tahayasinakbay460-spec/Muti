@@ -3,8 +3,9 @@
 // altında sohbet listesi. Birebir sohbet ekranında sağ üstteki üç nokta: profili gör, engelle, şikâyet et.
 // İkisi de kişiye özel kanaldaki `message:new` olayını dinler: yeni mesaj sayfa yenilemeden görünür.
 import { api } from '../api.js';
-import { esc, icon, avatarImg, formatCount, timeAgo, openSheet, toast, vipChip, levelChip, dealerBadge, readTicks } from '../ui.js';
-import { onInbox, getUnreadNotificationCount } from '../inbox.js';
+import { esc, icon, avatarImg, formatCount, timeAgo, openSheet, toast, vipChip, levelChip, dealerBadge } from '../ui.js';
+import { listLabel } from '../chat-format.js';
+import { onInbox, getUnreadNotificationCount, refreshUnread } from '../inbox.js';
 import { openReportSheet } from './report.js';
 
 // Kısayol: renkli kare içinde 3D ikon, sağ üstte sayı rozeti, altında ad
@@ -55,10 +56,11 @@ export async function renderMessages(root) {
       <span class="conversation-avatar">${avatarImg(c.user, 'avatar-md')}${c.user.is_online ? '<span class="online-dot"></span>' : ''}</span>
       <span class="conversation-body">
         <b><span class="conversation-name">${esc(c.user.display_name)}</span>${vipChip(c.user.vip_level)}${levelChip(c.user.level)}${dealerBadge(c.user)}</b>
-        <small>${c.last_message ? `${c.last_message.from_me ? `${readTicks(c.last_message_seen)} ` : ''}${esc(c.last_message.text)}` : 'Sohbeti başlat'}</small>
+        <small>${c.last_message ? `${c.last_message.from_me ? 'Sen: ' : ''}${esc(c.last_message.text)}` : 'Sohbeti başlat'}</small>
+        ${c.last_message_seen ? '<em class="conversation-seen">Görüldü</em>' : ''}
       </span>
       <span class="conversation-meta">
-        <small>${esc(c.last_message?.time || '')}</small>
+        <small>${c.is_pinned ? icon('pin', 12) : ''}${c.last_message ? listLabel(new Date(c.last_message.created_at)) : ''}</small>
         ${c.unread_count ? `<i class="unread">${c.unread_count > 99 ? '99+' : c.unread_count}</i>` : ''}
       </span>
       <button class="conversation-more" data-conversation-menu="${c.id}" aria-label="Seçenekler">${icon('more', 18)}</button>
@@ -124,19 +126,40 @@ export async function renderMessages(root) {
     const button = event.target.closest('[data-conversation-menu]');
     if (!button) return;
     const conversation = conversations.find((c) => c.id === Number(button.dataset.conversationMenu));
-    if (conversation) openPeerMenu(conversation.user);
+    if (conversation) openPeerMenu(conversation.user, conversation, load);
   });
 
   // Yeni mesaj gelince listeyi sunucudan tazele (sıra, son mesaj ve okunmamış sayısı değişir)
-  const stops = [onInbox('message:new', () => load()), onInbox('message:read', () => load())];
+  const stops = [onInbox('message:new', () => load()), onInbox('message:read', () => load()),
+    onInbox('message:deleted', () => load())];
   return () => stops.forEach((stop) => stop());
 }
 
-// Üç nokta menüsü (sohbet listesinde ve sohbet ekranında aynı): profili gör, engelle / engeli kaldır, şikâyet et
-export function openPeerMenu(user) {
+function confirmClear(user, conversation, onChange) {
+  const sheet = openSheet(`
+    <h2 class="sheet-title">Sohbet silinsin mi?</h2>
+    <p class="play-note">${esc(user.display_name)} ile olan bütün mesajlar senin ekranından silinir. Karşı tarafta durmaya devam eder.</p>
+    <div class="menu-list"><button data-clear class="is-danger">${icon('trash', 20)} Sohbeti sil</button><button data-close>Vazgeç</button></div>`);
+  sheet.el.querySelector('[data-clear]').addEventListener('click', async () => {
+    sheet.close();
+    try {
+      await api.clearConversation(conversation.id);
+      refreshUnread();
+      onChange?.();
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+  });
+}
+
+// Üç nokta menüsü (sohbet listesinde ve sohbet ekranında aynı): profil, sabitle, sil, engelle, şikâyet et.
+// `onChange(silindi mi)` sabitleme/silme bitince çağrılır.
+export function openPeerMenu(user, conversation, onChange) {
   const sheet = openSheet(`
     <div class="menu-list">
       <a href="#/profile/${user.id}" data-close>${icon('user', 20)} Profili gör</a>
+      <button data-menu="pin">${icon('pin', 20)} ${conversation.is_pinned ? 'Sabitlemeyi kaldır' : 'Sohbeti sabitle'}</button>
+      <button data-menu="clear" class="is-danger">${icon('trash', 20)} Sohbeti sil</button>
       <button data-menu="block">${icon('lock', 20)} ${user.is_blocked ? 'Engeli kaldır' : 'Engelle'}</button>
       <button data-menu="report" class="is-danger">${icon('close', 20)} Şikâyet et</button>
     </div>`);
@@ -144,6 +167,18 @@ export function openPeerMenu(user) {
     const item = event.target.closest('[data-menu]');
     if (!item) return;
     sheet.close();
+    if (item.dataset.menu === 'clear') { confirmClear(user, conversation, onChange); return; }
+    if (item.dataset.menu === 'pin') {
+      try {
+        await api.pinConversation(conversation.id, !conversation.is_pinned);
+        conversation.is_pinned = !conversation.is_pinned;
+        toast(conversation.is_pinned ? 'Sohbet sabitlendi' : 'Sabitleme kaldırıldı');
+        if (location.hash.startsWith('#/messages')) onChange?.();
+      } catch (error) {
+        toast(error.message, 'error');
+      }
+      return;
+    }
     if (item.dataset.menu === 'report') {
       openReportSheet('user', user.id, user.display_name);
       return;

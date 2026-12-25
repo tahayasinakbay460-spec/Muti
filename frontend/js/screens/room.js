@@ -7,7 +7,7 @@ import { mountRoomActivities } from './room-activities.js';
 import { createDrawGame } from './room-draw.js';
 import { openGiftSheet as openGiftPicker } from './gift-sheet.js';
 import { CATEGORY_LABELS } from '../config.js';
-import { esc, icon, avatarImg, framedAvatar, formatCoins, vipBadge, levelBadge, levelChip, vipChip, dealerBadge, toast, openSheet, joinParts, goBack, userName } from '../ui.js';
+import { esc, icon, avatarImg, framedAvatar, formatCoins, vipBadge, levelBadge, levelChip, vipChip, dealerBadge, toast, openSheet, joinParts, goBack, userName, daysLeft } from '../ui.js';
 import { photoUploadField, uploadPhoto } from '../photo-upload.js';
 import { createMusicPlayer, openMusicSheet, onMusicChip } from '../music.js';
 import { openShareSheet } from '../share-sheet.js';
@@ -146,6 +146,7 @@ export async function renderRoom(root, { params }) {
       </div>
 
       <aside class="room-side">
+        <a class="room-event" id="room-event" hidden><img src="assets/icons3d/trophy.webp" alt="" /><small></small></a>
         <button data-action="activities"><img src="assets/icons3d/magic-trick.webp" alt="" /><small>Etkinlik</small></button>
         <button class="chest-pill" id="chest" data-action="chest" aria-label="Hazine sandığı" hidden></button>
         <button data-action="game"><img src="assets/icons3d/puzzle.webp" alt="" /><small>Oyunlar</small></button>
@@ -465,6 +466,16 @@ export async function renderRoom(root, { params }) {
 
   // ─── HAZİNE SANDIĞI ────────────────────────────────────────────────────────
   // Odadaki hediyeler sandığı doldurur; dolunca herkes bir kez kapar. Miktarı sunucu belirler.
+  // Süren etkinliğe kısayol: adı yerine kalan süre yazar (dar alan)
+  api.listEvents().then((events) => {
+    const event = events.find((e) => e.status === 'active' && e.metric !== 'checkin_days' && e.metric !== 'games_won');
+    const link = root.querySelector('#room-event');
+    if (!event || !link) return;
+    link.href = `#/event/${event.id}`;
+    link.setAttribute('aria-label', event.title);
+    link.querySelector('small').textContent = `${daysLeft(event.ends_at)} gün`;
+    link.hidden = false;
+  }).catch(() => {});
   const chestEl = root.querySelector('#chest');
   let chest = null;
   let chestTimer = null;

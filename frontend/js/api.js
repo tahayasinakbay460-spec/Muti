@@ -259,6 +259,7 @@ export const api = {
   breakUpCouple: () => request('/couples/me', { method: 'DELETE' }),
   getLeaderboard: (kind, period) => request(`/leaderboards?kind=${kind}&period=${period}`),
   listEvents: () => request('/events'),
+  claimEvent: (id) => request(`/events/${id}/claim`, { method: 'POST' }),
   getEvent: (id) => request(`/events/${id}`),
   // ── Oda içi etkinlikler (PK, birlikte izleme, karaoke); iki kişilik oyunlar WebSocket'te ──
   getActivities: (roomId) => request(`/rooms/${roomId}/activities`),
@@ -280,6 +281,9 @@ export const api = {
   // Geçen haftaların Zengin / Çekici ilk 3'ü (haftalık sıralama ödülü alanlar)
   getWeeklyWinners: () => request('/leaderboards/winners'),
   // Yönetim paneli: etkinlikler
+  adminTopups: (days) => request(`/admin/finance/topups?days=${days}`),
+  adminAppearance: () => request('/admin/settings/appearance'),
+  adminSaveAppearance: (body) => request('/admin/settings/appearance', { method: 'PUT', body }),
   adminListEvents: () => request('/admin/events'),
   adminCreateEvent: (body) => request('/admin/events', { method: 'POST', body }),
   adminUpdateEvent: (id, body) => request(`/admin/events/${id}`, { method: 'PUT', body }),
@@ -378,7 +382,13 @@ export const api = {
   purchaseCoins: (packageId) => request('/wallet/purchase', { method: 'POST', body: { package_id: packageId }, headers: idempotencyHeader() }),
   listTransactions: (currency = 'coin') => request(`/wallet/transactions?currency=${currency}`),
   listConversations: () => request('/conversations'),
-  getConversation: (id) => request(`/conversations/${id}`),
+  // beforeId: ekrandaki en eski mesajın id'si (yukarı kaydırınca daha eskileri)
+  getConversation: (id, beforeId) => request(`/conversations/${id}${beforeId ? `?before_id=${beforeId}` : ''}`),
+  clearConversation: (id) => request(`/conversations/${id}`, { method: 'DELETE' }),
+  pinConversation: (id, pinned) => request(`/conversations/${id}/pin`, { method: 'PUT', body: { pinned } }),
+  // scope: 'me' (yalnızca bende gizle) | 'everyone' (kendi mesajımı geri al)
+  deleteMessage: (id, messageId, scope) => request(`/conversations/${id}/messages/${messageId}?scope=${scope}`, { method: 'DELETE' }),
+  pinMessage: (id, messageId, pinned) => request(`/conversations/${id}/messages/${messageId}/pin`, { method: 'PUT', body: { pinned } }),
   openConversationWith: async (userId) => (await request('/conversations', { method: 'POST', body: { user_id: userId } })).id,
   // Yayıncıya mesaj ücretlidir: aynı mesaj yeniden denenirse (aynı anahtar) ikinci kez yazılmaz ve ücret kesilmez
   sendMessage: (id, text, key = newIdempotencyKey()) => request(`/conversations/${id}/messages`, { method: 'POST', body: { text }, headers: { 'Idempotency-Key': key } }),

@@ -897,8 +897,8 @@ function changeFormation() {
 
 // Giriş ekranındaki "Dizilişim" tuşu
 const lobbyOptions = [{
-  name: 'formation', label: 'Dizilişim',
-  desc: () => savedFormation().name,
+  name: 'formation', label: 'Dizilişini değiştir',
+  desc: () => `Şu an: ${savedFormation().name}`,
   art: () => miniPitch(savedFormation().spots),
   open: (done) => openFormationSheet({ onSave: () => { done(); toast('Dizilişin kaydedildi'); } }),
 }];

@@ -8,6 +8,7 @@
 //  - lottie_light: "ifade" (expression = JavaScript) çalıştırmayan küçük sürüm. Sunucu da ifadeli
 //    dosyayı reddeder; ikisi birlikte güvenli.
 //  - svgaplayerweb: SVGA 2.x oynatıcısı.
+//  - WebP (3D sahneden üretilmiş hareketli resim) kütüphane istemez, tarayıcı kendisi oynatır.
 import { API_BASE_URL } from '../config.js';
 import { createFxQueue, FX_PRIORITY } from './queue.js';
 
@@ -20,6 +21,8 @@ const LIBS = {
 const API_ORIGIN = new URL(API_BASE_URL).origin;
 // Dosya süresinden bu kadar sonra hâlâ bitmediyse zorla kapatılır (oynatıcı takılırsa sıra durmasın)
 const SAFETY_MS = 1500;
+// WebP dosyası bu sürede inmezse beklenmez, CSS animasyonu oynar (yavaş bağlantı sırayı tutmasın)
+const WEBP_TIMEOUT_MS = 6000;
 
 // ── Kullanıcı ayarları (Ayarlar ekranı) ───────────────────────────────────────
 const SETTINGS_KEY = 'muti_fx_settings';
@@ -73,7 +76,8 @@ function loadLottieData(url) {
 
 /** Boşta, verilen animasyonları önceden indirir (hediye paneli açılmadan önce). */
 export function preloadAnimations(animations) {
-  const list = animations.filter(Boolean);
+  // WebP'ler büyük (yarım-iki MB): hepsini baştan indirmek mobil veriyi yakar. İlk oynatışta iner, sonra önbellekten gelir.
+  const list = animations.filter((a) => a && a.format !== 'webp');
   if (!list.length || !getFxSettings().enabled) return;
   const run = () => {
     for (const animation of list) {
@@ -109,6 +113,24 @@ async function render(animation, box) {
     player.setVideoItem(video);
     player.startAnimation();
     return { done, stop: () => { player.stopAnimation(); player.clear(); } };
+  }
+  if (animation.format === 'webp') {
+    const response = await fetch(fileUrl(animation.url), { signal: AbortSignal.timeout(WEBP_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`animation ${response.status}`);
+    // Her oynatışta yeni adres: aynı adresle tarayıcı animasyonu kaldığı kareden sürdürür
+    const src = URL.createObjectURL(await response.blob());
+    const image = new Image();
+    image.alt = '';
+    image.src = src;
+    const stop = () => { image.remove(); URL.revokeObjectURL(src); };
+    try {
+      await image.decode();
+    } catch (error) {
+      stop();
+      throw error;
+    }
+    box.append(image);
+    return { done: wait(animation.duration_ms), stop };
   }
   throw new Error(`unknown format ${animation.format}`);
 }
@@ -209,6 +231,13 @@ export async function mountPreview(box, { format, url, file }) {
     const data = file ? JSON.parse(await file.text()) : structuredClone(await loadLottieData(url));
     const anim = lottie.loadAnimation({ container: box, renderer: 'svg', loop: true, autoplay: true, animationData: data });
     return () => anim.destroy();
+  }
+  if (format === 'webp') {
+    const image = new Image();
+    image.alt = '';
+    image.src = file ? URL.createObjectURL(file) : fileUrl(url);
+    box.append(image);
+    return () => { image.remove(); if (file) URL.revokeObjectURL(image.src); };
   }
   const SVGA = await loadLib('svga');
   // Oynatıcı yerel dosyayı (File) güvenilir açamıyor; "data:svga/2.0;base64,..." adresi veriliyor

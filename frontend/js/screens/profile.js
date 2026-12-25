@@ -5,7 +5,7 @@
 // Ajans ve Yayın odam burada YOK: Odalar → Ben sekmesinde (kullanıcı kararı).
 // Adres ekleri: ?tab=about sekmeyi, ?cp=1 CP teklif panelini açar.
 import { api } from '../api.js';
-import { ADMIN_URL } from '../config.js';
+import { ADMIN_URL, IS_STORE_APP } from '../config.js';
 import { esc, icon, avatarImg, formatCoins, formatCount, toast, openSheet, daysLeft, openPhotoViewer, userName } from '../ui.js';
 import { countryName, flagEmoji } from '../countries.js';
 import { openEditProfileSheet } from './edit-profile.js';
@@ -483,7 +483,8 @@ export async function renderProfile(root, { params, query = {} }) {
              <button data-menu="items">${icon('sparkle', 20)} Eşyalarım</button>
              <a href="#/tasks" data-close>${icon('target', 20)} Görevler</a>
              <a href="#/visitors" data-close>${icon('eye', 20)} Ziyaretçiler <small>${formatCount(user.visitors_count)}</small></a>
-             ${dealer ? `<a href="#/dealer" data-close>${icon('diamond', 20)} Bayi paneli</a>` : ''}
+             ${IS_STORE_APP ? '' : `<a href="#/coins-bank" data-close>${icon('building', 20)} Coins Bank</a>`}
+             ${dealer && !IS_STORE_APP ? `<a href="#/dealer" data-close>${icon('diamond', 20)} Bayi paneli</a>` : ''}
              ${user.staff_role ? `<a href="${ADMIN_URL}" target="_blank" rel="noopener" data-close>${icon('building', 20)} Yönetim paneli (masaüstü)</a>` : ''}
              <a href="#/settings" data-close>${icon('settings', 20)} Ayarlar</a>
              ${myCp?.active ? '<button data-menu="breakup">💔 CP\'yi sonlandır</button>' : ''}

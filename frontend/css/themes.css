@@ -1,0 +1,12 @@
+/* Panelden seçilen renk temaları. Değişken adları app.css'teki gibi (eski adlar: --purple = ana vurgu).
+   Oyun masaları kendi turkuaz renginde çizildiği için oyun açıkken tema uygulanmaz. */
+html[data-theme="newyear"]:not(:has(.play-screen)) { --top: #5a1220; --bg: #17070f; --surface: #2a0f1a; --surface-2: #3a1624; --surface-3: #4d1f30; --purple: #ff5a6e; --mint: #ffd98a; --grad: linear-gradient(135deg, #e0243f, #b3123a); --a1: 224 60 80; --a2: 255 110 125; --a3: 255 200 130; }
+html[data-theme="violet"]:not(:has(.play-screen)) { --top: #38206b; --bg: #110a26; --surface: #1d1339; --surface-2: #291b4d; --surface-3: #372663; --purple: #a585ff; --mint: #d3c2ff; --grad: linear-gradient(135deg, #7a4dff, #c04dff); --a1: 132 94 255; --a2: 160 128 255; --a3: 200 180 255; }
+html[data-theme="rose"]:not(:has(.play-screen)) { --top: #6b1f48; --bg: #1c0a17; --surface: #301226; --surface-2: #421a35; --surface-3: #562445; --purple: #ff7ab0; --mint: #ffc2da; --grad: linear-gradient(135deg, #ff4f93, #c93bbd); --a1: 240 90 150; --a2: 255 122 176; --a3: 255 180 210; }
+html[data-theme="gold"]:not(:has(.play-screen)) { --top: #4f3a10; --bg: #141007; --surface: #251d0d; --surface-2: #352a14; --surface-3: #47391c; --purple: #f0b93a; --mint: #ffe09a; --grad: linear-gradient(135deg, #c98a14, #a8620c); --a1: 214 160 50; --a2: 240 185 58; --a3: 255 220 140; }
+html[data-theme="forest"]:not(:has(.play-screen)) { --top: #12513a; --bg: #06170f; --surface: #0e271b; --surface-2: #163828; --surface-3: #1f4a36; --purple: #3fd694; --mint: #a4f5cc; --grad: linear-gradient(135deg, #12a066, #0f7f7a); --a1: 40 170 110; --a2: 63 214 148; --a3: 150 240 195; }
+
+#fx-fall { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+#fx-fall i { position: absolute; top: -24px; font-style: normal; opacity: 0.75; will-change: transform; animation: fx-fall linear infinite; }
+@keyframes fx-fall { to { transform: translate3d(26px, 105vh, 0) rotate(260deg); } }
+.device:has(.play-screen, .room, .chat-screen, .live) #fx-fall { display: none; }

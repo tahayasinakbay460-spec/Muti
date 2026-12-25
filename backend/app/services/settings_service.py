@@ -1,5 +1,5 @@
 """
-Panelden değiştirilen ayarlar: VIP ve ücretli mesaj.
+Panelden değiştirilen ayarlar: VIP, ücretli mesaj, uygulama teması.
 
 Ayarlar her istekte lazım (ör. "bu kişi GIF yükleyebilir mi?"); her seferinde veritabanına sormamak için
 bellekte durur. Sunucu açılırken `load`, panel kaydedince `save_*` belleği tazeler.
@@ -13,10 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logs import audit
 from app.models import AppSetting
-from app.schemas.settings import MessageSettings, VipSettings
+from app.schemas.settings import AppearanceSettings, MessageSettings, VipSettings
 from app.services import staff_service
 
-_current: dict[str, BaseModel] = {"vip": VipSettings(), "messages": MessageSettings()}
+_current: dict[str, BaseModel] = {
+    "vip": VipSettings(), "messages": MessageSettings(), "appearance": AppearanceSettings(),
+}
 
 
 def vip() -> VipSettings:
@@ -25,6 +27,10 @@ def vip() -> VipSettings:
 
 def messages() -> MessageSettings:
     return _current["messages"]
+
+
+def appearance() -> AppearanceSettings:
+    return _current["appearance"]
 
 
 async def load(db: AsyncSession) -> None:

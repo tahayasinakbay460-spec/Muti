@@ -5,12 +5,16 @@ TÜRLER (Event.metric):
   gifts_sent     → en çok hediye GÖNDEREN kişiler (coin değeri)
   gifts_received → en çok hediye ALAN kişiler / yayıncılar (elmas değeri)
   gift_count     → belirli bir hediyeden en çok gönderenler (adet; ör. "Gül etkinliği")
+  games_won      → en çok maç kazanan (para harcamadan katılınır)
+  checkin_days   → en çok gün günlük ödülünü alan (para harcamadan katılınır)
   room_gifts     → en çok hediye toplanan odalar (ödül oda sahibine)
 
 ÖDÜLLER:
   - `prizes`: sıra aralığı başına coin ve/veya mağaza eşyası (çerçeve, giriş efekti... kaç günlük).
     Eski etkinliklerde yalnızca `rewards` (sıraya göre coin listesi) vardır; ikisi de okunur.
-  - `goal` + `goal_prize`: herkese açık hedef. Puanı hedefe ulaşan HERKES ödül alır (yalnızca kişi türleri).
+  - `steps`: basamaklı ödül yolu; basamağa ulaşan ödülünü etkinlik sürerken kendisi alır (`claim`),
+    almadığı bitişte kendiliğinden eklenir.
+  - `goal` + `goal_prize`: herkese açık hedef (eski, tek basamak). Puanı hedefe ulaşan HERKES ödül alır (yalnızca kişi türleri).
 
 DAĞITIM: Etkinlik bitince bir kez. Sunucudaki dakikalık iş (`jobs.py`) bitenleri dağıtır; ayrıca biri
 listeye bakınca da denenir. "Henüz dağıtılmadıysa dağıtıldı olarak işaretle" adımı tek komut olduğu için
@@ -18,15 +22,16 @@ aynı anda gelen iki istekten yalnızca biri dağıtır; para hareketlerinde de 
 
 Etkinlikleri yönetim panelinden personel açar (`admin_events_*`, yetki `events.manage`).
 """
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import utcnow
 from app.core.errors import AppError, NotFoundError
 from app.core.logs import audit
 from app.core.timefmt import as_utc
-from app.models import EVENT_USER_METRICS, Event, Gift, StoreItem
-from app.schemas.engagement import AdminEventOut, EventDetail, EventOut, EventPrizeOut, EventWrite
+from app.models import EVENT_USER_METRICS, Event, EventClaim, Gift, StoreItem
+from app.schemas.engagement import AdminEventOut, EventClaimResult, EventDetail, EventOut, EventPrizeOut, EventWrite
 from app.services import leaderboard_service, notification_service, staff_service, store_service, wallet_service
 
 MAX_PRIZE_RANK = 100
@@ -47,7 +52,7 @@ def _tiers(event: Event) -> list[dict]:
 
 
 async def _items(db: AsyncSession, events: list[Event]) -> dict[int, StoreItem]:
-    ids = {t.get("item_id") for e in events for t in _tiers(e)} | {(e.goal_prize or {}).get("item_id") for e in events}
+    ids = {t.get("item_id") for e in events for t in [*_tiers(e), *(e.steps or [])]} | {(e.goal_prize or {}).get("item_id") for e in events}
     ids.discard(None)
     if not ids:
         return {}
@@ -57,7 +62,7 @@ async def _items(db: AsyncSession, events: list[Event]) -> dict[int, StoreItem]:
 def _prize_out(prize: dict, items: dict[int, StoreItem]) -> EventPrizeOut:
     item = items.get(prize.get("item_id"))
     return EventPrizeOut(
-        rank_from=prize.get("rank_from"), rank_to=prize.get("rank_to"), coins=prize.get("coins", 0),
+        goal=prize.get("goal"), rank_from=prize.get("rank_from"), rank_to=prize.get("rank_to"), coins=prize.get("coins", 0),
         item={"id": item.id, "name": item.name, "emoji": item.emoji, "kind": item.kind, "style": item.style,
               "days": prize.get("item_days", 7)} if item else None,
     )
@@ -72,6 +77,7 @@ async def _out(db: AsyncSession, event: Event, items: dict[int, StoreItem] | Non
         starts_at=as_utc(event.starts_at), ends_at=as_utc(event.ends_at), rewards=list(event.rewards or []),
         prizes=[_prize_out(t, items) for t in _tiers(event)],
         goal=event.goal, goal_prize=_prize_out(event.goal_prize, items) if event.goal_prize else None,
+        steps=[_prize_out(s, items) for s in event.steps or []], theme=event.theme,
         status=_status(event), **extra,
     )
 
@@ -96,6 +102,63 @@ async def _give(db: AsyncSession, user_id: int, prize: dict, items: dict[int, St
     item = items.get(prize.get("item_id"))
     if item is not None:
         await store_service.grant_item(db, user_id, item, days=prize.get("item_days", 7), equip=False)
+
+
+async def _give_unclaimed_steps(db: AsyncSession, event: Event, items: dict[int, StoreItem]) -> set[int]:
+    """Etkinlik bitti: basamağa ulaşıp ödülünü almamış olanlara ekler. Dönüş: ödül eklenen kişiler."""
+    if not event.steps:
+        return set()
+    claimed = {(row.user_id, row.goal) for row in await db.execute(
+        select(EventClaim.user_id, EventClaim.goal).where(EventClaim.event_id == event.id))}
+    winners: set[int] = set()
+    for user_id, score in await _ranking(db, event, limit=None):
+        for step in event.steps:
+            if score >= step["goal"] and (user_id, step["goal"]) not in claimed:
+                await _give_step(db, event, user_id, step, items)
+                winners.add(user_id)
+    return winners
+
+
+async def _give_step(db: AsyncSession, event: Event, user_id: int, step: dict, items: dict[int, StoreItem]) -> None:
+    db.add(EventClaim(event_id=event.id, user_id=user_id, goal=step["goal"]))
+    await _give(db, user_id, step, items, f"{event.title}: basamak ödülü", f"event:{event.id}:step{step['goal']}")
+
+
+async def claim(db: AsyncSession, user_id: int, event_id: int) -> EventClaimResult:
+    """Ulaştığım ve henüz almadığım bütün basamak ödüllerini verir."""
+    event = await db.get(Event, event_id)
+    if event is None:
+        raise NotFoundError("Etkinlik bulunamadı.")
+    if _status(event) != "active":
+        raise AppError("Etkinlik sürmüyor. Bittiyse ödüllerin kendiliğinden eklenir.", code="event_not_active")
+    me = None
+    if event.steps:
+        _, me = await leaderboard_service.user_entries(
+            db, user_id, event.metric, as_utc(event.starts_at), as_utc(event.ends_at), gift_id=event.gift_id)
+    done = set(await _my_claims(db, event_id, user_id))
+    ready = [s for s in event.steps or [] if me and me.score >= s["goal"] and s["goal"] not in done]
+    if not ready:
+        raise AppError("Şu an alınacak ödülün yok.", code="nothing_to_claim")
+    items = await _items(db, [event])
+    try:
+        for step in ready:
+            await _give_step(db, event, user_id, step, items)
+        await db.commit()
+    except IntegrityError as error:
+        # Aynı anda iki kez basıldı: diğeri verdi, bizimkinin tamamı geri alınır.
+        await db.rollback()
+        raise AppError("Bu ödülü zaten aldın.", code="nothing_to_claim") from error
+    audit("event_step_claimed", event_id=event_id, goals=[s["goal"] for s in ready])
+    return EventClaimResult(
+        coins=sum(s.get("coins", 0) for s in ready),
+        items=[items[s["item_id"]].name for s in ready if s.get("item_id") in items],
+        claimed=await _my_claims(db, event_id, user_id), coin_balance=await wallet_service.get_coin_balance(db, user_id),
+    )
+
+
+async def _my_claims(db: AsyncSession, event_id: int, user_id: int) -> list[int]:
+    return list(await db.scalars(select(EventClaim.goal).where(
+        EventClaim.event_id == event_id, EventClaim.user_id == user_id).order_by(EventClaim.goal)))
 
 
 async def finalize(db: AsyncSession, event: Event) -> None:
@@ -131,6 +194,7 @@ async def finalize(db: AsyncSession, event: Event) -> None:
         goal_winners = [uid for uid, score in everyone if score >= event.goal]
         for user_id in goal_winners:
             await _give(db, user_id, event.goal_prize, items, f"{event.title}: hedef ödülü", f"event:{event.id}:goal")
+    step_winners = await _give_unclaimed_steps(db, event, items)
     await db.commit()
     await db.refresh(event)
     audit("event_finalized", event_id=event.id, winners=[uid for uid, _rank, _t in paid], goal_winners=len(goal_winners))
@@ -138,6 +202,9 @@ async def finalize(db: AsyncSession, event: Event) -> None:
         await notification_service.notify(
             db, user_id, "event_reward", f"🏆 {event.title} etkinliğinde {rank}. oldun! Ödülün hesabına eklendi.",
         )
+    for user_id in step_winners:
+        await notification_service.notify(
+            db, user_id, "event_reward", f"🎁 {event.title} bitti; almadığın basamak ödüllerin hesabına eklendi.")
     for user_id in goal_winners:
         await notification_service.notify(db, user_id, "event_reward", f"🎯 {event.title} hedefini tamamladın, ödülün eklendi!")
 
@@ -175,7 +242,8 @@ async def get_event(db: AsyncSession, viewer_id: int, event_id: int) -> EventDet
         entries, me = await leaderboard_service.user_entries(db, viewer_id, event.metric, since, until, gift_id=event.gift_id)
     else:   # room_gifts
         entries = leaderboard_service.room_entries(await leaderboard_service.room_scores(db, since, until))
-    return await _out(db, event, cls=EventDetail, entries=entries, me=me)
+    return await _out(db, event, cls=EventDetail, entries=entries, me=me,
+                      claimed=await _my_claims(db, event_id, viewer_id))
 
 
 # ── Yönetim paneli ────────────────────────────────────────────────────────────
@@ -186,7 +254,7 @@ async def _validate(db: AsyncSession, data: EventWrite) -> None:
     if data.metric == "gift_count":
         if data.gift_id is None or await db.get(Gift, data.gift_id) is None:
             raise AppError("Bu tür için sayılacak hediyeyi seç.", code="event_gift_required")
-    if not data.prizes and not data.goal_prize:
+    if not data.prizes and not data.goal_prize and not data.steps:
         raise AppError("En az bir ödül ekle.", code="event_prize_required")
     taken: set[int] = set()
     for tier in data.prizes:
@@ -196,7 +264,12 @@ async def _validate(db: AsyncSession, data: EventWrite) -> None:
         if ranks & taken:
             raise AppError("Ödül sıraları çakışıyor.", code="overlapping_prize_ranks")
         taken |= ranks
-    prizes = [*data.prizes, *([data.goal_prize] if data.goal_prize else [])]
+    if data.steps and data.metric not in EVENT_USER_METRICS:
+        raise AppError("Basamak ödülü yalnızca kişi etkinliklerinde olur.", code="goal_user_metric_only")
+    goals = [step.goal for step in data.steps]
+    if goals != sorted(set(goals)):
+        raise AppError("Basamaklar küçükten büyüğe ve farklı olmalı.", code="invalid_event_steps")
+    prizes = [*data.prizes, *data.steps, *([data.goal_prize] if data.goal_prize else [])]
     for prize in prizes:
         if not prize.coins and prize.item_id is None:
             raise AppError("Her ödülde coin ya da eşya olmalı.", code="empty_prize")
@@ -215,6 +288,8 @@ def _apply(event: Event, data: EventWrite) -> None:
     event.prizes = [tier.model_dump() for tier in data.prizes]
     event.rewards = []
     event.goal = data.goal
+    event.steps = [step.model_dump() for step in data.steps] or None
+    event.theme = data.theme
     event.goal_prize = data.goal_prize.model_dump() if data.goal_prize else None
 
 
@@ -257,6 +332,7 @@ async def admin_delete(db: AsyncSession, staff_id: int, event_id: int) -> None:
     if event.finalized_at is not None:
         raise AppError("Ödülleri dağıtılmış etkinlik silinemez.", code="event_finalized")
     await staff_service.record(db, staff_id, "event_deleted", "event", event.id, detail=event.title)
+    await db.execute(delete(EventClaim).where(EventClaim.event_id == event_id))
     await db.delete(event)
     await db.commit()
     audit("event_deleted", event_id=event_id)

@@ -166,3 +166,58 @@ def test_two_people_open_a_just_ended_event_together(client):
             return title
 
     assert client.portal.call(scenario) == "Yarış"
+
+
+def test_steps_claimed_during_event_and_rest_paid_at_end(client, admin, monkeypatch):  # noqa: F811
+    rose = next(g for g in client.get(f"{API}/gifts", headers=admin).json() if g["name"] == "Gül")
+    bad = event_body(metric="gift_count", gift_id=rose["id"], prizes=[],
+                     steps=[{"goal": 5, "coins": 10}, {"goal": 2, "coins": 5}])
+    assert client.post(f"{API}/admin/events", headers=admin, json=bad).json()["code"] == "invalid_event_steps"
+    steps = [{"goal": 2, "coins": 100}, {"goal": 4, "coins": 300}, {"goal": 99, "coins": 9000}]
+    event = client.post(f"{API}/admin/events", headers=admin, json={**bad, "steps": steps, "theme": "newyear"}).json()
+    assert event["theme"] == "newyear" and [s["goal"] for s in event["steps"]] == [2, 4, 99]
+    fan = rich_guest(client)
+    url = f"{API}/events/{event['id']}"
+    assert client.post(f"{url}/claim", headers=fan).json()["code"] == "nothing_to_claim"
+
+    send = lambda n: client.post(f"{API}/gifts/send", headers=fan,  # noqa: E731
+                                 json={"receiver_id": 2010, "gift_id": rose["id"], "quantity": n})
+    send(2)
+    before = me(client, fan)["coin_balance"]
+    claimed = client.post(f"{url}/claim", headers=fan).json()
+    assert claimed["coins"] == 100 and claimed["claimed"] == [2] and claimed["coin_balance"] == before + 100
+    assert client.post(f"{url}/claim", headers=fan).json()["code"] == "nothing_to_claim"
+    assert client.get(url, headers=fan).json()["claimed"] == [2]
+
+    send(2)   # 4'e ulaştı ama almadı: bitişte yalnızca o eklenir
+    before = me(client, fan)["coin_balance"]
+    later = utcnow() + timedelta(hours=2)
+    monkeypatch.setattr(event_service, "utcnow", lambda: later)
+    assert client.post(f"{url}/claim", headers=fan).json()["code"] == "event_not_active"
+    client.portal.call(jobs.run_once)
+    client.portal.call(jobs.run_once)
+    assert me(client, fan)["coin_balance"] == before + 300
+
+
+def test_free_events_count_checkins_and_wins(client, admin):  # noqa: F811
+    from app.core.database import SessionLocal
+    from app.models import GameResult
+
+    create = lambda metric: client.post(f"{API}/admin/events", headers=admin, json=event_body(  # noqa: E731
+        title=metric, metric=metric, prizes=[], steps=[{"goal": 1, "coins": 20}])).json()["id"]
+    checkin, wins = create("checkin_days"), create("games_won")
+    player = rich_guest(client)
+    player_id = me(client, player)["id"]
+    assert client.get(f"{API}/events/{checkin}", headers=player).json()["me"] is None
+    assert client.post(f"{API}/rewards/checkin", headers=player).status_code == 200
+
+    async def add_results():
+        async with SessionLocal() as db:
+            for i, outcome in enumerate(("win", "loss", "win")):
+                db.add(GameResult(match_id=f"m{player_id}{i}", game="ludo", user_id=player_id, seat=0, outcome=outcome,
+                                  reason="normal", vs_bot=True, rating_before=1000, rating_after=1000))
+            await db.commit()
+    client.portal.call(add_results)
+    assert client.get(f"{API}/events/{checkin}", headers=player).json()["me"]["score"] == 1
+    assert client.get(f"{API}/events/{wins}", headers=player).json()["me"]["score"] == 2
+    assert client.post(f"{API}/events/{wins}/claim", headers=player).json()["coins"] == 20
